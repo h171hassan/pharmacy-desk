@@ -87,7 +87,7 @@ jobs:
           echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/pharmadesk.p12
           ls -la android/app/pharmadesk.p12
           cat > android/key.properties <<EOF
-          storeFile=app/pharmadesk.p12
+          storeFile=pharmadesk.p12
           storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
           keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
