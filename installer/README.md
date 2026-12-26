@@ -1,0 +1,31 @@
+# تثبيت النسخة المحلية (ويندوز)
+
+## اللي محتاجه
+- جهاز ويندوز واحد (جهاز الكاشير) يشتغل كسيرفر، والأجهزة التانية على نفس الشبكة.
+- مفيش إنترنت، ومفيش تثبيت Node على جهاز الصيدلية: الحزمة فيها `node\node.exe`.
+
+## بناء الحزمة (على جهاز المطوّر)
+```powershell
+node installer\build-package.mjs --node-exe "C:\Program Files\nodejs\node.exe"
+```
+الناتج: `dist\pharmadesk-<version>\` — انسخه على فلاشة.
+
+## التثبيت (على جهاز الكاشير، PowerShell كمسؤول)
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+بيعمل: نسخ إلى `C:\PharmaDesk`، قاعدة البيانات في `C:\PharmaDeskData`،
+فتح 8787/TCP و47801/UDP على الشبكة الخاصة، وتسجيل السيرفر يشتغل مع بدء التشغيل
+(مهمة مجدولة باسم `PharmaDesk Server`، بترجع تشتغل لو وقعت).
+
+## أول تشغيل
+1. افتح `http://localhost:8787/health` — لازم يرجّع `ok: true`.
+2. من تطبيق PharmaDesk على أي جهاز: شاشة التفعيل → «ابحث على الشبكة» → اختار السيرفر.
+3. التجربة ١٤ يوم. بعدها شاشة القفل بتعرض كود الجهاز وزرار «نسخ» — ابعته للمالك
+   وهو يرجّعلك مفتاح التفعيل الدائم.
+
+## الصيانة
+- نسخة احتياطية يومية تلقائية جوه `C:\PharmaDeskData\backups` (بتحتفظ بآخر ٧).
+- إلغاء التثبيت: `powershell -ExecutionPolicy Bypass -File uninstall.ps1`
+  (بيشيل المهمة والبورتات، وبيسيب البيانات زي ما هي).
+- التشخيص: `http://localhost:8787/api/local/diagnostics`

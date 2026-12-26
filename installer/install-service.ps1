@@ -9,8 +9,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$node = (Get-Command node -ErrorAction SilentlyContinue).Source
-if (-not $node) { throw "Node.js غير مثبت على الجهاز. ثبّت Node 22 LTS الأول." }
+# Node اللي جوه الحزمة الأول (الجهاز مش محتاج Node مثبت)، وبعده node النظام.
+$bundled = Join-Path $InstallDir "node\node.exe"
+$node = if (Test-Path $bundled) { $bundled } else { (Get-Command node -ErrorAction SilentlyContinue).Source }
+if (-not $node) { throw "مفيش Node في الحزمة ولا مثبت على الجهاز. انسخ مجلد node جوه $InstallDir أو ثبّت Node 22 LTS." }
 
 $server = Join-Path $InstallDir "src\server.mjs"
 if (-not (Test-Path $server)) { throw "مش لاقي السيرفر في $server" }
