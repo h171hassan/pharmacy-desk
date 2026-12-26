@@ -1,11 +1,14 @@
 // PharmaDesk local server: HTTP -> worker bundle (fetch handler) with a D1 shim.
 import { createServer } from 'node:http';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, statSync, createReadStream } from 'node:fs';
+import { join } from 'node:path';
 import { loadConfig, makeEnv } from './env.mjs';
 import { LicenseStore, deviceFingerprint, deviceCodeFromFingerprint } from './license.mjs';
 import { setupState, runSetup } from './setup.mjs';
 import { makeBackup, listBackups } from './backup.mjs';
 import { startDiscovery, DISCOVERY_PORT } from './discovery.mjs';
+import { latestUpdate, listUpdates, updatesDir } from './updates.mjs';
+import { acquireLock } from './lock.mjs';
 
 // --- Cloudflare globals the bundle may touch -------------------------------
 if (!globalThis.caches) {
@@ -46,7 +49,17 @@ const BLOCKED = [
   /^\/api\/delivery_agents(\/|$)/,
 ];
 
+export const VERSION = '0.1.0';
+
 export async function start(cfg = loadConfig()) {
+  // One server per database: two writers on the same SQLite file is the
+  // fastest way to corrupt a pharmacy's books.
+  const lock = acquireLock(join(cfg.dataDir, 'server.lock'));
+  if (!lock.ok) {
+    const err = new Error(`السيرفر شغال بالفعل على نفس قاعدة البيانات (pid ${lock.pid})`);
+    err.code = 'already_running';
+    throw err;
+  }
   const { default: worker } = await import('../vendor/worker.js');
   const env = makeEnv(cfg);
   const license = new LicenseStore(env.DB, cfg.dataDir);
@@ -83,6 +96,20 @@ export async function start(cfg = loadConfig()) {
         try { bodyS = JSON.parse(Buffer.concat(chunksS).toString('utf8') || '{}'); } catch {}
         const out = await runSetup(env.DB, bodyS);
         return json(out, out.ok ? 200 : 400);
+      }
+      if (url.pathname === '/api/local/update' && req.method === 'GET') {
+        return json(await latestUpdate({ dataDir: cfg.dataDir, cfg, current: VERSION }));
+      }
+      if (url.pathname === '/api/local/update/file' && req.method === 'GET') {
+        const all = listUpdates({ dataDir: cfg.dataDir, cfg });
+        if (!all.length) return json({ ok: false, error: 'مفيش نسخة جديدة على السيرفر' }, 404);
+        const f = all[0];
+        res.writeHead(200, {
+          'content-type': 'application/octet-stream',
+          'content-disposition': `attachment; filename="${f.name}"`,
+          'content-length': String(f.bytes),
+        });
+        return createReadStream(f.file).pipe(res);
       }
       if (url.pathname === '/api/local/diagnostics' && req.method === 'GET') {
         const q = async (sql) => { try { return await env.DB.prepare(sql).first(); } catch { return null; } };
@@ -194,6 +221,7 @@ export async function start(cfg = loadConfig()) {
   }, 60 * 60 * 1000);
   timer.unref?.();
 
+  server.on('close', () => lock.release());
   await new Promise((ok) => server.listen(cfg.port, cfg.host, ok));
   const discovery = startDiscovery({
     port: cfg.discoveryPort || DISCOVERY_PORT,
@@ -223,7 +251,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error('قاعدة البيانات مش موجودة. شغّل: npm run init-db');
     process.exit(1);
   }
-  const { server } = await start(cfg);
+  let started;
+  try {
+    started = await start(cfg);
+  } catch (e) {
+    console.error(e.message);
+    process.exit(2);
+  }
+  const { server } = started;
   console.log(`PharmaDesk local server on http://${cfg.host}:${cfg.port}  (db: ${cfg.dbFile})`);
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)));
 }
