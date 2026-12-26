@@ -2170,7 +2170,6 @@ const Map<String, String> kEnglishStrings = {
   'إعداد الصيدلية أول مرة': 'Set up the pharmacy (first run)',
   'البيانات دي بتتحفظ على السيرفر المحلي وبس — مفيش إنترنت.':
       'This is saved on the local server only - no internet.',
-  'اسم الصيدلية': 'Pharmacy name',
   'اسم المالك': 'Owner name',
   'كلمة السر': 'Password',
   'تليفون الصيدلية (اختياري)': 'Pharmacy phone (optional)',
@@ -2179,5 +2178,4 @@ const Map<String, String> kEnglishStrings = {
   'بريد المالك غير صحيح': 'Owner email is not valid',
   'كلمة السر لازم ٦ حروف أو أكثر': 'Password must be 6 characters or more',
   'الإعداد ماقبلش': 'Setup was not accepted',
-  'حاول تاني': 'Try again',
 };
