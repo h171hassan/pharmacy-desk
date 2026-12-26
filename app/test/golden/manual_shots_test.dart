@@ -20,11 +20,17 @@ import 'package:pharmacy_native/data/api_client.dart';
 import 'package:pharmacy_native/data/local_db.dart';
 import 'package:pharmacy_native/data/product_repository.dart';
 import 'package:pharmacy_native/data/receipt.dart';
+import 'package:pharmacy_native/data/dashboard_repository.dart';
+import 'package:pharmacy_native/data/inventory_repository.dart';
+import 'package:pharmacy_native/data/marketing_repository.dart';
 import 'package:pharmacy_native/data/report_repository.dart';
 import 'package:pharmacy_native/data/return_repository.dart';
 import 'package:pharmacy_native/data/sale_repository.dart';
 import 'package:pharmacy_native/data/storage.dart';
+import 'package:pharmacy_native/features/dashboard/dashboard_screen.dart';
+import 'package:pharmacy_native/features/inventory/inventory_screen.dart';
 import 'package:pharmacy_native/features/invoices/invoices_screen.dart';
+import 'package:pharmacy_native/features/marketing/offers_screen.dart';
 import 'package:pharmacy_native/features/pos/pos_screen.dart';
 import 'package:pharmacy_native/features/products/products_screen.dart';
 import 'package:pharmacy_native/features/reports/reports_screen.dart';
@@ -80,6 +86,7 @@ ApiClient _api({bool setupNeeded = false, bool locked = true}) => ApiClient(
       localEdition: true,
       httpClient: MockClient((req) async {
         Map<String, dynamic> body;
+        var status = 200;
         final path = req.url.path;
         if (path == '/api/local/setup') {
           body = {'ok': true, 'needed': setupNeeded, 'pharmacy_name': '', 'users': 0};
@@ -130,6 +137,45 @@ ApiClient _api({bool setupNeeded = false, bool locked = true}) => ApiClient(
               {'name': 'كونجستال ٢٠ قرص', 'qty': 25, 'revenue': 875.0, 'profit': 350.0},
             ],
           };
+        } else if (path == '/api/dashboard') {
+          body = {
+            'ok': true,
+            'dashboard': {
+              'today': {'n': 18, 'total': 3695.0, 'cash': 3120.0, 'card': 425.0, 'wallet': 150.0},
+              // ربح البيع من بنود الفواتير (قبل الخصومات) — الرقم اللي في اللوحة.
+              'profit': 1110.0,
+              'stock': {'value': 68420.0, 'batches': 214},
+              'alerts': {'expiry': 6, 'low': 4, 'chronic': 3, 'claims': 2},
+              'week': [
+                {'d': '2026-12-20', 'n': 21, 'total': 2980.0},
+                {'d': '2026-12-21', 'n': 26, 'total': 3410.5},
+                {'d': '2026-12-22', 'n': 18, 'total': 2265.0},
+                {'d': '2026-12-23', 'n': 30, 'total': 4120.0},
+                {'d': '2026-12-24', 'n': 15, 'total': 1980.0},
+                {'d': '2026-12-25', 'n': 18, 'total': 3695.0},
+              ],
+            },
+          };
+        } else if (path == '/api/offers' && req.method == 'POST') {
+          // نفس رد السيرفر المحلي بعد التحقق الجديد.
+          status = 400;
+          body = {'ok': false, 'error': 'نسبة الخصم لازم تكون رقم من 0 إلى 100'};
+        } else if (path == '/api/offers') {
+          body = {
+            'ok': true,
+            'rows': [
+              {'title': 'خصم ١٠٪ على المضادات الحيوية', 'description': 'طول شهر ديسمبر', 'discount_percent': 10, 'category': 'مضاد حيوي'},
+              {'title': 'عرض الفيتامينات', 'description': '', 'discount_percent': 15, 'category': 'فيتامينات'},
+            ],
+          };
+        } else if (path == '/api/coupons') {
+          body = {
+            'ok': true,
+            'rows': [
+              {'code': 'NOUR10', 'discount_percent': 10, 'used_count': 4, 'max_uses': 50},
+              {'code': 'WELCOME', 'discount_percent': 0, 'discount_amount': 25, 'used_count': 7, 'max_uses': null},
+            ],
+          };
         } else if (path == '/api/settings') {
           body = {
             'ok': true,
@@ -144,7 +190,7 @@ ApiClient _api({bool setupNeeded = false, bool locked = true}) => ApiClient(
         } else {
           body = {'ok': true, 'rows': <dynamic>[], 'products': <dynamic>[], 'customers': <dynamic>[]};
         }
-        return http.Response(jsonEncode(body), 200,
+        return http.Response(jsonEncode(body), status,
             headers: {'content-type': 'application/json; charset=utf-8'});
       }),
     );
@@ -433,6 +479,53 @@ void main() {
         api: api,
       ),
       '08_settings',
+    );
+  });
+
+  testWidgets('٩ — المخزون والنواقص (تبويبين، مفيش تحويلات)', (tester) async {
+    await shoot(
+      tester,
+      InventoryScreen(
+        inventory: InventoryRepository(db: db, api: api),
+        products: ProductRepository(db: db, api: api),
+        branches: [(id: 1, name: 'الفرع الرئيسي')],
+        currentBranchId: 1,
+        userName: 'منى عبد الله',
+        userRole: 'owner',
+      ),
+      '09_inventory',
+    );
+  });
+
+  testWidgets('١٠ — لوحة المؤشرات', (tester) async {
+    await shoot(
+      tester,
+      DashboardScreen(repository: DashboardRepository(api: api)),
+      '10_dashboard',
+    );
+  });
+
+  testWidgets('١١ — العروض والولاء', (tester) async {
+    await shoot(
+      tester,
+      OffersScreen(repository: MarketingRepository(api: api)),
+      '11_offers',
+    );
+  });
+
+  testWidgets('١٢ — رفض نسبة خصم غلط برسالة واضحة', (tester) async {
+    await shoot(
+      tester,
+      OffersScreen(repository: MarketingRepository(api: api)),
+      '12_offers_error',
+      interact: (tester) async {
+        await tester.tap(find.text(tr('إضافة عرض')).first);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.enterText(find.widgetWithText(TextField, tr('العنوان')), 'عرض تجربة');
+        await tester.enterText(find.widgetWithText(TextField, tr('نسبة الخصم')), '150');
+        await tester.tap(find.text(tr('حفظ')).last);
+        await tester.pump(const Duration(milliseconds: 400));
+      },
     );
   });
 }
