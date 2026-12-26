@@ -23,7 +23,7 @@ class LocalSetupScreen extends StatefulWidget {
 
 class _LocalSetupScreenState extends State<LocalSetupScreen> {
   final _pharmacy = TextEditingController();
-  final _branch = TextEditingController(text: 'الفرع الرئيسي');
+  final _branch = TextEditingController(text: tr('الفرع الرئيسي'));
   final _owner = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -60,6 +60,7 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
       final state = await widget.api.raw('GET', '/api/local/setup');
       if (!mounted) return;
       if (state['needed'] != true) {
+        setState(() => _loading = false);
         widget.onDone();
         return;
       }

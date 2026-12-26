@@ -134,4 +134,32 @@ void main() {
       expect(e.status, 401);
     }
   });
+
+  test('النسخة المحلية: التفعيل بيروح على /api/local/license/activate', () async {
+    final paths = <String>[];
+    final client = ApiClient(
+      baseUrl: 'http://127.0.0.1:8787',
+      deviceId: 'desk-1',
+      tenantSlug: 'main',
+      localEdition: true,
+      httpClient: MockClient((req) async {
+        paths.add(req.url.path);
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'licensed': true,
+            'locked': false,
+            'device_code': 'DC1-AAAA',
+            'trial': {'days_left': 14},
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    final status = await client.activate(licenseKey: 'PHL1-KEY', deviceName: 'كاشير');
+    expect(paths, ['/api/local/license/activate']);
+    expect(status.valid, isTrue);
+    expect(status.deviceActivated, isTrue);
+  });
 }

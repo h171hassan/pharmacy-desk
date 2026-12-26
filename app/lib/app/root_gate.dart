@@ -127,6 +127,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       baseUrl: _settings.serverUrl,
       deviceId: _settings.installId,
       tenantSlug: _settings.tenantSlug,
+      // النسخة المحلية: التفعيل بمفتاح PHL1 على السيرفر المحلي.
+      localEdition: true,
     )..sessionCookie = _settings.sessionCookie;
     // السيرفر بيجدّد الجلسة ٣٠ يوم مع أي استخدام — بنخزن النسخة المحدثة.
     _api.onSessionCookie = (cookie) {

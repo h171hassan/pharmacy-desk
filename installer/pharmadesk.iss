@@ -11,7 +11,7 @@
   #define MyAppVersion "1.0.0"
 #endif
 #ifndef SourceDir
-  #define SourceDir "dist\pharmadesk-trial"
+  #define SourceDir "..\dist\pharmadesk-trial"
 #endif
 
 #define MyAppName "PharmaDesk"

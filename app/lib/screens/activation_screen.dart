@@ -727,6 +727,7 @@ class _DiagnosticsDialogState extends State<_DiagnosticsDialog> {
       baseUrl: widget.serverUrl,
       deviceId: widget.installId,
       tenantSlug: widget.slug,
+      localEdition: true,
     );
     try {
       final lic = await api.licenseStatus();

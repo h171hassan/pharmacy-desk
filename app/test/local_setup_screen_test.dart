@@ -63,7 +63,8 @@ void main() {
       api: _api(_server(needed: false)),
       onDone: () => done++,
     )));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(done, 1);
   });
 

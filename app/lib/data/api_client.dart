@@ -66,12 +66,17 @@ class ApiClient {
     required this.baseUrl,
     required this.deviceId,
     this.tenantSlug = '',
+    this.localEdition = false,
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
 
   final String baseUrl;
   final String deviceId;
   final String tenantSlug;
+
+  /// النسخة المحلية: التفعيل بمفتاح PHL1 على السيرفر المحلي.
+  /// (اختبارات النسخة السحابية بتبني العميل من غير العلامة دي.)
+  final bool localEdition;
   final http.Client _http;
 
   /// بيبني عميل بالجلسة المحفوظة على الجهاز (نفس اللي التطبيق بيدخل بيه).
@@ -341,17 +346,19 @@ class ApiClient {
     required String licenseKey,
     required String deviceName,
   }) async {
-    try {
-      final local = await _send('POST', '/api/local/license/activate', body: {
-        'key': licenseKey,
-        'license_key': licenseKey,
-        'install_id': deviceId,
-        'device_name': deviceName,
-      });
-      return LicenseStatus.fromJson(localLicenseStatus(local));
-    } on ApiException catch (e) {
-      // مفتاح غلط أو مشكلة حقيقية: نعرض رسالة السيرفر زي ما هي.
-      if (e.status != 404) rethrow;
+    if (localEdition) {
+      try {
+        final local = await _send('POST', '/api/local/license/activate', body: {
+          'key': licenseKey,
+          'license_key': licenseKey,
+          'install_id': deviceId,
+          'device_name': deviceName,
+        });
+        return LicenseStatus.fromJson(localLicenseStatus(local));
+      } on ApiException catch (e) {
+        // مفتاح غلط أو مشكلة حقيقية: نعرض رسالة السيرفر زي ما هي.
+        if (e.status != 404) rethrow;
+      }
     }
     Map<String, dynamic> data;
     try {

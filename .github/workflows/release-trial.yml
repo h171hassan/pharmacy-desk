@@ -69,7 +69,8 @@ jobs:
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { throw "Inno Setup مش موجود على الـrunner" }
-          & $iscc "installer\pharmadesk.iss" "/DMyAppVersion=${{ steps.ver.outputs.version }}" "/DSourceDir=dist\pharmadesk-trial"
+          $src = (Resolve-Path "dist\pharmadesk-trial").Path
+          & $iscc "installer\pharmadesk.iss" "/DMyAppVersion=${{ steps.ver.outputs.version }}" "/DSourceDir=$src"
           if ($LASTEXITCODE -ne 0) { throw "فشل بناء المثبّت (exit $LASTEXITCODE)" }
           $exe = "dist\PharmaDesk-Setup-${{ steps.ver.outputs.version }}.exe"
           if (-not (Test-Path $exe)) { throw "مفيش ملف مثبّت في $exe" }
