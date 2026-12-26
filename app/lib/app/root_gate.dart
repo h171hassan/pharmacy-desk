@@ -18,6 +18,7 @@ import 'app_prefs.dart';
 import 'i18n.dart';
 import '../data/catalog_sync.dart';
 import '../data/local_db.dart';
+import '../data/local_license.dart';
 import '../data/login_guard.dart';
 import 'startup_router.dart';
 import '../data/models.dart';
@@ -240,6 +241,20 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         return;
       }
       if (e.isNetwork) {
+        // النسخة المحلية: الجهاز يشتغل من غير السيرفر ٧ أيام كحد أقصى.
+        final offlineLicense = await LocalLicenseCache.read();
+        if (offlineLicense != null &&
+            offlineLicense.licensed &&
+            !offlineLicense.usableOffline(DateTime.now())) {
+          setState(() {
+            _gateMessage = trf(
+              'الجهاز مش متصل بالسيرفر من {days} يوم. لازم يتصل تاني عشان يفضل شغال.',
+              {'days': offlineLicense.offlineDays(DateTime.now()).toString()},
+            );
+            _stage = _Stage.activation;
+          });
+          return;
+        }
         final decision = StartupRouter.decide(
           hasLocalActivation: hasLocalActivation,
           hasSession: _settings.sessionCookie?.isNotEmpty == true,
@@ -416,6 +431,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         await _pullCatalog();
         await ActiveBranch.save(user.branchId);
         AutoSync.instance.start(_api);
+        unawaited(_cacheLicenseState());
         _autoBackup();
       }
       if (mounted) setState(() {});
@@ -435,6 +451,16 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         return;
       }
       rethrow;
+    }
+  }
+
+  /// بيحفظ حالة الترخيص وآخر تحقق على الجهاز (مهلة ٧ أيام بدون سيرفر).
+  Future<void> _cacheLicenseState() async {
+    try {
+      final body = await _api.raw('GET', '/api/local/license');
+      await LocalLicenseCache.saveFromServer(body);
+    } catch (_) {
+      // السيرفر مش متاح أو المسار مش موجود — بنكمل بالحالة المحفوظة.
     }
   }
 

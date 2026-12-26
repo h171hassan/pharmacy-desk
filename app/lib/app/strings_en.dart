@@ -2149,4 +2149,6 @@ const Map<String, String> kEnglishStrings = {
   'مفيش سيرفر رد على الشبكة. اتأكد إن جهاز الكاشير شغال على نفس الواي فاي.':
       'No server answered on the network. Make sure the cashier PC is on the same Wi-Fi.',
   'اتلقى السيرفر: {url}': 'Server found: {url}',
+  'الجهاز مش متصل بالسيرفر من {days} يوم. لازم يتصل تاني عشان يفضل شغال.':
+      'This device has not reached the server for {days} days. It must connect again to keep working.',
 };
