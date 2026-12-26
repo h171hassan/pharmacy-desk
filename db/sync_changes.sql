@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS sync_meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS sync_changes (tbl TEXT NOT NULL, row_id INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL, PRIMARY KEY (tbl, row_id));
+CREATE INDEX IF NOT EXISTS idx_sync_changes_at ON sync_changes(tbl, at);
+CREATE TRIGGER IF NOT EXISTS sync_products_ai AFTER INSERT ON products BEGIN INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('products',NEW.id,0,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+CREATE TRIGGER IF NOT EXISTS sync_products_au AFTER UPDATE ON products BEGIN INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('products',NEW.id,0,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+CREATE TRIGGER IF NOT EXISTS sync_products_ad AFTER DELETE ON products BEGIN INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('products',OLD.id,1,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+CREATE TRIGGER IF NOT EXISTS sync_batches_ai AFTER INSERT ON batches BEGIN INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('batches',NEW.id,0,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+CREATE TRIGGER IF NOT EXISTS sync_batches_ad AFTER DELETE ON batches BEGIN INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('batches',OLD.id,1,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+CREATE TRIGGER IF NOT EXISTS sync_customers_ai AFTER INSERT ON customers BEGIN INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('customers',NEW.id,0,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+CREATE TRIGGER IF NOT EXISTS sync_customers_au AFTER UPDATE ON customers BEGIN INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('customers',NEW.id,0,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+CREATE TRIGGER IF NOT EXISTS sync_customers_ad AFTER DELETE ON customers BEGIN INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('customers',OLD.id,1,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+CREATE TRIGGER IF NOT EXISTS sync_suppliers_ai AFTER INSERT ON suppliers BEGIN INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('suppliers',NEW.id,0,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+CREATE TRIGGER IF NOT EXISTS sync_suppliers_au AFTER UPDATE ON suppliers BEGIN INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('suppliers',NEW.id,0,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+CREATE TRIGGER IF NOT EXISTS sync_suppliers_ad AFTER DELETE ON suppliers BEGIN INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('suppliers',OLD.id,1,strftime('%Y-%m-%dT%H:%M:%fZ','now')); END;
+INSERT OR REPLACE INTO sync_meta(key,value) VALUES('epoch', strftime('%Y-%m-%dT%H:%M:%fZ','now'));

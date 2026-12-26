@@ -1,0 +1,13 @@
+{
+  "name": "pharmadesk-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PharmaDesk local server: runs the pharmacy worker bundle on Node with a D1 compatibility layer over SQLite.",
+  "scripts": {
+    "init-db": "node scripts/init-db.mjs",
+    "start": "node src/server.mjs",
+    "seed": "node scripts/seed-local.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  }
+}
