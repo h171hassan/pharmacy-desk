@@ -115,7 +115,8 @@ void main() {
     expect(find.text('1223.90 ج.م'), findsWidgets);
     expect(find.text('الضريبة والتقريب'), findsOneWidget);
     expect(find.text('12 فاتورة'), findsOneWidget);
-    expect(find.text('مجمل الربح'), findsOneWidget);
+    // الليبل بقى بيقول تعريف الرقم: مجمل الربح بعد الخصومات (مش ربح البيع في الداشبورد).
+    expect(find.text('مجمل الربح (بعد الخصومات)'), findsOneWidget);
     expect(find.text('الأصناف وتصنيف ABC'), findsOneWidget);
     expect(find.text('بانادول إكسترا 24 قرص'), findsOneWidget);
     expect(find.text('A'), findsWidgets);
