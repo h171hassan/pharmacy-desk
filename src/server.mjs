@@ -2,6 +2,7 @@
 import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { loadConfig, makeEnv } from './env.mjs';
+import { LicenseStore, deviceFingerprint, deviceCodeFromFingerprint } from './license.mjs';
 
 // --- Cloudflare globals the bundle may touch -------------------------------
 if (!globalThis.caches) {
@@ -45,6 +46,8 @@ const BLOCKED = [
 export async function start(cfg = loadConfig()) {
   const { default: worker } = await import('../vendor/worker.js');
   const env = makeEnv(cfg);
+  const license = new LicenseStore(env.DB, cfg.dataDir);
+  const fingerprint = deviceFingerprint();
   const ctx = { waitUntil: (p) => { Promise.resolve(p).catch(() => {}); }, passThroughOnException() {} };
 
   const server = createServer(async (req, res) => {
@@ -54,6 +57,51 @@ export async function start(cfg = loadConfig()) {
         const body = JSON.stringify({ ok: true, edition: 'local', version: '0.1.0' });
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
         return res.end(body);
+      }
+      const json = (obj, status = 200) => {
+        res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(JSON.stringify(obj));
+      };
+      if (url.pathname === '/api/local/license' && req.method === 'GET') {
+        return json(await license.status(fingerprint));
+      }
+      if (url.pathname === '/api/local/license/device-code' && req.method === 'GET') {
+        return json({ ok: true, device_code: deviceCodeFromFingerprint(fingerprint), fingerprint_source: fingerprint.split('|')[0] });
+      }
+      if (url.pathname === '/api/local/license/activate' && req.method === 'POST') {
+        const chunks0 = [];
+        for await (const c of req) chunks0.push(c);
+        let body0 = {};
+        try { body0 = JSON.parse(Buffer.concat(chunks0).toString('utf8') || '{}'); } catch {}
+        const out = await license.activate(body0.key || body0.license_key || '', fingerprint);
+        return json(out, out.ok ? 200 : 400);
+      }
+      if (url.pathname === '/api/license/status' && req.method === 'GET') {
+        // Local edition: the app keeps its own screen, the answer comes from PHL1.
+        const st = await license.status(fingerprint);
+        return json({
+          ok: true,
+          license: {
+            activated: true,
+            valid: !st.locked,
+            expired: false,
+            trial_ended: st.locked,
+            device_activation_required: false,
+            device_activated: true,
+            grandfather: false,
+            client_name: 'صيدلية محلية',
+            plan: st.licensed ? 'local' : 'trial',
+            expires_at: '',
+            days_left: st.trial.days_left,
+            max_branches: 0,
+            max_users: 0,
+            tenant_id: 1,
+            slug: 'main',
+            code: 'MN01',
+            pharmacy_code: 'MN01',
+            local: st,
+          },
+        });
       }
       if (BLOCKED.some((re) => re.test(url.pathname))) {
         res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });

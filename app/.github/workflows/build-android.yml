@@ -1,0 +1,235 @@
+name: Build Android (APK + AAB)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compute version
+        id: ver
+        run: |
+          set -e
+          BASE=$(grep -E '^version:' pubspec.yaml | head -1 | sed 's/^version:[[:space:]]*//' | cut -d+ -f1 | tr -d '\r')
+          [ -z "$BASE" ] && BASE="0.1.0"
+          NAME="${BASE}"
+          CODE=$(( 1000 + ${{ github.run_number }} ))
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "Building versionName=$NAME versionCode=$CODE"
+
+      - name: Configure Gradle memory for the runner
+        run: |
+          set -e
+          f=android/gradle.properties
+          touch "$f"
+          sed -i -E '/^(org\.gradle\.jvmargs|org\.gradle\.parallel|org\.gradle\.workers\.max|org\.gradle\.daemon|kotlin\.compiler\.execution\.strategy|android\.builtInKotlin)=/d' "$f"
+          {
+            printf '%s\n' 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError'
+            printf '%s\n' 'org.gradle.parallel=true'
+            printf '%s\n' 'org.gradle.workers.max=4'
+            printf '%s\n' 'org.gradle.daemon=true'
+            printf '%s\n' 'kotlin.compiler.execution.strategy=daemon'
+            printf '%s\n' 'android.builtInKotlin=true'
+          } >> "$f"
+          cat "$f"
+
+      - name: Enable compressed native libs (smaller APK)
+        run: |
+          set -e
+          f=android/app/build.gradle.kts
+          if ! grep -q 'useLegacyPackaging' "$f"; then
+            python3 - "$f" <<'PYEOF'
+          import sys
+          p=sys.argv[1]
+          s=open(p).read()
+          idx=s.index('android {')
+          end=idx+len('android {')
+          ins='\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }\n'
+          open(p,'w').write(s[:end]+ins+s[end:])
+          print('patched packaging block')
+          PYEOF
+          fi
+          grep -n -A4 'packaging {' "$f" || true
+
+      - name: Configure release signing
+        env:
+          KS_PW: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KS_KEY_PW: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -e
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/pharmacy-release.p12"
+          printf '%s\n' "storeFile=$RUNNER_TEMP/pharmacy-release.p12" "storePassword=$KS_PW" "keyAlias=$KS_ALIAS" "keyPassword=$KS_KEY_PW" > android/key.properties
+          echo "keystore bytes: $(stat -c%s "$RUNNER_TEMP/pharmacy-release.p12")"
+          echo "key.properties keys: $(cut -d= -f1 android/key.properties | tr '\n' ' ')"
+          python3 - android/app/build.gradle.kts <<'PYEOF'
+          import sys
+          p=sys.argv[1]; s=open(p).read()
+          if 'signingConfigs' in s and 'getByName("release")' in s:
+              print('signing already configured'); raise SystemExit(0)
+          if 'import java.util.Properties' not in s:
+              s = 'import java.util.Properties\n\n' + s
+          loader = """
+          val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+          }
+
+          """
+          idx = s.index('android {')
+          s = s[:idx] + loader + s[idx:]
+          idx = s.index('android {') + len('android {')
+          signing = """
+              signingConfigs {
+                  create("release") {
+                      storeFile = file(keystoreProperties["storeFile"] as String)
+                      storePassword = keystoreProperties["storePassword"] as String
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
+                  }
+              }
+          """
+          s = s[:idx] + signing + s[idx:]
+          s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+          open(p,'w').write(s)
+          print('patched release signing')
+          PYEOF
+          grep -q 'getByName("release")' android/app/build.gradle.kts || { echo "ERROR: release signing not applied"; exit 1; }
+          grep -n 'signingConfig' android/app/build.gradle.kts | head -10
+
+      - name: Set up JDK 21 (AGP 9.3 lint needs SequencedCollection)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK packages
+        run: |
+          set -e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)"
+          echo "sdkmanager=$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;36.0.0"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Set up Flutter 3.50.4
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+
+      - name: Flutter doctor
+        run: flutter --version && flutter doctor -v
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Analyze (non-blocking)
+        run: flutter analyze || true
+
+      - name: Tests (golden excluded; any real failure fails the build)
+        run: flutter test --exclude-tags golden
+
+      - name: Build release APK
+        run: flutter build apk --release --dart-define=SERVER_URL=https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
+
+      - name: Build split APKs (per ABI)
+        run: flutter build apk --release --split-per-abi --dart-define=SERVER_URL=https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
+
+      - name: Build release AAB
+        run: flutter build appbundle --release --dart-define=SERVER_URL=https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
+
+      - name: Show outputs
+        run: |
+          echo "versionName=${{ steps.ver.outputs.name }} versionCode=${{ steps.ver.outputs.code }}"
+          ls -lh build/app/outputs/flutter-apk/ || true
+          ls -lh build/app/outputs/bundle/release/ || true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pharmacy-native-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Upload split APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: pharmacy-native-apk-split
+          path: build/app/outputs/flutter-apk/app-*-release.apk
+          if-no-files-found: error
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: pharmacy-native-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+
+      - name: Publish arm64 APK to pharmacy server
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1 | tr -d '\r')"
+          OIDC_JSON="$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=pharmacy-upload")"
+          OIDC_TOKEN="$(printf '%s' "$OIDC_JSON" | jq -er '.value | select(type == "string" and length > 0)')"
+          unset OIDC_JSON
+          RESPONSE_FILE="$RUNNER_TEMP/pharmacy-upload-arm64.json"
+          STATUS="$(curl -sS -o "$RESPONSE_FILE" -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $OIDC_TOKEN" \
+            -F "file=@build/app/outputs/flutter-apk/app-arm64-v8a-release.apk" \
+            -F "platform=android-arm64" \
+            -F "version=$VERSION" \
+            -F "notes=CI build" \
+            "https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev/api/app/upload")"
+          unset OIDC_TOKEN
+          if [[ ! "$STATUS" =~ ^2[0-9][0-9]$ ]]; then
+            REASON="$(jq -r '.reason // .error // .message // "unknown"' "$RESPONSE_FILE" 2>/dev/null || printf 'unreadable response')"
+            echo "Pharmacy upload failed: HTTP $STATUS reason=$REASON" >&2
+            exit 1
+          fi
+          jq -e '.ok == true and (.url | type == "string" and length > 0) and (.latest_url | type == "string" and length > 0) and (.sha256 | type == "string" and length > 0) and (.size != null)' "$RESPONSE_FILE" >/dev/null
+          jq -r '"url=\(.url)\nlatest_url=\(.latest_url)\nsha256=\(.sha256)\nsize=\(.size)"' "$RESPONSE_FILE"
+
+      - name: Publish armv7 APK to pharmacy server
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1 | tr -d '\r')"
+          OIDC_JSON="$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=pharmacy-upload")"
+          OIDC_TOKEN="$(printf '%s' "$OIDC_JSON" | jq -er '.value | select(type == "string" and length > 0)')"
+          unset OIDC_JSON
+          RESPONSE_FILE="$RUNNER_TEMP/pharmacy-upload-armv7.json"
+          STATUS="$(curl -sS -o "$RESPONSE_FILE" -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $OIDC_TOKEN" \
+            -F "file=@build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk" \
+            -F "platform=android-armv7" \
+            -F "version=$VERSION" \
+            -F "notes=CI build" \
+            "https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev/api/app/upload")"
+          unset OIDC_TOKEN
+          if [[ ! "$STATUS" =~ ^2[0-9][0-9]$ ]]; then
+            REASON="$(jq -r '.reason // .error // .message // "unknown"' "$RESPONSE_FILE" 2>/dev/null || printf 'unreadable response')"
+            echo "Pharmacy upload failed: HTTP $STATUS reason=$REASON" >&2
+            exit 1
+          fi
+          jq -e '.ok == true and (.url | type == "string" and length > 0) and (.latest_url | type == "string" and length > 0) and (.sha256 | type == "string" and length > 0) and (.size != null)' "$RESPONSE_FILE" >/dev/null
+          jq -r '"url=\(.url)\nlatest_url=\(.latest_url)\nsha256=\(.sha256)\nsize=\(.size)"' "$RESPONSE_FILE"

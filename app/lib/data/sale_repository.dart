@@ -1,0 +1,649 @@
+import 'dart:convert';
+import '../app/i18n.dart';
+import '../app/qty_format.dart';
+import 'dart:math';
+
+import 'package:sqflite/sqflite.dart' hide Batch;
+
+import 'cart_math.dart';
+import 'pricing_math.dart';
+import 'pharmacy_code.dart';
+import 'local_db.dart';
+import 'party_models.dart';
+import 'product_models.dart';
+import 'stock_math.dart';
+import 'api_client.dart';
+import 'sync_engine.dart';
+
+
+/// نتيجة إنشاء فاتورة.
+class SaleResult {
+  const SaleResult({
+    required this.saleId,
+    required this.invoiceNo,
+    required this.total,
+    required this.shortages,
+    required this.deducted,
+  });
+
+  final int saleId;
+  final String invoiceNo;
+  final double total;
+  final List<String> shortages;
+
+  /// كل تشغيلة اتخصم منها كام: (batchId, qty).
+  final Map<int, double> deducted;
+
+  bool get ok => shortages.isEmpty;
+}
+
+/// مستودع الفواتير — الخصم من التشغيلات والكتابة المحلية في ترانزاكشن واحد.
+class SaleRepository {
+  SaleRepository({Database? db}) : _injected = db;
+
+  final Database? _injected;
+
+  Future<Database?> get _db async => _injected ?? await LocalDb.instance();
+
+  /// إنشاء فاتورة: خصم FEFO من التشغيلات + حفظ الفاتورة + سطر مزامنة.
+  Future<SaleResult> createSale(
+    Cart cart, {
+    required String paymentMethod,
+    required double paid,
+    String userName = '',
+    int? branchId,
+    DateTime? now,
+    double? totalOverride,
+    int? customerId,
+    String couponCode = '',
+    int loyaltyPoints = 0,
+    /// توزيع المدفوع على طرق الدفع (كاش/كارت/محفظة/آجل) — للدفع المقسّم.
+    Map<String, double>? paidParts,
+
+    /// إجمالي الفاتورة بمعادلة السيرفر (عروض + خصم + ضريبة + تقريب) —
+    /// هو المرجع: الإجمالي اللي بيتخزن واللي بيتحسب عليه الباقي.
+    CartTotals? totals,
+
+    /// تجاوز حد الائتمان بموافقة مدير (بيتسجل مع الفاتورة والطلب).
+    bool creditOverride = false,
+    String creditOverrideBy = '',
+    String approvalPin = '',
+    String approvalPassword = '',
+  }) async {
+    final db = await _db;
+    final when = now ?? DateTime.now();
+    if (db == null) {
+      return SaleResult(saleId: -1, invoiceNo: '', total: cart.total, shortages: const [], deducted: const {});
+    }
+
+    return db.transaction((txn) async {
+      final shortages = <String>[];
+      final deducted = <int, double>{};
+      final itemRows = <Map<String, Object?>>[];
+
+      for (final line in cart.lines) {
+        final rows = await txn.query('batches', where: 'product_id = ?', whereArgs: [line.productId]);
+        final all = rows.map(Batch.fromDb).toList();
+        // رصيد الفرع الحالي بس (زائد التشغيلات من غير فرع) — زي الكارت في الكاشير.
+        final batches = branchId == null
+            ? all
+            : all.where((b) => b.branchId == null || b.branchId == branchId).toList();
+        final localAvailable = StockMath.sellableStrips(batches.map((b) => b.toLike()), now: when);
+        // مصدر واحد للحقيقة: نفس الرقم اللي الكارت بيعرضه. لو التشغيلات المحلية
+        // فاضية (بعد إعادة تهيئة أو قبل سحب التشغيلات) بنعتمد رصيد السيرفر
+        // المسحوب — ممنوع الكارت يقول ٨ والسلة تقول ٠.
+        final serverStock = await _serverStockOf(txn, line.productId);
+        final available = localAvailable > serverStock ? localAvailable : serverStock;
+        // بنخصم من التشغيلات المحلية اللي عندنا (FEFO)، والباقي بيتغطى من رصيد
+        // السيرفر — السيرفر هو اللي بيرفض لو الرصيد الحقيقي أقل.
+        final toDeduct = line.strips > localAvailable ? localAvailable : line.strips;
+        final allocation = toDeduct <= 0
+            ? StockMath.allocate(const [], 0, today: when)
+            : StockMath.allocate(batches.map((b) => b.toLike()), toDeduct, today: when);
+        if (available + 0.0001 < line.strips) {
+          shortages.add(trf(
+              '{name}: المتاح {available} وانت طالب {requested}',
+              {
+                'name': line.name,
+                'available': _packsLabel(available, line),
+                'requested': _packsLabel(line.strips, line),
+              }));
+          continue;
+        }
+        // الخصم من المخزون بيتم لكل تشغيلة (batch) على حدة،
+        // لكن سطر الفاتورة واحد للصنف: الكمية والإجمالي بيتكتبوا مرة واحدة
+        // عشان الصنف مايطلعش سطرين في الفاتورة والإجمالي مايتكررش.
+        for (final alloc in allocation.allocations) {
+          final batch = batches.firstWhere((b) => b.id == alloc.batch.id);
+          final remaining = batch.qtyStrips - alloc.qty;
+          await txn.update('batches', {'qty_strips': remaining < 0 ? 0 : remaining},
+              where: 'id = ?', whereArgs: [batch.id]);
+          deducted[batch.id!] = (deducted[batch.id!] ?? 0) + alloc.qty;
+        }
+        itemRows.add({
+          'product_id': line.productId,
+          'product_name': line.name,
+          // التشغيلة اللي اتصرف منها أول شريط — المرجع لو رجع مرتجع.
+          'batch_id': allocation.allocations.isEmpty
+              ? null
+              : batches
+                  .firstWhere((b) => b.id == allocation.allocations.first.batch.id)
+                  .id,
+          'qty_strips': line.strips,
+          'unit': line.unit.name,
+          'unit_factor': line.unit == SellUnit.box
+              ? (line.unitsPerBox <= 0 ? 1 : line.unitsPerBox)
+              : line.unit == SellUnit.unit
+                  ? (line.unitsPerStrip <= 0 ? 1 : 1 / line.unitsPerStrip)
+                  : 1,
+          'qty': line.qty,
+          // سعر الشريط (زي السيرفر) — التقارير والمرتجع بيحسبوا بيه.
+          'price': line.stripUnitPrice,
+          'discount': line.discount,
+          'total': line.total,
+        });
+      }
+
+      if (shortages.isNotEmpty) {
+        // نرجع الترانزاكشن كله — مفيش فاتورة ناقصة.
+        throw SaleException(shortages);
+      }
+
+      // رقم الفاتورة: <كود الصيدلية>-<تسلسل ٦ أرقام> (بيتولّد أوفلاين).
+      final invoiceNo = await PharmacyCode.nextInvoiceNo(txn);
+      final clientUuid = _uuid();
+      final invoiceTotal = totalOverride ?? totals?.total ?? cart.total;
+      final payment = CheckoutMath.settle(invoiceTotal, paid);
+      final applied = invoiceTotal;
+      // توزيع المدفوع على طرق الدفع — الدرج والوردية بيتحسبوا منه.
+      final parts = <String, double>{
+        'cash': _paidPart(paidParts, 'cash', paymentMethod, applied),
+        'card': _paidPart(paidParts, 'card', paymentMethod, applied),
+        'wallet': _paidPart(paidParts, 'wallet', paymentMethod, applied),
+        'credit': _paidPart(paidParts, 'credit', paymentMethod, applied),
+      };
+      // حماية في المستودع نفسه: مفيش فاتورة بمدفوع أقل من الإجمالي
+      // (الناقص لازم يتحوّل آجل على عميل). الشاشة بتمنعها كمان.
+      final covered = parts.values.fold<double>(0, (a, b) => a + (b > 0 ? b : 0));
+      if (covered + 0.005 < invoiceTotal) {
+        throw SaleException([
+          trf('المدفوع أقل من الإجمالي — المطلوب {total} والمدفوع {paid}', {
+            'total': invoiceTotal.toStringAsFixed(2),
+            'paid': covered.toStringAsFixed(2),
+          }),
+        ]);
+      }
+
+      final saleId = await txn.insert('sales', {
+        'invoice_no': invoiceNo,
+        'client_uuid': clientUuid,
+        'status': 'completed',
+        'payment_method': paymentMethod,
+        'subtotal': totals?.subtotal ?? cart.subtotal,
+        'discount': totals?.discountApplied ?? (cart.linesDiscount + cart.invoiceDiscount),
+        'total': invoiceTotal,
+        'paid': payment.paid,
+        'change_due': payment.change,
+        'paid_cash': parts['cash'],
+        'paid_card': parts['card'],
+        'paid_wallet': parts['wallet'],
+        'paid_credit': parts['credit'],
+        'user_name': userName,
+        'branch_id': branchId,
+        // العميل لازم يتخزن على الفاتورة — عليه بيانات المرتجع والتقارير.
+        'customer_id': customerId,
+        'created_at': when.toIso8601String(),
+        // الضريبة والتقريب بيتخزنوا مع الفاتورة عشان الإيصال الكامل
+        // (صفحة الفواتير) يطبع نفس أرقام الكاشير بالحرف.
+        'tax_amount': totals?.taxAmount ?? 0,
+        'rounding_amount': totals?.roundingAmount ?? 0,
+        'credit_override': creditOverride ? 1 : 0,
+        'credit_override_by': creditOverrideBy.isEmpty ? null : creditOverrideBy,
+        'credit_collected': 0,
+      });
+
+      for (final item in itemRows) {
+        await txn.insert('sale_items', {...item, 'sale_id': saleId});
+      }
+
+      // الآجل بيزوّد رصيد العميل بالمبلغ المتبقي بالظبط (مرة واحدة).
+      final creditPart = parts['credit'] ?? 0;
+      if (creditPart > 0 && customerId != null) {
+        await txn.rawUpdate(
+          'UPDATE customers SET balance = ROUND((COALESCE(balance, 0) + ?) * 100) / 100 WHERE id = ?',
+          [creditPart, customerId],
+        );
+      }
+
+      await txn.insert('outbox', {
+        'entity': 'sale',
+        'op': 'create',
+        'local_id': saleId,
+        // نفس عقد /api/checkout في النظام الحالي (من كود الواجهة الشغالة).
+        'payload': jsonEncode({
+          'client_uuid': clientUuid,
+          'branch_id': branchId,
+          'customer_id': customerId,
+          'discount': cart.linesDiscount + cart.invoiceDiscount,
+          'offline_cashier_email': userName,
+          // السيرفر بيرفض الفاتورة لو مجموع المدفوع مش مساوي للإجمالي،
+          // فبنبعت الإجمالي على طريقة الدفع المختارة، والباقي بيتحسب على الجهاز.
+          // توزيع المدفوع: المقسّم بيجي جاهز من شاشة الدفع، وغير كده كله على
+          // طريقة الدفع المختارة. السيرفر بيرفض لو المجموع مش مساوي للإجمالي.
+          'paid_cash': _paidPart(paidParts, 'cash', paymentMethod, applied),
+          'paid_card': _paidPart(paidParts, 'card', paymentMethod, applied),
+          'paid_wallet': _paidPart(paidParts, 'wallet', paymentMethod, applied),
+          'paid_credit': _paidPart(paidParts, 'credit', paymentMethod, applied),
+          'paid_insurance': 0,
+          'insurance_company_id': null,
+          'coupon_code': couponCode,
+          'loyalty_points': loyaltyPoints,
+          'items': [
+            for (final l in cart.lines)
+              {
+                'local_product_id': l.productId,
+                'product_id': null,
+                'name': l.name,
+                // الوحدة اللي المستخدم اختارها + الكمية بيها.
+                'unit': sellUnitCode(l.unit),
+                'qty_units': l.qty,
+                'unit_factor': l.unit == SellUnit.box
+                    ? (l.unitsPerBox <= 0 ? 1 : l.unitsPerBox)
+                    : l.unit == SellUnit.unit
+                        ? (l.unitsPerStrip <= 0 ? 1 : 1 / l.unitsPerStrip)
+                        : 1,
+                'qty_strips': l.strips,
+                // السيرفر بيستقبل سعر الوحدة المختارة (علبة/شريط/قرص) ويخزّن
+                // بنفسه سعر الشريط = السعر ÷ unit_factor.
+                'unit_price': l.unitPrice,
+                // سعر العلبة = سعر الشريط × شرايط العلبة (مش سعر الوحدة المفردة).
+                'price_box': l.unit == SellUnit.box ? l.unitPrice : l.stripUnitPrice * l.unitsPerBox,
+                'strips_per_box': l.unitsPerBox,
+              }
+          ],
+          // بيانات محلية للعرض بعد المزامنة (السيرفر بيرجع الكود بنفسه)
+          // تجاوز حد الائتمان: بيتسجل مع الفاتورة وبيتبعت للسيرفر مع مين وافق.
+          if (creditOverride) 'credit_override': true,
+          if (creditOverride && approvalPin.isNotEmpty) 'approval_pin': approvalPin,
+          if (creditOverride && approvalPassword.isNotEmpty) 'approval_password': approvalPassword,
+          if (creditOverride && creditOverrideBy.isNotEmpty) 'credit_override_by': creditOverrideBy,
+          'local_invoice_no': invoiceNo,
+          'local_total': payment.total,
+        }),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': when.toIso8601String(),
+      });
+
+      return SaleResult(
+        saleId: saleId,
+        invoiceNo: invoiceNo,
+        total: payment.total,
+        shortages: const [],
+        deducted: deducted,
+      );
+    });
+  }
+
+  /// الباقي على فاتورة آجل من السيرفر (`GET /api/customers/:id/invoices`).
+  ///
+  /// المرجع هو السيرفر — لأنه بيقل بالمرتجعات كمان. التطبيق مايحسبهوش بنفسه.
+  Future<double?> creditRemainingFromServer({
+    required int customerId,
+    required int saleId,
+    ApiClient? api,
+  }) async {
+    try {
+      final client = api ?? await ApiClient.fromSettings();
+      final res = await client.raw('GET', '/api/customers/$customerId/invoices');
+      final rows = (res['rows'] as List?) ?? const [];
+      for (final raw in rows.whereType<Map>()) {
+        if ((raw['sale_id'] as num?)?.toInt() != saleId) continue;
+        final value = raw['remaining'];
+        final parsed = value is num ? value.toDouble() : double.tryParse('${value ?? ''}');
+        if (parsed != null) return parsed;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// «تم الدفع» على فاتورة آجل: بيسجل التحصيل على الفاتورة، بيقلل رصيد العميل،
+  /// وبيرفع سطر `customer_payment` للسيرفر (نفس مسار تحصيل العملاء الموجود).
+  Future<double> collectCredit(int saleId, {String method = 'cash', String userName = ''}) async {
+    final db = await _db;
+    if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
+    return db.transaction((txn) async {
+      final rows = await txn.query('sales', where: 'id = ?', whereArgs: [saleId], limit: 1);
+      if (rows.isEmpty) throw StateError(tr('الفاتورة مش موجودة'));
+      final sale = rows.first;
+      final credit = (sale['paid_credit'] as num?)?.toDouble() ?? 0;
+      final collected = (sale['credit_collected'] as num?)?.toDouble() ?? 0;
+      final remaining = (credit - collected);
+      if (remaining <= 0.005) {
+        throw StateError(tr('الفاتورة دي متحصلة بالفعل'));
+      }
+      final customerId = (sale['customer_id'] as num?)?.toInt();
+      if (customerId == null) throw StateError(tr('الفاتورة مش على عميل'));
+
+      final when = DateTime.now().toIso8601String();
+      await txn.update(
+        'sales',
+        {
+          'credit_collected': (collected + remaining),
+          'credit_collected_at': when,
+        },
+        where: 'id = ?',
+        whereArgs: [saleId],
+      );
+
+      final customerRows = await txn.query('customers', where: 'id = ?', whereArgs: [customerId], limit: 1);
+      if (customerRows.isEmpty) throw StateError(tr('العميل مش موجود'));
+      final customer = Customer.fromDb(customerRows.first);
+      final newBalance = CreditMath.balanceAfterPayment(customer.balance, remaining);
+      await txn.update('customers', {'balance': newBalance}, where: 'id = ?', whereArgs: [customerId]);
+
+      await txn.insert('outbox', {
+        // POST /api/sales/:id/collect — تحصيل الفاتورة نفسها (عقد السيرفر).
+        'entity': 'sale_collect',
+        'op': 'create',
+        'local_id': saleId,
+        'payload': jsonEncode({
+          'sale_id': (sale['server_id'] as num?)?.toInt(),
+          'amount': remaining,
+          'method': method,
+          'note': userName,
+          'local_invoice_no': sale['invoice_no'],
+          'local_customer_id': customerId,
+        }),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': when,
+      });
+      return newBalance;
+    });
+  }
+
+  /// حالة رفع تحصيل الآجل: done / pending / failed مع رسالة السيرفر.
+  Future<({String status, String? error})> collectState(int saleId) async {
+    final db = await _db;
+    if (db == null) return (status: 'pending', error: null);
+    final rows = await db.query('outbox',
+        where: "entity = 'sale_collect' AND local_id = ?",
+        whereArgs: [saleId],
+        orderBy: 'id DESC',
+        limit: 1);
+    if (rows.isEmpty) return (status: 'done', error: null);
+    final status = (rows.first['status'] ?? '').toString();
+    final error = (rows.first['last_error'] ?? '').toString();
+    if (status == 'done') return (status: 'done', error: null);
+    if (status == 'failed' || status == 'conflict') {
+      return (status: 'failed', error: error.isEmpty ? null : error);
+    }
+    return (status: 'pending', error: error.isEmpty ? null : error);
+  }
+
+  /// تعليق فاتورة (من غير خصم من المخزون).
+  Future<int> holdSale(Cart cart, {String userName = ''}) async {
+    final db = await _db;
+    if (db == null) return -1;
+    return db.insert('sales', {
+      'status': 'held',
+      'cart_json': jsonEncode({
+        'invoice_discount': cart.invoiceDiscount,
+        'lines': [
+          for (final l in cart.lines)
+            {
+              'product_id': l.productId,
+              'name': l.name,
+              'unit_price': l.unitPrice,
+              'qty': l.qty,
+              'unit': l.unit.name,
+              'units_per_box': l.unitsPerBox,
+              'discount': l.discount,
+            }
+        ],
+      }),
+      'subtotal': cart.subtotal,
+      'total': cart.total,
+      'user_name': userName,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  Future<List<Map<String, Object?>>> heldSales() async {
+    final db = await _db;
+    if (db == null) return const [];
+    return db.query('sales', where: "status = 'held'", orderBy: 'created_at DESC');
+  }
+
+  Cart? cartFromHeld(Map<String, Object?> row) {
+    try {
+      final json = (jsonDecode((row['cart_json'] ?? '{}').toString()) as Map).cast<String, dynamic>();
+      final lines = <CartLine>[];
+      for (final raw in (json['lines'] as List? ?? const [])) {
+        final m = (raw as Map).cast<String, dynamic>();
+        lines.add(CartLine(
+          productId: (m['product_id'] as num).toInt(),
+          name: (m['name'] ?? '').toString(),
+          unitPrice: (m['unit_price'] as num).toDouble(),
+          qty: (m['qty'] as num).toInt(),
+          unit: (m['unit'] ?? 'strip').toString() == 'box' ? SellUnit.box : SellUnit.strip,
+          unitsPerBox: (m['units_per_box'] as num?)?.toInt() ?? 1,
+          discount: (m['discount'] as num?)?.toDouble() ?? 0,
+        ));
+      }
+      return Cart(lines: lines, invoiceDiscount: (json['invoice_discount'] as num?)?.toDouble() ?? 0);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> cancelHeld(int saleId) async {
+    final db = await _db;
+    if (db == null) return;
+    await db.update('sales', {'status': 'cancelled'}, where: 'id = ?', whereArgs: [saleId]);
+  }
+
+  /// فواتير اليوم (للعرض السريع في الكاشير).
+  Future<List<Map<String, Object?>>> todaySales({DateTime? now}) async {
+    final db = await _db;
+    if (db == null) return const [];
+    final when = now ?? DateTime.now();
+    final start = DateTime(when.year, when.month, when.day).toIso8601String();
+    return db.query('sales',
+        where: "status = 'completed' AND created_at >= ?", whereArgs: [start], orderBy: 'created_at DESC');
+  }
+
+  Future<List<Map<String, Object?>>> itemsOf(int saleId) async {
+    final db = await _db;
+    if (db == null) return const [];
+    return db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+  }
+
+  /// فاتورة رفضها السيرفر نهائيًا: بتخرج من الحساب (الوردية/التقارير/الدرج)
+  /// والكميات اللي اتخصمت من التشغيلات بترجع، وسطر الطابور بيتعلّم فشل.
+  Future<void> markRejected(int saleId, {String reason = ''}) async {
+    final db = await _db;
+    if (db == null) return;
+    try {
+      final items = await db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+      for (final item in items) {
+        final batchId = (item['batch_id'] as num?)?.toInt();
+        final qty = (item['qty_strips'] as num?)?.toDouble() ?? 0;
+        if (batchId == null || qty <= 0) continue;
+        await db.rawUpdate(
+          'UPDATE batches SET qty_strips = ROUND(qty_strips + ?, 3) WHERE id = ?',
+          [qty, batchId],
+        );
+      }
+      await db.update('sales', {'status': 'rejected'}, where: 'id = ?', whereArgs: [saleId]);
+      await db.update('outbox', {
+        'status': 'failed',
+        if (reason.isNotEmpty) 'last_error': reason,
+      }, where: "entity = 'sale' AND local_id = ?", whereArgs: [saleId]);
+    } catch (_) {
+      // القاعدة مش متاحة — الفاتورة هتفضل زي ما هي.
+    }
+  }
+
+  /// «حاول تاني»: سطر الطابور يرجع pending والفاتورة ترجع مكتملة قبل الرفع.
+  /// بيرجّع true لو بقت مؤكدة على السيرفر.
+  Future<bool> retryRejected(int saleId, {ApiClient? api}) async {
+    final db = await _db;
+    if (db == null) return false;
+    try {
+      // الرفض رجّع الكميات للمخزون — لازم نخصمها تاني قبل ما الفاتورة ترجع سارية،
+      // وإلا المخزون يبقى زايد بمقدار الفاتورة.
+      final items = await db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+      for (final item in items) {
+        final batchId = (item['batch_id'] as num?)?.toInt();
+        final qty = (item['qty_strips'] as num?)?.toDouble() ?? 0;
+        if (batchId == null || qty <= 0) continue;
+        await db.rawUpdate(
+          'UPDATE batches SET qty_strips = ROUND(qty_strips - ?, 3) WHERE id = ?',
+          [qty, batchId],
+        );
+      }
+      await db.update('sales', {'status': 'completed'}, where: 'id = ?', whereArgs: [saleId]);
+      await db.update('outbox', {'status': 'pending', 'attempts': 0},
+          where: "entity = 'sale' AND local_id = ?", whereArgs: [saleId]);
+    } catch (_) {
+      return false;
+    }
+    if (api == null) return false;
+    try {
+      await SyncEngine(api: api, db: db).push();
+    } catch (_) {
+      return false;
+    }
+    final state = await syncState(saleId);
+    if (state.status != SaleSyncStatus.synced) {
+      // لسه مرفوضة — نرجّعها rejected تاني عشان ماتتحسبش.
+      await markRejected(saleId, reason: state.error ?? '');
+      return false;
+    }
+    return true;
+  }
+
+  /// «احذف البند»: الفاتورة المرفوضة بتتشال من الجهاز (وسطورها).
+  Future<void> deleteRejected(int saleId) async {
+    final db = await _db;
+    if (db == null) return;
+    try {
+      await db.delete('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+      await db.delete('sales', where: 'id = ?', whereArgs: [saleId]);
+      await db.delete('outbox', where: "entity = 'sale' AND local_id = ?", whereArgs: [saleId]);
+    } catch (_) {
+      // مش موجودة — تمام.
+    }
+  }
+
+  /// حالة مزامنة فاتورة بعينها مع السيرفر: اترفعت واتأكدت، ولا مستنية،
+  /// ولا السيرفر رفضها. الفحص ده بعد محاولة رفع حقيقية — مش حالة ابتدائية.
+  Future<SaleSyncState> syncState(int saleId) async {
+    final db = await _db;
+    if (db == null) return const SaleSyncState(status: SaleSyncStatus.queued);
+    final sales = await db.query('sales',
+        columns: ['invoice_no'], where: 'id = ?', whereArgs: [saleId], limit: 1);
+    final invoiceNo =
+        sales.isEmpty ? null : (sales.first['invoice_no'] ?? '').toString();
+    final rows = await db.query('outbox',
+        where: "entity = 'sale' AND local_id = ?",
+        whereArgs: [saleId],
+        orderBy: 'id DESC',
+        limit: 1);
+    if (rows.isEmpty) {
+      return SaleSyncState(status: SaleSyncStatus.synced, invoiceNo: invoiceNo);
+    }
+    final status = (rows.first['status'] ?? '').toString();
+    final error = (rows.first['last_error'] ?? '').toString();
+    if (status == 'done') {
+      return SaleSyncState(status: SaleSyncStatus.synced, invoiceNo: invoiceNo);
+    }
+    if (status == 'conflict' || status == 'failed') {
+      return SaleSyncState(
+        status: SaleSyncStatus.rejected,
+        invoiceNo: invoiceNo,
+        error: error.isEmpty ? null : error,
+      );
+    }
+    return SaleSyncState(
+      status: SaleSyncStatus.queued,
+      invoiceNo: invoiceNo,
+      error: error.isEmpty ? null : error,
+    );
+  }
+
+  /// رقم مختصر من غير كسور زيادة (٤ بدل ٤.٠، و٤.٥ زي ما هي).
+
+  /// قيمة طريقة دفع واحدة: من التوزيع لو موجود، وإلا الإجمالي على الطريقة المختارة.
+  static double _paidPart(
+      Map<String, double>? parts, String key, String method, double applied) {
+    if (parts != null) {
+      final v = parts[key] ?? 0;
+      return v <= 0 ? 0 : v;
+    }
+    return method == key ? applied : 0;
+  }
+
+  /// رصيد الصنف المسحوب من السيرفر (شرائط) — صفر لو مش معروف.
+  static Future<double> _serverStockOf(DatabaseExecutor txn, int productId) async {
+    try {
+      final rows = await txn.query('products',
+          columns: ['stock_strips'], where: 'id = ?', whereArgs: [productId], limit: 1);
+      if (rows.isEmpty) return 0;
+      return (rows.first['stock_strips'] as num?)?.toDouble() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// نفس شكل الكارت: «8 علبة + 1 شريط».
+  static String _packsLabel(double strips, CartLine line) => formatPacks(
+        strips,
+        stripsPerBox: line.unitsPerBox.toDouble(),
+        unitsPerStrip: line.unitsPerStrip.toDouble(),
+        unitLabel: line.unitLabel.isEmpty ? tr('قرص') : line.unitLabel,
+      );
+
+  static String _uuid() {
+    final r = Random.secure();
+    final b = List<int>.generate(16, (_) => r.nextInt(256));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+  }
+
+}
+
+/// خطأ نقص مخزون — بيوقف الفاتورة كلها.
+class SaleException implements Exception {
+  SaleException(this.shortages);
+
+  final List<String> shortages;
+
+  String get message => trf('مخزون غير كافي: {list}', {'list': shortages.join(' · ')});
+
+  @override
+  String toString() => message;
+}
+
+/// حالة مزامنة فاتورة مع السيرفر.
+enum SaleSyncStatus { synced, queued, rejected }
+
+class SaleSyncState {
+  const SaleSyncState({required this.status, this.invoiceNo, this.error});
+
+  final SaleSyncStatus status;
+
+  /// رقم الفاتورة الرسمي بعد المزامنة (أو المؤقت قبلها).
+  final String? invoiceNo;
+
+  /// سبب الرفض من السيرفر، لو اترفضت.
+  final String? error;
+
+  bool get synced => status == SaleSyncStatus.synced;
+}

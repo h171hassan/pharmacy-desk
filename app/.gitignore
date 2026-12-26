@@ -1,0 +1,10 @@
+.dart_tool/
+build/
+*.log
+test/golden/failures/
+.flutter-plugins*
+android/.gradle/
+windows/flutter/ephemeral/
+ios/Flutter/ephemeral/
+macos/Flutter/ephemeral/
+linux/flutter/ephemeral/
