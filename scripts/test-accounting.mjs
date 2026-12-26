@@ -1,0 +1,100 @@
+// المحاسبة في النسخة المحلية: القيود موجودة، والتقارير لازم تقرا أرقام حقيقية.
+//
+// العطل اللي الاختبار ده بيقفله: جدول accounts كان فاضي، و/p&l بيعمل JOIN مع
+// accounts — فالإيراد والتكلفة والمصروفات كانوا بيطلعوا صفر رغم إن الفواتير
+// والقيود متسجلة.
+import { rmSync } from 'node:fs';
+import { start } from '../src/server.mjs';
+import { loadConfig } from '../src/env.mjs';
+import { prepareTestEnv } from './_testenv.mjs';
+
+rmSync('/tmp/pd-test-accounting', { recursive: true, force: true });
+const env = prepareTestEnv('test-accounting', 8797);
+const cfg = { ...loadConfig(), port: 8797, host: '127.0.0.1' };
+process.on('uncaughtException', (e) => { console.log('FAIL uncaught', String(e && e.message || e)); process.exit(1); });
+const { server, discovery } = await start(cfg);
+const base = `http://127.0.0.1:${cfg.port}`;
+const ok = (n, c, x = '') => { console.log(c ? 'PASS' : 'FAIL', n, c ? '' : x); if (!c) process.exitCode = 1; };
+
+const login = await fetch(`${base}/api/login`, {
+  method: 'POST', headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ email: 'owner@pharmadesk.local', password: 'admin123' }),
+});
+const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
+const get = async (p) => (await fetch(base + p, { headers: { cookie } })).json();
+const post = async (p, b) => {
+  const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(b) });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+};
+
+// ١) دليل الحسابات موجود (٢١ حساب زي النسخة السحابية)
+const { DatabaseSync } = await import('node:sqlite');
+const db = new DatabaseSync(env.db, { readOnly: true });
+const codes = db.prepare('SELECT code FROM accounts ORDER BY code').all().map((r) => String(r.code));
+db.close();
+ok('chart of accounts is seeded (21 rows)', codes.length === 21, `rows=${codes.length} ${codes.join(',')}`);
+for (const code of ['1010', '1030', '2010', '4010', '5010', '5040']) {
+  ok(`account ${code} exists`, codes.includes(code), JSON.stringify(codes));
+}
+
+// ٢) بيع حقيقي → قيود → تقرير بأرقام
+const product = await post('/api/products', { name: 'صنف محاسبة ' + Date.now(), price_box: 100, price_strip: 10, strips_per_box: 10, active: 1 });
+const pid = product.body.id;
+await post('/api/batches', { product_id: pid, expiry_date: '2029-01-31', qty_strips: 100, cost_strip: 6, branch_id: 1, batch_no: 'ACC-1' });
+const sale = await post('/api/checkout', {
+  client_uuid: 'acc-' + Date.now(),
+  paid_cash: 250,
+  items: [{ product_id: pid, name: 'صنف محاسبة', unit: 'strip', qty_units: 25, unit_factor: 1, qty_strips: 25, unit_price: 10, price_box: 100, strips_per_box: 10 }],
+});
+ok('checkout succeeded', sale.status < 300 && sale.body.id, JSON.stringify(sale.body).slice(0, 120));
+
+const report = await get('/api/reports?from=2026-01-01&to=2026-12-31');
+const ledger = report.profit_ledger || {};
+ok('sales total is on the report', Number(report.summary?.total) >= 250, JSON.stringify(report.summary));
+ok('ledger revenue is NOT zero', Number(ledger.revenue) >= 250, JSON.stringify(ledger));
+ok('ledger cogs is NOT zero', Number(ledger.cogs) >= 150, JSON.stringify(ledger));
+ok('ledger gross profit = revenue - cogs',
+  Math.abs(Number(ledger.gross_profit) - (Number(ledger.revenue) - Number(ledger.cogs))) < 0.01,
+  JSON.stringify(ledger));
+
+const pnl = await get('/api/accounting/pnl?from=2026-01-01&to=2026-12-31');
+ok('P&L endpoint answers without errors', pnl.ok === true, JSON.stringify(pnl).slice(0, 160));
+ok('P&L total_revenue is NOT zero', Number(pnl.total_revenue) > 0, JSON.stringify(pnl).slice(0, 200));
+ok('P&L net_profit = revenue - expense',
+  Math.abs(Number(pnl.net_profit) - (Number(pnl.total_revenue) - Number(pnl.total_expense))) < 0.01,
+  JSON.stringify(pnl).slice(0, 200));
+ok('P&L accounts list carries names', (pnl.accounts || []).some((a) => a.code === '4010' && a.name), JSON.stringify(pnl.accounts || []).slice(0, 200));
+
+// ٣) المورد: رصيد المورد لازم يساوي حساب الموردين في الدفتر (2010)
+const sup = await post('/api/suppliers', { name: 'مورد اختبار ' + Date.now(), phone: '01000000000', active: 1 });
+const sid = sup.body.id;
+const prod2 = await post('/api/products', { name: 'صنف مورد ' + Date.now(), price_box: 100, price_strip: 10, strips_per_box: 10, active: 1 });
+await post('/api/batches', { product_id: prod2.body.id, expiry_date: '2029-01-31', qty_strips: 100, cost_strip: 9, supplier_id: sid, branch_id: 1, batch_no: 'SUP-1' });
+const pay = await post('/api/supplier-payment', { supplier_id: sid, amount: 100, method: 'cash' });
+ok('supplier payment recorded', pay.status === 200, JSON.stringify(pay.body).slice(0, 120));
+const db2 = new DatabaseSync(env.db, { readOnly: true });
+const supBal = Number(db2.prepare('SELECT ROUND(SUM(balance),2) v FROM suppliers').get().v || 0);
+const ap = Number(db2.prepare("SELECT ROUND(SUM(credit)-SUM(debit),2) v FROM journal_lines WHERE account_code='2010'").get().v || 0);
+const nullBranch = Number(db2.prepare('SELECT COUNT(*) n FROM batches WHERE branch_id IS NULL').get().n || 0);
+db2.close();
+ok('supplier balance = 900 purchase - 100 payment', Math.abs(supBal - 800) < 0.01, `sum=${supBal}`);
+ok('ledger payables (2010) equals supplier balances', Math.abs(ap - supBal) < 0.01, `ledger=${ap} suppliers=${supBal}`);
+ok('no batch is left without a branch', nullBranch === 0, `null batches=${nullBranch}`);
+
+// ٤) التحويلات بين الفروع مقفولة في النسخة المحلية
+const tr = await fetch(base + '/api/transfers', { headers: { cookie } });
+ok('transfers API is closed', tr.status === 404, `status=${tr.status}`);
+
+// ٥) العروض: خصم صالح يعدي، وخصم غلط يترفض برسالة واضحة (مش 500)
+const ofOk = await post('/api/offers', { title: 'عرض ' + Date.now(), discount_percent: 10, active: 1 });
+ok('offer with discount_percent is created', ofOk.status === 200 && ofOk.body.ok === true, JSON.stringify(ofOk.body).slice(0, 160));
+const ofBad = await post('/api/offers', { title: 'عرض غلط', discount_percent: 150, active: 1 });
+ok('offer with discount 150 is rejected 400 (not 500)', ofBad.status === 400, `status=${ofBad.status} ${JSON.stringify(ofBad.body).slice(0, 160)}`);
+ok('rejection message is clear Arabic', typeof ofBad.body.error === 'string' && ofBad.body.error.includes('100'), JSON.stringify(ofBad.body).slice(0, 160));
+const ofNoTitle = await post('/api/offers', { discount_percent: 10, active: 1 });
+ok('offer without a title is rejected 400', ofNoTitle.status === 400, `status=${ofNoTitle.status}`);
+
+server.close();
+discovery.close();
+console.log(process.exitCode ? '\nFAILED' : '\nall good');
+setTimeout(() => process.exit(process.exitCode || 0), 200);

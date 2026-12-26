@@ -1407,7 +1407,9 @@ async function postStockLedger(env, user, o) {
   if (val <= 4e-3) return null;
   const pb = await one(env, `SELECT COUNT(*) n FROM batches WHERE product_id=? AND id<>?`, o.productId, o.batchId).catch(() => null);
   const pm = await one(env, `SELECT COUNT(*) n FROM stock_movements WHERE product_id=? AND COALESCE(batch_id,0)<>?`, o.productId, o.batchId).catch(() => null);
-  const first = num(pb && pb.n) === 0 && num(pm && pm.n) === 0;
+  // أول استلام لصنف بيتسجل رصيد افتتاحي (3010) — لكن لو الاستلام من مورد
+  // محدد فهو شراء بدين (2010)، وإلا الدفتر مش هيطابق أرصدة الموردين.
+  const first = num(pb && pb.n) === 0 && num(pm && pm.n) === 0 && !o.supplierId;
   const name = String(o.name || "").slice(0, 120);
   const ref = "batch:" + o.batchId;
   if (first) {
@@ -1416,7 +1418,10 @@ async function postStockLedger(env, user, o) {
     return await journal(env, user, "opening", ref, "\u0631\u0635\u064A\u062F \u0627\u0641\u062A\u062A\u0627\u062D\u064A \u2014 " + name, [["1030", val, 0], ["3010", 0, val]], o.branchId);
   }
   const creditAcct = o.supplierId ? "2010" : String(o.payFrom || "cash") === "bank" ? "1020" : "1010";
-  return await journal(env, user, "purchase", ref, "\u0625\u0636\u0627\u0641\u0629 \u0645\u062E\u0632\u0648\u0646 \u2014 " + name, [["1030", val, 0], [creditAcct, 0, val]], o.branchId);
+  const posted = await journal(env, user, "purchase", ref, "\u0625\u0636\u0627\u0641\u0629 \u0645\u062E\u0632\u0648\u0646 \u2014 " + name, [["1030", val, 0], [creditAcct, 0, val]], o.branchId);
+  // \u0627\u0644\u0634\u0631\u0627\u0621 \u0627\u0644\u0645\u0633\u062C\u0644 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0631\u062F \u0644\u0627\u0632\u0645 \u064A\u0632\u0648\u062F \u0631\u0635\u064A\u062F\u0647 \u0643\u0645\u0627 \u064A\u0632\u0648\u062F \u062D\u0633\u0627\u0628 2010 \u2014 \u0645\u0646 \u063A\u064A\u0631 \u0643\u062F\u0647 \u0627\u0644\u062F\u0641\u062A\u0631 \u064A\u0642\u0648\u0644 950 \u0648\u0627\u0644\u0645\u0648\u0631\u062F\u064A\u0646 \u064A\u0642\u0648\u0644\u0648\u0627 50.
+  if (o.supplierId && creditAcct === "2010" && val > 4e-3) await run(env, `UPDATE suppliers SET balance=balance+? WHERE id=?`, val, o.supplierId);
+  return posted;
 }
 __name(postStockLedger, "postStockLedger");
 async function journalSale(env, user, sale, branchId) {
@@ -1472,7 +1477,8 @@ async function journalPurchase(env, user, po) {
   const amt = r2c(po.total);
   if (amt <= 0) return null;
   const items = await all(env, `SELECT product_id,qty_boxes,bonus_boxes,cost_box FROM po_items WHERE po_id=?`, po.id).catch(() => []);
-  const first = new Set(po && po._firstProducts || []);
+  // طلب شراء دايماً من مورد: بيتحاسب كشراء بدين، مش رصيد افتتاحي.
+  const first = new Set(po && po.supplier_id ? [] : po && po._firstProducts || []);
   const bonusVal = r2c(items.reduce((a, i) => a + num(i.bonus_boxes) * num(i.cost_box), 0));
   const inv = r2c(amt + bonusVal);
   let cap = 0, pay = 0, capBonus = 0, payBonus = 0;
@@ -3968,6 +3974,18 @@ async function _handlerFetch(req, env) {
         if (b.price_unit !== void 0 && b.price_unit !== null && String(b.price_unit).trim() !== "") b.price_tablet = b.price_unit;
         else if (b.price_tablet !== void 0 && b.price_tablet !== null && String(b.price_tablet).trim() !== "") b.price_unit = b.price_tablet;
       }
+      if (table === "offers" && req.method === "POST") {
+        if (!String(b.title || "").trim()) return err("\u0627\u0633\u0645 \u0627\u0644\u0639\u0631\u0636 \u0645\u0637\u0644\u0648\u0628", 400);
+        const dpv = b.discount_percent;
+        if (dpv !== void 0 && dpv !== null && String(dpv).trim() !== "") {
+          const dp = num(dpv);
+          if (!Number.isFinite(dp) || dp < 0 || dp > 100) return err("\u0646\u0633\u0628\u0629 \u0627\u0644\u062e\u0635\u0645 \u0644\u0627\u0632\u0645 \u062a\u0643\u0648\u0646 \u0631\u0642\u0645 \u0645\u0646 0 \u0625\u0644\u0649 100", 400);
+        }
+        if (b.product_id !== void 0 && b.product_id !== null && String(b.product_id).trim() !== "") {
+          const pr = await one(env, `SELECT id FROM products WHERE id=?`, num(b.product_id));
+          if (!pr) return err("\u0627\u0644\u0635\u0646\u0641 \u0627\u0644\u0645\u062e\u062a\u0627\u0631 \u0645\u0634 \u0645\u0648\u062c\u0648\u062f", 400);
+        }
+      }
       const vals = cfg.fields.map((f) => (b[f] === "" || b[f] == null) && ["supplier_id", "branch_id"].includes(f) ? f === "branch_id" ? user.branch_id || 1 : null : b[f] ?? "");
       if (req.method === "POST") {
         if (cfg.fields.includes("active") && (b.active === void 0 || b.active === null || String(b.active).trim() === "")) b.active = 1;
@@ -4338,7 +4356,7 @@ async function _handlerFetch(req, env) {
         const p = await one(env, `SELECT * FROM products WHERE id=?`, it.product_id);
         const strips = (num(it.qty_boxes) + num(it.bonus_boxes)) * num(p.strips_per_box || 1);
         const costStrip = num(p.strips_per_box) ? num(it.cost_box) / num(p.strips_per_box) : 0;
-        const r = await run(env, `INSERT INTO batches(product_id,supplier_id,batch_no,expiry_date,qty_strips,cost_strip,bonus_qty) VALUES(?,?,?,?,?,?,?)`, it.product_id, po.supplier_id, it.batch_no, it.expiry_date || "2099-12-31", strips, costStrip, num(it.bonus_boxes) * num(p.strips_per_box || 1));
+        const r = await run(env, `INSERT INTO batches(product_id,supplier_id,batch_no,expiry_date,qty_strips,cost_strip,bonus_qty,branch_id) VALUES(?,?,?,?,?,?,?,?)`, it.product_id, po.supplier_id, it.batch_no, it.expiry_date || "2099-12-31", strips, costStrip, num(it.bonus_boxes) * num(p.strips_per_box || 1), po.branch_id || user.branch_id || 1);
         await run(env, `INSERT INTO stock_movements(product_id,batch_id,type,qty_strips,note,created_by) VALUES(?,?,'purchase',?,?,?)`, it.product_id, r.meta.last_row_id, strips, po.code, user.id);
       }
       await run(env, `UPDATE purchase_orders SET status='received',received_at=CURRENT_TIMESTAMP WHERE id=?`, po.id);
@@ -4762,6 +4780,19 @@ async function _handlerFetch(req, env) {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
       if (t === "branches" && !(b.name || "").trim()) return err("\u0627\u0633\u0645 \u0627\u0644\u0641\u0631\u0639 \u0645\u0637\u0644\u0648\u0628");
       if (t === "branches" && (b.active === "" || b.active == null)) b.active = 1;
+      if (t === "offers" || t === "coupons") {
+        if (t === "offers" && !String(b.title || "").trim()) return err("\u0627\u0633\u0645 \u0627\u0644\u0639\u0631\u0636 \u0645\u0637\u0644\u0648\u0628", 400);
+        if (t === "coupons" && !String(b.code || "").trim()) return err("\u0643\u0648\u062f \u0627\u0644\u0643\u0648\u0628\u0648\u0646 \u0645\u0637\u0644\u0648\u0628", 400);
+        const dpv = b.discount_percent;
+        if (dpv !== void 0 && dpv !== null && String(dpv).trim() !== "") {
+          const dv = num(dpv);
+          if (!Number.isFinite(dv) || dv < 0 || dv > 100) return err("\u0646\u0633\u0628\u0629 \u0627\u0644\u062e\u0635\u0645 \u0644\u0627\u0632\u0645 \u062a\u0643\u0648\u0646 \u0631\u0642\u0645 \u0645\u0646 0 \u0625\u0644\u0649 100", 400);
+        }
+        if (b.product_id !== void 0 && b.product_id !== null && String(b.product_id).trim() !== "") {
+          const pr = await one(env, `SELECT id FROM products WHERE id=?`, num(b.product_id));
+          if (!pr) return err("\u0627\u0644\u0635\u0646\u0641 \u0627\u0644\u0645\u062e\u062a\u0627\u0631 \u0645\u0634 \u0645\u0648\u062c\u0648\u062f", 400);
+        }
+      }
       const vals = fields.map((f) => b[f] === "" || b[f] == null ? null : b[f]);
       if (req.method === "POST") {
         if (t === "branches") {

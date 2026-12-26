@@ -38,10 +38,18 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 
 // كل اللي السيرفر محتاجه وقت التشغيل — من غير اختبارات ولا تطبيق Flutter.
-for (const entry of ['src', 'vendor', 'db', 'scripts', 'public', 'installer']) {
+// ممنوع scripts/: فيها سكربتات الاختبار والـfixtures اللي العميل مش محتاجها
+// (وهي كمان اللي كانت بتخلي اختبار التحديث يفشل جوه الحزمة).
+for (const entry of ['src', 'vendor', 'db', 'public']) {
   const from = join(ROOT, entry);
   if (!existsSync(from)) continue;
   cpSync(from, join(outDir, entry), { recursive: true });
+}
+// من installer/ بناخد سكربتات التثبيت بس، مش سكربتات البناء.
+mkdirSync(join(outDir, 'installer'), { recursive: true });
+for (const f of ['install.ps1', 'uninstall.ps1', 'install-service.ps1', 'uninstall-service.ps1', 'README.md']) {
+  const from = join(ROOT, 'installer', f);
+  if (existsSync(from)) copyFileSync(from, join(outDir, 'installer', f));
 }
 copyFileSync(join(ROOT, 'package.json'), join(outDir, 'package.json'));
 for (const doc of ['README.md', 'docs/DECISION.md', 'docs/KNOWN-ISSUES.md']) {

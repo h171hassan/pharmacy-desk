@@ -13,6 +13,7 @@ import { latestUpdate, listUpdates, updatesDir } from './updates.mjs';
 import { acquireLock } from './lock.mjs';
 import { installLogger, logDir, logFile, listLogs } from './log.mjs';
 import { ensureInvoiceSync, pullInvoices } from './invoice_pull.mjs';
+import { ensureAccounts } from './accounts.mjs';
 
 // --- Cloudflare globals the bundle may touch -------------------------------
 if (!globalThis.caches) {
@@ -51,9 +52,11 @@ const BLOCKED = [
   /^\/api\/rx-requests(\/|$)/,
   /^\/api\/complaints(\/|$)/,
   /^\/api\/delivery_agents(\/|$)/,
+  // النسخة المحلية بتشتغل على فرع واحد: مفيش تحويلات بين الفروع.
+  /^\/api\/transfers(\/|$)/,
 ];
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.3';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -94,6 +97,13 @@ export async function start(cfg = loadConfig()) {
   // بدل ما المثبّت يشغّل أوامر.
   ensureDatabase(cfg);
   const env = makeEnv(cfg);
+  // دليل الحسابات: من غيره الأرباح والخسائر بتطلع صفر رغم إن القيود موجودة.
+  try {
+    const accounts = await ensureAccounts(env.DB);
+    console.log('chart of accounts', accounts);
+  } catch (e) {
+    console.log('chart of accounts failed', String(e && e.message || e));
+  }
   // Invoices/returns change log: devices pull each other's sales from here.
   try {
     await ensureInvoiceSync(env.DB);

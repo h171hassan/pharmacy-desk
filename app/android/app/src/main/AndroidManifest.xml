@@ -13,7 +13,7 @@
          على الجهاز نفسه. لو أندرويد رجّع بيانات التطبيق القديمة بعد إعادة التثبيت
          كان التطبيق بيدخل على صيدلية قديمة من غير شاشة تفعيل. -->
     <application
-        android:label="Pharmacy Management"
+        android:label="PharmaDesk"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"

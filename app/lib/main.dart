@@ -27,9 +27,8 @@ class PharmacyApp extends StatelessWidget {
       animation: prefs,
       builder: (context, _) {
         final palette = prefs.palette;
-        final isEnglish = prefs.languageId == 'en';
         return MaterialApp(
-          title: isEnglish ? 'Pharmacy Management' : tr('نظام الصيدلية'),
+          title: 'PharmaDesk',
           // مفتاح عام: الضغط على إشعار بيفتح شاشته من أي مكان في التطبيق.
           navigatorKey: appNavigatorKey,
           debugShowCheckedModeBanner: false,
