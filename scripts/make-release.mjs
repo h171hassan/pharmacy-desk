@@ -73,27 +73,36 @@ const winArt = await download(windows.id, 'pharmadesk-windows-trial', 'win');
 console.log('artifacts:', apkArt, winArt);
 
 const apkDir = join(work, 'apk');
+const winDir = join(work, 'win');
 const apkFile = readdirSync(apkDir).find((f) => f.endsWith('.apk'));
-const winFile = join(work, 'win', 'pharmadesk-windows-trial.zip');
-if (!apkFile || !statSync(winFile).isFile()) {
-  console.error('الملفات مش موجودة زي المتوقع');
+const setupFile = readdirSync(winDir).find((f) => /^PharmaDesk-Setup-.*\.exe$/i.test(f));
+const portableFile = readdirSync(winDir).find((f) => f.endsWith('.zip'));
+if (!apkFile || !setupFile) {
+  console.error('الملفات مش موجودة زي المتوقع:', { apkFile, setupFile, win: readdirSync(winDir) });
   process.exit(1);
 }
-console.log('apk:', apkFile, statSync(join(apkDir, apkFile)).size, 'win:', statSync(winFile).size);
+const size = (f) => `${(statSync(f).size / 1048576).toFixed(1)} ميجا`;
+console.log('apk:', apkFile, size(join(apkDir, apkFile)));
+console.log('setup:', setupFile, size(join(winDir, setupFile)));
+if (portableFile) console.log('portable:', portableFile, size(join(winDir, portableFile)));
 
 const body = [
-  'نسخة تجربة للنسخة المحلية من فارما ديسك.',
+  'نسخة تجربة للنسخة المحلية من فارما ديسك — كل حاجة على الشبكة المحلية، مفيش إنترنت.',
   '',
-  '**جهاز الكاشير (ويندوز):**',
-  '1. نزّل `pharmadesk-windows-trial.zip` وفكّه في `C:\\PharmaDesk`.',
-  '2. افتح PowerShell كمسؤول في المجلد وشغّل: `powershell -ExecutionPolicy Bypass -File install.ps1`',
-  '3. شغّل التطبيق من `RUN-APP.cmd` — التجربة ١٤ يوم بتبدأ لوحدها.',
+  '**جهاز الكاشير (ويندوز ١٠/١١ ٦٤-بت):**',
+  '1. نزّل `' + setupFile + '` ودوس عليه دبل كليك.',
+  '2. Next → Install → Finish. مفيش أي أوامر ولا إعدادات.',
+  '3. هتلاقي اختصار «PharmaDesk» على سطح المكتب وفي قائمة ابدأ.',
   '',
   '**الأجهزة التانية (أندرويد):**',
   '4. ثبّت `pharmadesk.apk`.',
   '5. في شاشة التفعيل اضغط «ابحث على الشبكة» واختار السيرفر اللي ظهر.',
   '',
-  'مفيش إنترنت مطلوب. النسخ الاحتياطي اليومي في `C:\\PharmaDeskData\\backups`.',
+  'التجربة ١٤ يوم بتبدأ لوحدها. بعدها شاشة القفل بتعرض كود الجهاز — ابعته للمالك',
+  'ويرجّعلك مفتاح التفعيل الدائم.',
+  '',
+  'البيانات في `C:\\PharmaDeskData` (نسخ احتياطي يومي في `backups`، ولوج في `logs`).',
+  'إلغاء التثبيت من «إضافة وإزالة البرامج» **مش** بيمسح البيانات.',
 ].join('\n');
 
 let release = null;
@@ -130,6 +139,11 @@ const upload = async (file, name, type) => {
 };
 
 const apkUrl = await upload(join(apkDir, apkFile), 'pharmadesk.apk', 'application/vnd.android.package-archive');
-const winUrl = await upload(winFile, 'pharmadesk-windows-trial.zip', 'application/zip');
+const setupUrl = await upload(join(winDir, setupFile), setupFile, 'application/octet-stream');
+let portableUrl = null;
+if (portableFile) {
+  portableUrl = await upload(join(winDir, portableFile), 'pharmadesk-windows-portable.zip', 'application/zip');
+}
 console.log('\nAPK:', apkUrl);
-console.log('WINDOWS:', winUrl);
+console.log('SETUP:', setupUrl);
+if (portableUrl) console.log('PORTABLE:', portableUrl);
