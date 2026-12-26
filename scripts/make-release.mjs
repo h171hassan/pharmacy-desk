@@ -74,7 +74,13 @@ console.log('artifacts:', apkArt, winArt);
 
 const apkDir = join(work, 'apk');
 const winDir = join(work, 'win');
-const apkFile = readdirSync(apkDir).find((f) => f.endsWith('.apk'));
+const apkFiles = readdirSync(apkDir).filter((f) => f.endsWith('.apk'));
+// بناء معماري: arm64 لأغلب الأجهزة، وarm32 للقديم، والـuniversal لو موجود.
+const apkFile =
+  apkFiles.find((f) => f.includes('arm64-v8a')) ||
+  apkFiles.find((f) => f === 'app-release.apk') ||
+  apkFiles[0];
+const apk32File = apkFiles.find((f) => f.includes('armeabi-v7a'));
 // الآرتيفاكت بيحافظ على مجلد dist جوه الـzip.
 const setupIn = (dir) => readdirSync(dir, { withFileTypes: true })
   .flatMap((e) => (e.isDirectory() ? setupIn(join(dir, e.name)) : [join(dir, e.name)]))
@@ -88,6 +94,7 @@ if (!apkFile || !setupPath) {
 const setupFile = setupPath.split(/[\\/]/).pop();
 const size = (f) => `${(statSync(f).size / 1048576).toFixed(1)} ميجا`;
 console.log('apk:', apkFile, size(join(apkDir, apkFile)));
+if (apk32File) console.log('apk32:', apk32File, size(join(apkDir, apk32File)));
 console.log('setup:', setupFile, size(setupPath));
 if (portableFile) console.log('portable:', portableFile, size(join(winDir, portableFile)));
 
@@ -145,6 +152,11 @@ const upload = async (file, name, type) => {
 
 const apkUrl = await upload(join(apkDir, apkFile), 'pharmadesk.apk', 'application/vnd.android.package-archive');
 const setupUrl = await upload(setupPath, setupFile, 'application/octet-stream');
+let apk32Url = null;
+if (apk32File) {
+  apk32Url = await upload(join(apkDir, apk32File), 'pharmadesk-arm32.apk',
+    'application/vnd.android.package-archive');
+}
 let portableUrl = null;
 if (portableFile) {
   portableUrl = await upload(join(winDir, portableFile), 'pharmadesk-windows-portable.zip', 'application/zip');
@@ -152,3 +164,4 @@ if (portableFile) {
 console.log('\nAPK:', apkUrl);
 console.log('SETUP:', setupUrl);
 if (portableUrl) console.log('PORTABLE:', portableUrl);
+if (apk32Url) console.log('APK32:', apk32Url);

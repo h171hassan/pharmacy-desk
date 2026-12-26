@@ -94,7 +94,22 @@ ApiClient _api({bool setupNeeded = false, bool locked = true}) => ApiClient(
         } else if (path == '/api/reports') {
           body = {
             'ok': true,
-            'summary': {'n': 128, 'total': 18450.5, 'avg': 144.1},
+            'summary': {
+              'n': 128,
+              'total': 18450.5,
+              'subtotal': 18450.5,
+              'tax': 0,
+              'rounding': 0,
+              'cash': 15620.5,
+              'card': 2130.0,
+              'wallet': 700.0,
+              'credit': 0,
+              'discount': 0,
+              'offers': 0,
+            },
+            // الربح والتكلفة من نفس شكل السيرفر: {p, cogs}.
+            'profit': {'p': 5120.75, 'cogs': 13329.75},
+            'expenses': {'t': 640.0},
             'days': [
               {'d': '2026-12-20', 'n': 21, 'total': 2980.0},
               {'d': '2026-12-21', 'n': 26, 'total': 3410.5},
@@ -104,9 +119,9 @@ ApiClient _api({bool setupNeeded = false, bool locked = true}) => ApiClient(
               {'d': '2026-12-25', 'n': 18, 'total': 3695.0},
             ],
             'top': [
-              {'name': 'أوجمنتين ١ جم', 'qty': 42, 'total': 6090.0},
-              {'name': 'بانادول إكسترا', 'qty': 38, 'total': 1140.0},
-              {'name': 'كونجستال', 'qty': 25, 'total': 875.0},
+              {'name': 'أوجمنتين ١ جم ١٤ قرص', 'qty': 42, 'revenue': 6090.0, 'profit': 1827.0},
+              {'name': 'بانادول إكسترا ٢٤ قرص', 'qty': 38, 'revenue': 1140.0, 'profit': 456.0},
+              {'name': 'كونجستال ٢٠ قرص', 'qty': 25, 'revenue': 875.0, 'profit': 350.0},
             ],
           };
         } else if (path == '/api/settings') {

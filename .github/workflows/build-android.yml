@@ -94,11 +94,11 @@ jobs:
           EOF
           echo "مفتاح التوقيع اتجهّز"
 
-      - name: build APK
-        run: flutter build apk --release
+      - name: build APKs (per ABI — كل جهاز بينزّل النسخة اللي له بس)
+        run: flutter build apk --release --split-per-abi
 
       - uses: actions/upload-artifact@v4
         with:
           name: pharmadesk-apk-${{ steps.ver.outputs.version }}
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          path: app/build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
