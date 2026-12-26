@@ -1,0 +1,41 @@
+name: build-windows
+
+# Manual only, same reason as Android.
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: analyze (kept in the log, does not fail the build)
+        run: flutter analyze || true
+
+      - run: flutter build windows --release
+
+      - name: zip the release folder
+        shell: pwsh
+        run: |
+          $src = "build\windows\x64\runner\Release"
+          if (-not (Test-Path $src)) { throw "مفيش مخرجات بناء في $src" }
+          Compress-Archive -Path "$src\*" -DestinationPath "pharmadesk-windows.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pharmadesk-windows
+          path: app/pharmadesk-windows.zip
+          if-no-files-found: error

@@ -44,6 +44,11 @@ node scripts/smoke-write.mjs   # إنشاء صنف + سحب تفاضلي + trigg
 - النسخ الاحتياطي والاسترجاع، المثبت وخدمة ويندوز، التحديث من الشبكة، ملف التشخيص.
 - فرع التطبيق (Flutter) في نفس الريبو: إزالة فايربيز وتليجرام وشاشات السحابة.
 
+## البناء (GitHub Actions)
+
+`.github/workflows/build-android.yml` و `build-windows.yml` بيبنوا `app/` بنفس نسخة Flutter (3.50.4) وJDK 17.
+التشغيل يدوي بس (workflow_dispatch) عشان دقايق Actions محدودة.
+
 ## قيود
 
 - SQLite بكاتب واحد: مناسب لحد ٥ أجهزة، ومحتاج اختبار ضغط قبل البيع.
