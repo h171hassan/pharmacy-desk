@@ -30,5 +30,10 @@ class AppConfig {
   }
 
   /// العنوان اللي التطبيق يستخدمه بدل العنوان المحفوظ (لو قديم).
-  static String migrate(String savedUrl) => isLegacy(savedUrl) ? baseUrl : savedUrl.trim();
+  static String migrate(String savedUrl) {
+    final value = savedUrl.trim();
+    if (value.isEmpty || isLegacy(value)) return baseUrl;
+    // عنوان السيرفر من غير شرطة في الآخر، عشان المسارات ماتبقاش //api/...
+    return value.replaceAll(RegExp(r'/+$'), '');
+  }
 }
