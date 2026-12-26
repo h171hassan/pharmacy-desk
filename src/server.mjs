@@ -53,7 +53,7 @@ const BLOCKED = [
   /^\/api\/delivery_agents(\/|$)/,
 ];
 
-export const VERSION = '0.1.0';
+export const VERSION = '1.0.0';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -76,6 +76,9 @@ export function ensureDatabase(cfg) {
 }
 
 export async function start(cfg = loadConfig()) {
+  // مجلد البيانات لازم يكون موجود قبل القفل واللوج — أول تشغيل بعد التثبيت
+  // المجلد بيكون لسه ما اتعملش، ولو مقفول هنا السيرفر بيموت قبل ما يعمل حاجة.
+  mkdirSync(cfg.dataDir, { recursive: true });
   // One server per database: two writers on the same SQLite file is the
   // fastest way to corrupt a pharmacy's books.
   const lock = acquireLock(join(cfg.dataDir, 'server.lock'));
@@ -111,7 +114,7 @@ export async function start(cfg = loadConfig()) {
           pharmacy = t?.name || '';
         } catch {}
         const body = JSON.stringify({
-          ok: true, app: 'pharmadesk', edition: 'local', version: '0.1.0',
+          ok: true, app: 'pharmadesk', edition: 'local', version: VERSION,
           pharmacy_name: pharmacy, discovery_port: DISCOVERY_PORT,
         });
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
@@ -161,7 +164,7 @@ export async function start(cfg = loadConfig()) {
         try { backups = listBackups({ dataDir: cfg.dataDir, cfg }); } catch {}
         const st = await license.status(fingerprint);
         return json({
-          ok: true, edition: 'local', version: '0.1.0',
+          ok: true, edition: 'local', version: VERSION,
           pharmacy: (await q('SELECT name FROM tenants WHERE id=1'))?.name || '',
           db: { file: cfg.dbFile, bytes: dbBytes },
           counts,
@@ -292,7 +295,7 @@ export async function start(cfg = loadConfig()) {
   await new Promise((ok) => server.listen(cfg.port, cfg.host, ok));
   const discovery = startDiscovery({
     port: cfg.discoveryPort || DISCOVERY_PORT,
-    info: () => ({ port: cfg.port, version: '0.1.0', name: 'PharmaDesk' }),
+    info: () => ({ port: cfg.port, version: VERSION, name: 'PharmaDesk' }),
   });
 
   // Daily local backup; runs at startup too so a shop that never restarts still gets one.
@@ -320,10 +323,7 @@ export async function start(cfg = loadConfig()) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const cfg = loadConfig();
-  if (!existsSync(cfg.dbFile)) {
-    console.error('قاعدة البيانات مش موجودة. شغّل: npm run init-db');
-    process.exit(1);
-  }
+  // مفيش خروج لو القاعدة مش موجودة: start() بيعملها بنفسه أول تشغيل.
   let started;
   try {
     started = await start(cfg);

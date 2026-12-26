@@ -24,7 +24,7 @@ foreach ($rule in @(
 )) {
   Remove-NetFirewallRule -DisplayName $rule.Name -ErrorAction SilentlyContinue
   New-NetFirewallRule -DisplayName $rule.Name -Direction Inbound -Action Allow `
-    -Protocol $rule.Proto -LocalPort $rule.Port -Profile Private | Out-Null
+    -Protocol $rule.Proto -LocalPort $rule.Port -Profile Private,Domain | Out-Null
 }
 
 # 2) Startup task: runs before anyone signs in, restarts on failure.

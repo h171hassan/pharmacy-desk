@@ -1,6 +1,6 @@
 // Runs before every push: the repo is public, so a leaked secret is permanent.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const files = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
 const RULES = [
@@ -32,3 +32,19 @@ if (hits.length) {
   process.exit(1);
 }
 console.log(`clean: ${files.length} ملف، مفيش أسرار`);
+
+// --- سلامة الملف المشحون: الهاش لازم يطابق vendor/worker.sha256 -----------
+{
+  const worker = 'vendor/worker.js';
+  const stamp = 'vendor/worker.sha256';
+  if (existsSync(worker) && existsSync(stamp)) {
+    const hash = (await import('node:crypto')).createHash('sha256').update(readFileSync(worker)).digest('hex');
+    const want = readFileSync(stamp, 'utf8').trim().split(/\s+/)[0];
+    if (hash !== want) {
+      console.log(`مشكلة: ${worker} اتغير (${hash.slice(0, 12)}…) ومش مطابق لـ${stamp} (${want.slice(0, 12)}…).`);
+      process.exitCode = 1;
+    } else {
+      console.log('worker: الهاش مطابق');
+    }
+  }
+}

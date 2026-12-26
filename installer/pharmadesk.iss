@@ -49,7 +49,6 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "deletedata"; Description: "Delete the pharmacy data too (C:\PharmaDeskData)"; GroupDescription: "Uninstall only:"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -76,11 +75,30 @@ Filename: "{app}\app\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppNa
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\installer\uninstall-service.ps1"""; Flags: runhidden waituntilterminated; RunOnceId: "StopServer"
 
-[UninstallDelete]
-; البيانات بتتشال بس لو المستخدم علّم على المهمة دي بنفسه.
-Type: filesandordirs; Name: "{sd}\PharmaDeskData"; Tasks: deletedata
 
 [Code]
+var
+  DeleteDataOnUninstall: Boolean;
+
+/// بنسأل وقت إلغاء التثبيت نفسه (مش وقت التثبيت): هل يمسح بيانات الصيدلية؟
+function InitializeUninstall(): Boolean;
+var
+  answer: Integer;
+begin
+  Result := True;
+  answer := MsgBox('هل تحب تمسح بيانات الصيدلية كمان؟' + #13#10 +
+    ExpandConstant('{sd}') + '\PharmaDeskData' + #13#10 + #13#10 +
+    'النسخ الاحتياطية واللوج جواه. لو مش متأكد اختار «لا» — تقدر تمسحها بإيدك بعدين.',
+    mbConfirmation, MB_YESNO);
+  DeleteDataOnUninstall := answer = IDYES;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usPostUninstall) and DeleteDataOnUninstall then
+    DelTree(ExpandConstant('{sd}\PharmaDeskData'), True, True, True);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   cfg: String;

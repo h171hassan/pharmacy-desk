@@ -41,7 +41,11 @@ export async function runSetup(db, input) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad('بريد المالك غير صحيح');
   if (password.length < 6) return bad('كلمة السر لازم ٦ حروف أو أكثر');
 
-  const code = (input.code || '').trim().toUpperCase() || (name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() + '01');
+  // كود الصيدلية بيبدأ بيه رقم الفاتورة والباركود، فلازم لاتيني: بناخد أول
+  // حرفين لاتينيين من الاسم، ولو الاسم عربي بالكامل بنستخدم PH.
+  const latin = name.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const autoCode = (latin.slice(0, 2) || 'PH') + '01';
+  const code = (input.code || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '') || autoCode;
   const now = new Date().toISOString();
 
   await db.prepare(`INSERT INTO tenants(id,slug,name,status,plan,license_uid,expires_at,activation_required,max_devices,code)

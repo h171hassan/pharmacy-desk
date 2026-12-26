@@ -1,2 +1,4 @@
 app/assets/fonts/* binary
 app/android/app/google-services.json text
+# الـworker المشحون بيتقارن بـvendor/worker.sha256 — أي تحويل سطور بيكسر المقارنة.
+vendor/worker.js -text

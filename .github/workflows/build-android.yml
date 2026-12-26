@@ -75,6 +75,22 @@ jobs:
           path: app/test/golden/goldens/manual/*.png
           if-no-files-found: error
 
+      - name: write the signing key from repo secrets
+        shell: bash
+        run: |
+          if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "مفيش مفتاح توقيع في الأسرار — البناء هيطلع بمفتاح debug."
+            exit 0
+          fi
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > app/android/app/pharmadesk.p12
+          cat > app/android/key.properties <<EOF
+          storeFile=app/pharmadesk.p12
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+          echo "مفتاح التوقيع اتجهّز"
+
       - name: build APK
         run: flutter build apk --release
 

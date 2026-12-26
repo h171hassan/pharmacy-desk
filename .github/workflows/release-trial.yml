@@ -76,6 +76,20 @@ jobs:
           if (-not (Test-Path $exe)) { throw "مفيش ملف مثبّت في $exe" }
           Get-Item $exe | Select-Object Name, Length
 
+      - name: ship the VC++ runtime next to the app
+        shell: pwsh
+        run: |
+          # تطبيق Flutter على ويندوز محتاج MSVC runtime؛ من غيرهم البرنامج مش بيفتح
+          # على جهاز نضيف. بنحطهم جنب الـexe (app-local deployment).
+          $dlls = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')
+          foreach ($d in $dlls) {
+            $src = Join-Path $env:SystemRoot "System32\$d"
+            if (-not (Test-Path $src)) { throw "مفيش $d على الـrunner" }
+            Copy-Item $src "dist\pharmadesk-trial\app\$d" -Force
+            Write-Host "copied $d"
+          }
+          Get-ChildItem "dist\pharmadesk-trial\app\*.dll" | Select-Object Name, Length
+
       - name: zip the portable package (بديل لو المثبّت ما اشتغلش)
         shell: pwsh
         run: Compress-Archive -Path "dist\pharmadesk-trial\*" -DestinationPath "pharmadesk-windows-portable.zip" -Force
