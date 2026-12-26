@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pharmacy_native/app/app_prefs.dart';
 import 'package:pharmacy_native/app/theme.dart';
 import 'package:pharmacy_native/widgets/device_code_card.dart';
 

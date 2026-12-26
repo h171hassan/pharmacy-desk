@@ -37,12 +37,6 @@ class GeneralSettingsScreen extends StatefulWidget {
 }
 
 class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
-  Future<void> _toggleNotifications(bool value) async {
-    await widget.prefs.setNotifications(value);
-    if (!mounted) return;
-    setState(() {});
-  }
-
   void _push(Widget screen) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 
@@ -67,24 +61,6 @@ class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
             ),
           ]),
           _section(tr('الإشعارات'), [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: Icon(Icons.notifications_active_outlined, color: PharmColors.primaryOf(context)),
-              title: Text(tr('إشعارات النظام')),
-              subtitle: Text(
-                widget.prefs.notificationsEnabled
-                    ? tr('مفعّلة — التنبيهات بتوصل على الجهاز')
-                    : tr('متوقفة — مش هتوصلك تنبيهات على الجهاز'),
-                style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)),
-              ),
-              value: widget.prefs.notificationsEnabled,
-              onChanged: _requesting ? null : _toggleNotifications,
-            ),
-            if (_requesting)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 6),
-                child: LinearProgressIndicator(minHeight: 2),
-              ),
           ]),
           _section(tr('الطباعة والباركود'), [
             _tile(

@@ -56,4 +56,7 @@ class PharmacyApp extends StatelessWidget {
       },
     );
   }
-}
+}/// مفتاح التنقّل العام — بيفتح شاشة من أي مكان (تحديث، تنبيه).
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+

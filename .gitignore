@@ -6,4 +6,4 @@ data/backups/
 *.log
 license.key
 config/server.local.json
-data/
+/data/
