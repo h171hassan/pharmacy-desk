@@ -5,12 +5,14 @@ import '../../app/app_prefs.dart';
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/account_repository.dart';
+import '../../data/api_client.dart';
 import '../../data/settings_repository.dart';
 import '../../data/storage.dart';
 import '../../widgets/common.dart';
 import 'app_settings_screen.dart';
 import 'barcode_settings_screen.dart';
 import 'printer_settings_screen.dart';
+import '../../widgets/device_code_card.dart';
 
 /// «الإعدادات العامة» — مكان واحد فيه إعدادات التطبيق والطابعة والباركود
 /// وإشعارات النظام، لكل الحسابات (من السايدبار).
@@ -23,6 +25,7 @@ class GeneralSettingsScreen extends StatefulWidget {
     this.userName = '',
     this.repository,
     this.accountRepository,
+    this.api,
   });
 
   final AppPrefs prefs;
@@ -31,6 +34,9 @@ class GeneralSettingsScreen extends StatefulWidget {
   final String userName;
   final SettingsRepository? repository;
   final AccountRepository? accountRepository;
+
+  /// لو موجود: بنعرض كود الجهاز في أول الشاشة (النسخة المحلية).
+  final ApiClient? api;
 
   @override
   State<GeneralSettingsScreen> createState() => _GeneralSettingsScreenState();
@@ -47,6 +53,7 @@ class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(14),
         children: [
+          if (widget.api != null) _DeviceCodeSection(api: widget.api!),
           _section(tr('إعدادات التطبيق'), [
             _tile(
               icon: Icons.palette_outlined,
@@ -120,6 +127,50 @@ class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
       subtitle: Text(subtitle, style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
       trailing: Icon(Icons.chevron_left, color: PharmColors.mutedOf(context)),
       onTap: onTap,
+    );
+  }
+}
+
+
+/// كود الجهاز في الإعدادات: نفس المربع اللي في شاشة القفل، عشان المالك يقدر
+/// يبعته في أي وقت من غير ما يستنى قفل النسخة.
+class _DeviceCodeSection extends StatefulWidget {
+  const _DeviceCodeSection({required this.api});
+
+  final ApiClient api;
+
+  @override
+  State<_DeviceCodeSection> createState() => _DeviceCodeSectionState();
+}
+
+class _DeviceCodeSectionState extends State<_DeviceCodeSection> {
+  String _code = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final body = await widget.api.raw('GET', '/api/local/license');
+      if (!mounted) return;
+      setState(() => _code = (body['device_code'] ?? '').toString());
+    } catch (_) {
+      // سيرفر سحابي أو مش راد: منعرضش المربع.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_code.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: DeviceCodeCard(
+        code: _code,
+        hint: tr('ابعت الكود ده للمالك عشان يطلعلك مفتاح التفعيل.'),
+      ),
     );
   }
 }

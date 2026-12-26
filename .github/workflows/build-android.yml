@@ -66,6 +66,15 @@ jobs:
           path: app/test/golden/goldens/device_code_*.png
           if-no-files-found: warn
 
+      - name: render the manual screenshots (docs)
+        run: flutter test test/golden/manual_shots_test.dart --update-goldens
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manual-screenshots
+          path: app/test/golden/goldens/manual/*.png
+          if-no-files-found: error
+
       - name: build APK
         run: flutter build apk --release
 

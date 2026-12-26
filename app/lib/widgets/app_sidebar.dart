@@ -81,6 +81,7 @@ class AppSidebar extends StatelessWidget {
         userName: user.name,
         repository: SettingsRepository(api: api),
         accountRepository: accountRepository,
+        api: api,
       ),
     );
   }

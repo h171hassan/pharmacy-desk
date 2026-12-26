@@ -1,0 +1,387 @@
+// لقطات دليل التركيب ودليل المستخدم: صور PNG حقيقية من شاشات التطبيق،
+// مقاس موبايل (390×844)، عربي، وببيانات صيدلية واقعية.
+//
+// التشغيل: flutter test test/golden/manual_shots_test.dart --update-goldens
+@Tags(['golden'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:pharmacy_native/app/app_prefs.dart';
+import 'package:pharmacy_native/app/i18n.dart';
+import 'package:pharmacy_native/app/theme.dart';
+import 'package:pharmacy_native/data/api_client.dart';
+import 'package:pharmacy_native/data/local_db.dart';
+import 'package:pharmacy_native/data/product_repository.dart';
+import 'package:pharmacy_native/data/receipt.dart';
+import 'package:pharmacy_native/data/report_repository.dart';
+import 'package:pharmacy_native/data/return_repository.dart';
+import 'package:pharmacy_native/data/sale_repository.dart';
+import 'package:pharmacy_native/data/storage.dart';
+import 'package:pharmacy_native/features/invoices/invoices_screen.dart';
+import 'package:pharmacy_native/features/pos/pos_screen.dart';
+import 'package:pharmacy_native/features/products/products_screen.dart';
+import 'package:pharmacy_native/features/reports/reports_screen.dart';
+import 'package:pharmacy_native/features/settings/general_settings_screen.dart';
+import 'package:pharmacy_native/screens/local_lock_screen.dart';
+import 'package:pharmacy_native/screens/local_setup_screen.dart';
+import 'package:pharmacy_native/widgets/invoice_document.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Batch;
+
+Future<void> _loadFonts() async {
+  final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '';
+  final flutterRoot = (Platform.environment['FLUTTER_ROOT'] ?? '').trim();
+  final icons = [
+    if (flutterRoot.isNotEmpty)
+      '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    '$home/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  ].where((p) => File(p).existsSync()).join();
+  for (final entry in {
+    'Tajawal': [
+      'assets/fonts/Tajawal-Regular.ttf',
+      'assets/fonts/Tajawal-Bold.ttf',
+      'assets/fonts/Tajawal-Medium.ttf',
+    ],
+    if (icons.isNotEmpty) 'MaterialIcons': [icons],
+  }.entries) {
+    final loader = FontLoader(entry.key);
+    for (final path in entry.value) {
+      final bytes = File(path).readAsBytesSync();
+      loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+    }
+    await loader.load();
+  }
+}
+
+const Size _phone = Size(390, 844);
+
+Widget _app(Widget child) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildPharmacyTheme(palette: PharmPalette.all.first),
+      builder: (context, widget) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: widget ?? const SizedBox.shrink(),
+      ),
+      home: child,
+    );
+
+/// سيرفر وهمي بيرد على مسارات النسخة المحلية + التقارير + الإعدادات.
+ApiClient _api({bool setupNeeded = false, bool locked = true}) => ApiClient(
+      baseUrl: 'http://127.0.0.1:8787',
+      deviceId: 'desk-1',
+      tenantSlug: 'main',
+      localEdition: true,
+      httpClient: MockClient((req) async {
+        Map<String, dynamic> body;
+        final path = req.url.path;
+        if (path == '/api/local/setup') {
+          body = {'ok': true, 'needed': setupNeeded, 'pharmacy_name': '', 'users': 0};
+        } else if (path == '/api/local/license') {
+          body = {
+            'ok': true,
+            'licensed': !locked,
+            'locked': locked,
+            'device_code': 'DC1-ZYJ6-PN07-R9Z3-N9XQ',
+            'trial': {'days_left': 14, 'days_total': 14, 'expired': false},
+          };
+        } else if (path == '/api/reports') {
+          body = {
+            'ok': true,
+            'summary': {'n': 128, 'total': 18450.5, 'avg': 144.1},
+            'days': [
+              {'d': '2026-12-20', 'n': 21, 'total': 2980.0},
+              {'d': '2026-12-21', 'n': 26, 'total': 3410.5},
+              {'d': '2026-12-22', 'n': 18, 'total': 2265.0},
+              {'d': '2026-12-23', 'n': 30, 'total': 4120.0},
+              {'d': '2026-12-24', 'n': 15, 'total': 1980.0},
+              {'d': '2026-12-25', 'n': 18, 'total': 3695.0},
+            ],
+            'top': [
+              {'name': 'أوجمنتين ١ جم', 'qty': 42, 'total': 6090.0},
+              {'name': 'بانادول إكسترا', 'qty': 38, 'total': 1140.0},
+              {'name': 'كونجستال', 'qty': 25, 'total': 875.0},
+            ],
+          };
+        } else if (path == '/api/settings') {
+          body = {
+            'ok': true,
+            'settings': {
+              'pharmacy_name': 'صيدلية النور',
+              'phone': '0100 123 4567',
+              'address': '١٢ شارع الجيش — المنصورة',
+              'tax_rate': '0',
+              'invoice_prefix': 'NOUR',
+            },
+          };
+        } else {
+          body = {'ok': true, 'rows': <dynamic>[], 'products': <dynamic>[], 'customers': <dynamic>[]};
+        }
+        return http.Response(jsonEncode(body), 200,
+            headers: {'content-type': 'application/json; charset=utf-8'});
+      }),
+    );
+
+/// بيانات صيدلية واقعية: أصناف بأسعار وكميات، عملاء، فاتورتين، ومرتجع.
+Future<void> _seed(Database db) async {
+  final products = [
+    [1, 'أوجمنتين ١ جم ١٤ قرص', 'AMOX-1', 'أموكسيسيلين', 'مضاد حيوي', 145.0, 14.5, 24],
+    [2, 'بانادول إكسترا ٢٤ قرص', 'PAN-24', 'باراسيتامول', 'مسكن', 42.0, 4.2, 60],
+    [3, 'كونجستال ٢٠ قرص', 'CONG-20', 'كلورفينيرامين', 'برد', 35.0, 3.5, 48],
+    [4, 'فولتارين جيل ٥٠ جم', 'VOL-50', 'ديكلوفيناك', 'موضعي', 88.0, 8.8, 12],
+    [5, 'أوميبرازول ٢٠ مجم ١٤ كبسولة', 'OME-20', 'أوميبرازول', 'معدة', 66.0, 6.6, 30],
+    [6, 'زيرتك ١٠ مجم ١٠ أقراص', 'ZIR-10', 'سيتريزين', 'حساسية', 30.0, 3.0, 36],
+    [7, 'فيتامين د ٥٠٠٠٠', 'VD-50', 'كوليكالسيفيرول', 'فيتامينات', 120.0, 12.0, 18],
+    [8, 'شراب تاسيتين ١٠٠ مل', 'TUS-100', 'ديكستروميثورفان', 'كحة', 55.0, 5.5, 20],
+  ];
+  for (final p in products) {
+    await db.insert('products', {
+      'id': p[0],
+      'server_id': p[0],
+      'name': p[1],
+      'barcode': p[2],
+      'active_ingredient': p[3],
+      'category': p[4],
+      'form': 'أقراص',
+      'price_box': p[5],
+      'price_strip': p[6],
+      'units_per_box': 10,
+      'tablets_per_strip': 10,
+      'stock_strips': p[7],
+      'on_server': 1,
+      'is_active': 1,
+    });
+    await db.insert('batches', {
+      'id': p[0],
+      'server_id': p[0],
+      'product_id': p[0],
+      'batch_no': 'B-${p[0]}00',
+      'expiry_date': '2028-06-30',
+      'qty_strips': p[7],
+      'cost_strip': (p[6] as double) * 0.7,
+    });
+  }
+  await db.insert('customers', {
+    'id': 1,
+    'server_id': 1,
+    'name': 'محمود السيد',
+    'phone': '01122334455',
+    'balance': 0,
+  });
+  final now = DateTime.now();
+  final stamp = (int minutesAgo) =>
+      now.subtract(Duration(minutes: minutesAgo)).toIso8601String();
+  final invoices = [
+    [1, 'NOUR-000128', 129.0, 1, stamp(12)],
+    [2, 'NOUR-000127', 88.0, 0, stamp(48)],
+    [3, 'NOUR-000126', 213.5, 0, stamp(96)],
+  ];
+  for (final inv in invoices) {
+    await db.insert('sales', {
+      'id': inv[0],
+      'server_id': inv[0],
+      'invoice_no': inv[1],
+      'status': 'completed',
+      'payment_method': 'cash',
+      'subtotal': inv[2],
+      'total': inv[2],
+      'paid': inv[2],
+      'paid_cash': inv[2],
+      'customer_id': (inv[3] as int) == 1 ? 1 : null,
+      'user_name': 'منى عبد الله',
+      'branch_id': 1,
+      'created_at': inv[4],
+    });
+  }
+  await db.insert('sale_items', {
+    'sale_id': 1,
+    'server_id': 101,
+    'product_id': 1,
+    'product_name': 'أوجمنتين ١ جم ١٤ قرص',
+    'batch_id': 1,
+    'qty_strips': 2,
+    'qty': 2,
+    'unit': 'strip',
+    'unit_factor': 1,
+    'price': 14.5,
+    'total': 29.0,
+  });
+  await db.insert('sale_items', {
+    'sale_id': 1,
+    'server_id': 102,
+    'product_id': 2,
+    'product_name': 'بانادول إكسترا ٢٤ قرص',
+    'batch_id': 2,
+    'qty_strips': 10,
+    'qty': 10,
+    'unit': 'strip',
+    'unit_factor': 1,
+    'price': 10.0,
+    'total': 100.0,
+  });
+  await db.insert('returns', {
+    'id': 1,
+    'server_id': 1,
+    'sale_id': 2,
+    'invoice_no': 'NOUR-000127',
+    'total': 8.8,
+    'reason': 'الشريط مفتوح',
+    'user_name': 'منى عبد الله',
+    'refund_method': 'cash',
+    'created_at': stamp(30),
+  });
+  await db.insert('return_items', {
+    'return_id': 1,
+    'product_id': 4,
+    'product_name': 'فولتارين جيل ٥٠ جم',
+    'batch_id': 4,
+    'qty_strips': 1,
+    'price': 8.8,
+    'total': 8.8,
+  });
+}
+
+ReceiptData _receipt() => ReceiptData(
+      pharmacyName: 'صيدلية النور',
+      pharmacyCode: 'NOUR',
+      branchName: 'الفرع الرئيسي',
+      invoiceNo: 'NOUR-000128',
+      dateTime: DateTime(2026, 12, 26, 17, 42),
+      cashierName: 'منى عبد الله',
+      phone: '0100 123 4567',
+      paymentMethod: 'cash',
+      customerName: 'محمود السيد',
+      lines: const [
+        ReceiptLine(name: 'أوجمنتين ١ جم ١٤ قرص', qty: 2, unitPrice: 14.5, total: 29, unitLabel: 'شريط'),
+        ReceiptLine(name: 'بانادول إكسترا ٢٤ قرص', qty: 10, unitPrice: 10, total: 100, unitLabel: 'شريط'),
+      ],
+      subtotal: 129,
+      total: 129,
+      paid: 150,
+      change: 21,
+      footer: 'شكرًا لتعاملكم معنا — الشفاء التام بإذن الله',
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+
+  late Database db;
+  late ApiClient api;
+
+  setUpAll(() async {
+    await _loadFonts();
+    I18n.setFromCode('ar');
+  });
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+    await LocalDb.createSchema(db);
+    await _seed(db);
+    api = _api();
+  });
+
+  tearDown(() async => db.close());
+
+  Future<void> shoot(WidgetTester tester, Widget screen, String name) async {
+    tester.view.physicalSize = _phone;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    // الشاشات بتقرا من sqflite في initState — لازم real async.
+    await tester.runAsync(() async {
+      await tester.pumpWidget(_app(screen));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/manual/$name.png'));
+  }
+
+  testWidgets('١ — إعداد الصيدلية أول مرة', (tester) async {
+    await shoot(tester, LocalSetupScreen(api: _api(setupNeeded: true), onDone: () {}),
+        '01_setup');
+  });
+
+  testWidgets('٢ — القفل وكود الجهاز', (tester) async {
+    await shoot(tester, LocalLockScreen(api: _api(locked: true), onUnlocked: () {}), '02_lock');
+  });
+
+  testWidgets('٣ — الكاشير', (tester) async {
+    await shoot(
+      tester,
+      PosScreen(
+        products: ProductRepository(db: db, api: api),
+        sales: SaleRepository(db: db),
+        userName: 'منى عبد الله',
+        pharmacyName: 'صيدلية النور',
+        branchId: 1,
+        api: api,
+      ),
+      '03_pos',
+    );
+  });
+
+  testWidgets('٤ — الفاتورة بعد البيع', (tester) async {
+    await shoot(
+      tester,
+      Scaffold(
+        backgroundColor: PharmColors.bg,
+        appBar: AppBar(title: const Text('فاتورة NOUR-000128')),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: InvoiceDocumentBody(data: _receipt()),
+        ),
+      ),
+      '04_receipt',
+    );
+  });
+
+  testWidgets('٥ — الفواتير والمرتجعات', (tester) async {
+    await shoot(
+      tester,
+      InvoicesScreen(
+        returns: ReturnRepository(db: db, api: api),
+        sales: SaleRepository(db: db),
+        userName: 'منى عبد الله',
+      ),
+      '05_invoices',
+    );
+  });
+
+  testWidgets('٦ — الأصناف والمخزون', (tester) async {
+    await shoot(tester, ProductsScreen(repository: ProductRepository(db: db, api: api)), '06_products');
+  });
+
+  testWidgets('٧ — التقارير', (tester) async {
+    await shoot(
+      tester,
+      ReportsScreen(reports: ReportRepository(api: api), branchId: 1, branchName: 'الفرع الرئيسي'),
+      '07_reports',
+    );
+  });
+
+  testWidgets('٨ — الإعدادات وكود الجهاز', (tester) async {
+    final prefs = await AppPrefs.load();
+    await shoot(
+      tester,
+      GeneralSettingsScreen(
+        prefs: prefs,
+        settings: AppSettings(
+          installId: 'desk-1',
+          serverUrl: 'http://127.0.0.1:8787',
+          tenantSlug: 'main',
+          deviceName: 'كاشير',
+        ),
+        api: api,
+      ),
+      '08_settings',
+    );
+  });
+}
