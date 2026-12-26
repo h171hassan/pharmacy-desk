@@ -477,6 +477,12 @@ class SyncEngine {
     Map<String, dynamic> response,
   ) async {
     await db.update('outbox', {'status': 'done'}, where: 'id = ?', whereArgs: [outboxId]);
+    // السيرفر بيرجّع رقم الإصدار الجديد بعد أي تعديل ناجح على صنف — بنكتبه
+    // محليًا عشان التعديل الجاي ما يبانش كأنه «نسخة قديمة» (409 وهمي).
+    final rv = (response['row_version'] as num?)?.toInt();
+    if (rv != null && localId != null && entity == 'product') {
+      await db.update('products', {'row_version': rv}, where: 'id = ?', whereArgs: [localId]);
+    }
     final newServerId = (response['id'] as num?)?.toInt() ??
         (response['row'] is Map ? (response['row']['id'] as num?)?.toInt() : null);
     if (newServerId == null || localId == null) return;

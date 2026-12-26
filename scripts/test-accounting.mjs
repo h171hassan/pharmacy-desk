@@ -26,6 +26,10 @@ const post = async (p, b) => {
   const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(b) });
   return { status: r.status, body: await r.json().catch(() => ({})) };
 };
+const put = async (p, b) => {
+  const r = await fetch(base + p, { method: 'PUT', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(b) });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+};
 
 // ١) دليل الحسابات موجود (٢١ حساب زي النسخة السحابية)
 const { DatabaseSync } = await import('node:sqlite');
@@ -93,6 +97,19 @@ ok('offer with discount 150 is rejected 400 (not 500)', ofBad.status === 400, `s
 ok('rejection message is clear Arabic', typeof ofBad.body.error === 'string' && ofBad.body.error.includes('100'), JSON.stringify(ofBad.body).slice(0, 160));
 const ofNoTitle = await post('/api/offers', { discount_percent: 10, active: 1 });
 ok('offer without a title is rejected 400', ofNoTitle.status === 400, `status=${ofNoTitle.status}`);
+
+// ٦) التعديل المتزامن: نفس رقم الإصدار مرتين → الثاني بيترفض 409 برسالة واضحة
+const p3 = await post('/api/products', { name: 'صنف تعديل ' + Date.now(), price_box: 100, price_strip: 10, strips_per_box: 10, active: 1 });
+const pid3 = p3.body.id;
+const firstEdit = await put(`/api/products/${pid3}`, { name: 'صنف تعديل أ', price_box: 110, price_strip: 11, strips_per_box: 10, active: 1, row_version: 1 });
+ok('first edit passes and returns the new version', firstEdit.status === 200 && Number(firstEdit.body.row_version) === 2, JSON.stringify(firstEdit.body).slice(0, 160));
+const secondEdit = await put(`/api/products/${pid3}`, { name: 'صنف تعديل ب', price_box: 120, price_strip: 12, strips_per_box: 10, active: 1, row_version: 1 });
+ok('stale edit is rejected 409 (not silently overwritten)', secondEdit.status === 409, `status=${secondEdit.status} ${JSON.stringify(secondEdit.body).slice(0, 200)}`);
+ok('conflict message explains what happened', String(secondEdit.body.error || '').includes('اتعدّل من جهاز تاني'), JSON.stringify(secondEdit.body).slice(0, 200));
+const db3 = new DatabaseSync(env.db, { readOnly: true });
+const kept = db3.prepare('SELECT name, price_box, row_version FROM products WHERE id=?').get(pid3);
+db3.close();
+ok('the winning value is the first edit (second did not overwrite)', kept.name === 'صنف تعديل أ' && Number(kept.price_box) === 110, JSON.stringify(kept));
 
 server.close();
 discovery.close();

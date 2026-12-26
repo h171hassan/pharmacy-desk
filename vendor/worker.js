@@ -4018,6 +4018,14 @@ async function _handlerFetch(req, env) {
       if (req.method === "PUT" && id) {
         if (table === "products") {
           const cur = await one(env, `SELECT * FROM products WHERE id=?`, id);
+          // تعديل متزامن: العميل بيبعت رقم الإصدار اللي شافه، ولو اتغيّر يبقى حد
+          // تاني عدّل الصنف — بنرفض بدل آخر واحد يكسب بصمت.
+          const rvIn = b.row_version;
+          if (rvIn !== void 0 && rvIn !== null && String(rvIn).trim() !== "") {
+            if (!cur) return err("الصنف مش موجود", 404);
+            const seen = num(rvIn), now = num(cur.row_version || 1);
+            if (seen !== now) return errX("الصنف ده اتعدّل من جهاز تاني بعد ما فتحته — راجع الأسعار وحدّث الصفحة قبل الحفظ", 409, { code: "conflict", row_version: now, current: { name: cur.name, price_box: cur.price_box, price_strip: cur.price_strip, price_unit: cur.price_unit } });
+          }
           const st = await getSettings(env);
           const changed = ["price_box", "price_strip", "price_tablet"].some((f) => Math.abs(num(b[f]) - num(cur?.[f])) > 1e-3);
           if (changed && st.price_change_approval_required === "1" && !can(user, "manager")) {
@@ -4026,6 +4034,12 @@ async function _handlerFetch(req, env) {
           }
         }
         await run(env, `UPDATE ${table} SET ${cfg.fields.map((f) => f + "=?").join(",")} WHERE id=?`, ...vals, id);
+        let newRv = null;
+        if (table === "products") {
+          await run(env, `UPDATE products SET row_version=COALESCE(row_version,1)+1 WHERE id=?`, id).catch(() => {
+          });
+          newRv = num((await one(env, `SELECT row_version FROM products WHERE id=?`, id))?.row_version) || 1;
+        }
         if (table === "batches") {
           try {
             await run(env, `INSERT OR REPLACE INTO sync_changes(tbl,row_id,deleted,at) VALUES('batches',?,0,strftime('%Y-%m-%dT%H:%M:%fZ','now'))`, +id);
@@ -4034,7 +4048,7 @@ async function _handlerFetch(req, env) {
         }
         if (table === "products" && !String(b.barcode || "").trim()) await run(env, `UPDATE products SET barcode=? WHERE id=?`, await genBarcode(env, +id), id);
         await audit(env, user, "update_" + table, table, id, (b.name || b.category || "") + (table === "products" ? " | \u0639\u0644\u0628\u0629 " + num(b.price_box) + " \u0634\u0631\u064A\u0637 " + num(b.price_strip) : ""));
-        return json2({ ok: true });
+        return json2(newRv !== null ? { ok: true, row_version: newRv } : { ok: true });
       }
       if (req.method === "DELETE" && id) {
         if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);

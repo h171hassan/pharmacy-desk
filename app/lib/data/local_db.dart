@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 26,
+        version: 27,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -104,6 +104,7 @@ class LocalDb {
           if (from < 24) await _addPayrollPaidColumns(db);
           if (from < 25) await _addSaleCreditColumns(db);
           if (from < 26) await _addSaleReceiptTotalsColumns(db);
+          if (from < 27) await _addProductRowVersion(db);
         },
         ),
       );
@@ -385,6 +386,15 @@ class LocalDb {
 
   /// v23: الصنف موجود في آخر كتالوج سحب من السيرفر؟ (0 = اتشال من السيرفر)
   /// عشان الأصناف القديمة تختفي من البحث بدل ما تتضاف لفاتورة والسيرفر يرفضها.
+  /// رقم إصدار الصنف — بيتقارن مع السيرفر عشان نكشف إن جهاز تاني عدّل نفس الصنف.
+  static Future<void> _addProductRowVersion(Database db) async {
+    try {
+      await db.execute('ALTER TABLE products ADD COLUMN row_version INTEGER DEFAULT 1');
+    } catch (_) {
+      // العمود موجود بالفعل.
+    }
+  }
+
   static Future<void> _addProductOnServerColumn(Database db) async {
     try {
       await db.execute('ALTER TABLE products ADD COLUMN on_server INTEGER DEFAULT 1');
@@ -508,6 +518,7 @@ class LocalDb {
         stock_all_boxes REAL DEFAULT 0,
         on_server INTEGER DEFAULT 1,
         is_active INTEGER DEFAULT 1,
+        row_version INTEGER DEFAULT 1,
         updated_at TEXT
       )
     ''');

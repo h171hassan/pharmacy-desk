@@ -29,6 +29,7 @@ class Product {
     this.stockIsTotal = false,
     this.isActive = true,
     this.updatedAt = '',
+    this.rowVersion = 1,
   });
 
   final int? id;
@@ -76,6 +77,8 @@ class Product {
   final bool stockIsTotal;
   final bool isActive;
   final String updatedAt;
+  /// رقم إصدار الصنف على السيرفر — أساس كشف التعديل المتزامن.
+  final int rowVersion;
 
   Product copyWith({
     int? id,
@@ -96,6 +99,7 @@ class Product {
     int? minStrips,
     bool? isActive,
     String? updatedAt,
+    int? rowVersion,
   }) =>
       Product(
         id: id ?? this.id,
@@ -116,6 +120,7 @@ class Product {
         minStrips: minStrips ?? this.minStrips,
         isActive: isActive ?? this.isActive,
         updatedAt: updatedAt ?? this.updatedAt,
+        rowVersion: rowVersion ?? this.rowVersion,
       );
 
   Map<String, Object?> toDb() => {
@@ -139,6 +144,7 @@ class Product {
         'stock_all_strips': stockAllStrips,
         'stock_all_boxes': stockAllBoxes,
         'is_active': isActive ? 1 : 0,
+        'row_version': rowVersion,
         'updated_at': updatedAt.isEmpty ? DateTime.now().toIso8601String() : updatedAt,
       };
 
@@ -165,6 +171,7 @@ class Product {
         stockAllBoxes: (m['stock_all_boxes'] as num?)?.toDouble() ?? 0,
         isActive: (m['is_active'] as num?)?.toInt() != 0,
         updatedAt: (m['updated_at'] ?? '').toString(),
+        rowVersion: (m['row_version'] as num?)?.toInt() ?? 1,
       );
 
   /// الشكل اللي بيتبعت للسيرفر (نفس أسماء حقول النظام).
@@ -185,6 +192,7 @@ class Product {
         'tablets_per_strip': unitsPerStrip,
         'min_stock': minStrips,
         'active': isActive ? 1 : 0,
+        'row_version': rowVersion,
       };
 
   factory Product.fromApi(Map<String, dynamic> j) => Product(
@@ -220,6 +228,7 @@ class Product {
         stockIsTotal: _stockIsTotal(j),
         isActive: _int(j['active']) != 0,
         updatedAt: (j['updated_at'] ?? '').toString(),
+        rowVersion: _int(j['row_version']) == 0 ? 1 : _int(j['row_version']),
       );
 
   /// رصيد فرع المستخدم بالشريط.

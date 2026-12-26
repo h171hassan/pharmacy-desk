@@ -78,6 +78,24 @@ export function ensureDatabase(cfg) {
   return true;
 }
 
+/// ترقيات على قاعدة موجودة (التثبيتات القديمة) — كل واحدة آمنة تتكرر.
+export function migrateDatabase(cfg) {
+  if (!existsSync(cfg.dbFile)) return;
+  const db = new DatabaseSync(cfg.dbFile);
+  try {
+    const cols = db.prepare('PRAGMA table_info(products)').all().map((c) => String(c.name));
+    // رقم إصدار الصنف: أساس كشف التعديل المتزامن بين الأجهزة.
+    if (!cols.includes('row_version')) {
+      db.exec('ALTER TABLE products ADD COLUMN row_version INTEGER DEFAULT 1');
+      console.log('migrated: products.row_version');
+    }
+  } catch (e) {
+    console.log('migrate failed', String(e && e.message || e));
+  } finally {
+    db.close();
+  }
+}
+
 export async function start(cfg = loadConfig()) {
   // مجلد البيانات لازم يكون موجود قبل القفل واللوج — أول تشغيل بعد التثبيت
   // المجلد بيكون لسه ما اتعملش، ولو مقفول هنا السيرفر بيموت قبل ما يعمل حاجة.
@@ -96,6 +114,7 @@ export async function start(cfg = loadConfig()) {
   // أول تشغيل بعد التثبيت: القاعدة لسه مش موجودة — بنبنيها من ملفات المخطط
   // بدل ما المثبّت يشغّل أوامر.
   ensureDatabase(cfg);
+  migrateDatabase(cfg);
   const env = makeEnv(cfg);
   // دليل الحسابات: من غيره الأرباح والخسائر بتطلع صفر رغم إن القيود موجودة.
   try {
