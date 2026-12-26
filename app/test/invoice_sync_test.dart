@@ -102,7 +102,7 @@ void main() {
       'name': 'باراسيتامول',
       'price_strip': 10,
       'price_box': 100,
-      'strips_per_box': 10,
+      'units_per_box': 10,
     });
     await db.insert('products', {
       'id': 3,
@@ -110,7 +110,7 @@ void main() {
       'name': 'أموكسيسيلين',
       'price_strip': 12,
       'price_box': 120,
-      'strips_per_box': 10,
+      'units_per_box': 10,
     });
     await db.insert('batches', {
       'id': 2,

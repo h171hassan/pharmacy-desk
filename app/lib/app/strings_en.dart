@@ -2151,4 +2151,19 @@ const Map<String, String> kEnglishStrings = {
   'اتلقى السيرفر: {url}': 'Server found: {url}',
   'الجهاز مش متصل بالسيرفر من {days} يوم. لازم يتصل تاني عشان يفضل شغال.':
       'This device has not reached the server for {days} days. It must connect again to keep working.',
+  // ===== سحب الفواتير بين الأجهزة + شاشة القفل =====
+  'تعذر سحب الفواتير: {error}': 'Could not pull invoices: {error}',
+  'فواتير من الأجهزة التانية: {sales} · مرتجعات: {returns}':
+      'Invoices from other devices: {sales} · returns: {returns}',
+  'الصق مفتاح التفعيل الأول': 'Paste the activation key first',
+  'المفتاح مش صح': 'The key is not correct',
+  'مفيش اتصال بالسيرفر': 'No connection to the server',
+  'النسخة محتاجة مفتاح تفعيل': 'This copy needs an activation key',
+  'تفعيل النسخة': 'Activate this copy',
+  'ابعت الكود ده للمالك عشان يطلعلك مفتاح التفعيل.':
+      'Send this code to the owner to get your activation key.',
+  'فاضل {days} يوم في التجربة': '{days} days left in the trial',
+  'مفيش اتصال بالسيرفر دلوقتي. المفتاح بيتفعّل أول ما الشبكة ترجع.':
+      'No connection to the server right now. The key activates as soon as the network is back.',
+  'تحديث حالة الترخيص': 'Refresh license status',
 };
