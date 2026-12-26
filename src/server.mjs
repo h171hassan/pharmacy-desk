@@ -1,6 +1,6 @@
 // PharmaDesk local server: HTTP -> worker bundle (fetch handler) with a D1 shim.
 import { createServer } from 'node:http';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { loadConfig, makeEnv } from './env.mjs';
 import { LicenseStore, deviceFingerprint, deviceCodeFromFingerprint } from './license.mjs';
 import { setupState, runSetup } from './setup.mjs';
@@ -83,6 +83,31 @@ export async function start(cfg = loadConfig()) {
         try { bodyS = JSON.parse(Buffer.concat(chunksS).toString('utf8') || '{}'); } catch {}
         const out = await runSetup(env.DB, bodyS);
         return json(out, out.ok ? 200 : 400);
+      }
+      if (url.pathname === '/api/local/diagnostics' && req.method === 'GET') {
+        const q = async (sql) => { try { return await env.DB.prepare(sql).first(); } catch { return null; } };
+        const counts = {
+          users: (await q('SELECT count(*) AS n FROM users'))?.n ?? 0,
+          branches: (await q('SELECT count(*) AS n FROM branches'))?.n ?? 0,
+          products: (await q('SELECT count(*) AS n FROM products'))?.n ?? 0,
+          sales: (await q('SELECT count(*) AS n FROM sales'))?.n ?? 0,
+          outbox_pending: 0,
+        };
+        let dbBytes = 0;
+        try { dbBytes = statSync(cfg.dbFile).size; } catch {}
+        let backups = [];
+        try { backups = listBackups({ dataDir: cfg.dataDir, cfg }); } catch {}
+        const st = await license.status(fingerprint);
+        return json({
+          ok: true, edition: 'local', version: '0.1.0',
+          pharmacy: (await q('SELECT name FROM tenants WHERE id=1'))?.name || '',
+          db: { file: cfg.dbFile, bytes: dbBytes },
+          counts,
+          license: { licensed: st.licensed, trial_days_left: st.trial.days_left, locked: st.locked, device_code: st.device_code },
+          backups: { count: backups.length, latest: backups[0]?.file || '', latest_bytes: backups[0]?.bytes || 0 },
+          server_time: new Date().toISOString(),
+          uptime_seconds: Math.round(process.uptime()),
+        });
       }
       if (url.pathname === '/api/local/backups' && req.method === 'GET') {
         return json({ ok: true, backups: listBackups({ dataDir: cfg.dataDir, cfg }) });

@@ -31,24 +31,24 @@ class Stmt {
   bind(...args) {
     return new Stmt(this.db, this.sql, args.map(norm));
   }
-  async all() {
+  all() {
     const st = this.db.prepare(this.sql);
     const rows = st.all(...this.params);
     return { results: rows, success: true, meta: meta(0, 0) };
   }
-  async first(col) {
+  first(col) {
     const st = this.db.prepare(this.sql);
     const row = st.get(...this.params);
     if (!row) return null;
     if (col === undefined) return row;
     return Object.prototype.hasOwnProperty.call(row, col) ? row[col] : null;
   }
-  async run() {
+  run() {
     const st = this.db.prepare(this.sql);
     const info = st.run(...this.params);
     return { results: [], success: true, meta: meta(Number(info.changes || 0), Number(info.lastInsertRowid || 0)) };
   }
-  async raw() {
+  raw() {
     const st = this.db.prepare(this.sql);
     const rows = st.all(...this.params);
     const cols = rows.length ? Object.keys(rows[0]) : [];
@@ -66,11 +66,14 @@ export class D1 {
   prepare(sql) {
     return new Stmt(this.db, sql, []);
   }
-  async batch(stmts) {
+  // Synchronous on purpose: node:sqlite is synchronous, and yielding between
+  // statements would let another request's BEGIN/COMMIT land inside this
+  // transaction. `await` on the returned plain objects still works.
+  batch(stmts) {
     const out = [];
-    this.db.exec('BEGIN');
+    this.db.exec('BEGIN IMMEDIATE');
     try {
-      for (const s of stmts) out.push(await s.run());
+      for (const s of stmts) out.push(s.run());
       this.db.exec('COMMIT');
     } catch (e) {
       try { this.db.exec('ROLLBACK'); } catch {}
@@ -78,7 +81,7 @@ export class D1 {
     }
     return out;
   }
-  async exec(sql) {
+  exec(sql) {
     this.db.exec(sql);
     return { count: 0, duration: 0 };
   }

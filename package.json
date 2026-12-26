@@ -8,6 +8,8 @@
     "init-db": "node scripts/init-db.mjs",
     "start": "node src/server.mjs",
     "seed": "node scripts/seed-local.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "test": "node scripts/test-license.mjs && node scripts/test-features.mjs && node scripts/test-sync-load.mjs",
+    "diagnostics": "node -e \"fetch('http://127.0.0.1:8787/api/local/diagnostics').then(r=>r.json()).then(j=>console.log(JSON.stringify(j,null,1)))\""
   }
 }
