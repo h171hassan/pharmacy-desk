@@ -66,7 +66,14 @@ class SyncCursor {
   }
 
   /// أنواع البيانات اللي بتتسحب — مفتاح لكل نوع.
-  static const List<String> kinds = ['products', 'batches', 'customers', 'suppliers'];
+  static const List<String> kinds = [
+    'products',
+    'batches',
+    'customers',
+    'suppliers',
+    // الفواتير والمرتجعات: مؤشر واحد لسجل التغيير اللي فيه الاتنين مع بعض.
+    'invoices',
+  ];
 
   static Future<void> _put(Database db, String key, String value) => db.insert(
         'app_meta',

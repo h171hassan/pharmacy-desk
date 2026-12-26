@@ -17,7 +17,7 @@ for (const f of [cfg.dbFile, cfg.dbFile + '-wal', cfg.dbFile + '-shm', cfg.files
 }
 const db = new DatabaseSync(cfg.dbFile);
 db.exec('PRAGMA journal_mode = WAL');
-for (const name of ['schema.sql', 'sync_changes.sql']) {
+for (const name of ['schema.sql', 'sync_changes.sql', 'sync_changes_invoices.sql']) {
   const sql = readFileSync(join(ROOT, 'db', name), 'utf8');
   db.exec(sql);
   console.log(`applied ${name}`);

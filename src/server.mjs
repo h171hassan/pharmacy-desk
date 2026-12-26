@@ -9,6 +9,7 @@ import { makeBackup, listBackups } from './backup.mjs';
 import { startDiscovery, DISCOVERY_PORT } from './discovery.mjs';
 import { latestUpdate, listUpdates, updatesDir } from './updates.mjs';
 import { acquireLock } from './lock.mjs';
+import { ensureInvoiceSync, pullInvoices } from './invoice_pull.mjs';
 
 // --- Cloudflare globals the bundle may touch -------------------------------
 if (!globalThis.caches) {
@@ -62,6 +63,12 @@ export async function start(cfg = loadConfig()) {
   }
   const { default: worker } = await import('../vendor/worker.js');
   const env = makeEnv(cfg);
+  // Invoices/returns change log: devices pull each other's sales from here.
+  try {
+    await ensureInvoiceSync(env.DB);
+  } catch (e) {
+    console.log('invoice sync setup failed', String(e && e.message || e));
+  }
   const license = new LicenseStore(env.DB, cfg.dataDir);
   const fingerprint = deviceFingerprint();
   const ctx = { waitUntil: (p) => { Promise.resolve(p).catch(() => {}); }, passThroughOnException() {} };
@@ -156,6 +163,14 @@ export async function start(cfg = loadConfig()) {
         try { body0 = JSON.parse(Buffer.concat(chunks0).toString('utf8') || '{}'); } catch {}
         const out = await license.activate(body0.key || body0.license_key || '', fingerprint);
         return json(out, out.ok ? 200 : 400);
+      }
+      if (url.pathname === '/api/local/pull/invoices' && req.method === 'GET') {
+        // Differential pull: invoices and returns from every device.
+        const out = await pullInvoices(env.DB, {
+          since: url.searchParams.get('since') || '',
+          limit: url.searchParams.get('limit') || 200,
+        });
+        return json(out);
       }
       if (url.pathname === '/api/license/status' && req.method === 'GET') {
         // Local edition: the app keeps its own screen, the answer comes from PHL1.

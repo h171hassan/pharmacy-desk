@@ -5,6 +5,7 @@ import '../app/i18n.dart';
 
 import 'api_client.dart';
 import 'catalog_sync.dart';
+import 'invoice_sync.dart';
 import 'local_db.dart';
 import 'net_status.dart';
 import 'sync_engine.dart';
@@ -226,21 +227,32 @@ class AutoSync {
     return err.isEmpty ? null : '$entity: $err';
   }
 
-  /// سحب بيانات النظام فورًا (أصناف/تشغيلات/عملاء/موردين).
+  /// سحب بيانات النظام فورًا (أصناف/تشغيلات/عملاء/موردين) + الفواتير
+  /// والمرتجعات اللي اتعملت على الأجهزة التانية.
   Future<AutoSyncResult?> pullNow() async {
     final api = _api;
     if (api == null || _running) return _last;
     _running = true;
     try {
       final report = await CatalogSync(api: api).pullAll();
-      final result = AutoSyncResult(at: DateTime.now(), pulled: report.products, error: report.error);
+      // الفواتير بعد الكتالوج: الأصناف بتتسحب الأول عشان سطور الفواتير
+      // تتحوّل لمعرّفات محلية صح.
+      InvoicePullReport? invoices;
+      try {
+        invoices = await InvoiceSync(api: api).pull();
+      } catch (_) {
+        // مسار السحب مش موجود (سيرفر قديم) — الكتالوج لوحده بيكمل عادي.
+      }
+      final pulled = report.products + (invoices?.sales ?? 0);
+      final error = report.error ?? invoices?.error;
+      final result = AutoSyncResult(at: DateTime.now(), pulled: pulled, error: error);
       _last = result;
-      if (report.error == null) {
+      if (error == null) {
         await SyncStatus.instance.recordSuccess(pushed: 0);
       } else {
-        await SyncStatus.instance.recordFailure(report.error!);
+        await SyncStatus.instance.recordFailure(error);
       }
-      if (report.products > 0 || report.error != null) _controller.add(result);
+      if (pulled > 0 || error != null) _controller.add(result);
       return result;
     } catch (e) {
       final result = AutoSyncResult(at: DateTime.now(), error: e.toString());

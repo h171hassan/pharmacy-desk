@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
 import '../../data/local_db.dart';
+import '../../data/auto_sync.dart';
 import '../../data/pricing_math.dart';
 import '../../data/pharmacy_code.dart';
 import '../../data/print_service.dart';
@@ -59,6 +60,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     super.initState();
     _load();
     _loadReturnPolicy();
+    // سحب فواتير الأجهزة التانية أول ما الشاشة تفتح، وبعدها نعرض من جديد.
+    AutoSync.instance.pullSoon().then((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
