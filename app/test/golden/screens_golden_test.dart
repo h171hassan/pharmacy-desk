@@ -29,8 +29,6 @@ import 'package:pharmacy_native/data/api_client.dart';
 import 'package:pharmacy_native/data/settings_repository.dart';
 import 'package:pharmacy_native/data/storage.dart';
 import 'package:pharmacy_native/features/settings/general_settings_screen.dart';
-import 'package:pharmacy_native/features/settings/telegram_link_screen.dart';
-import 'package:pharmacy_native/widgets/telegram_link_prompt.dart';
 import 'package:pharmacy_native/screens/activation_screen.dart';
 import 'package:pharmacy_native/data/models.dart';
 import 'package:pharmacy_native/widgets/app_sidebar.dart';

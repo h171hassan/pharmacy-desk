@@ -10,6 +10,7 @@ import '../data/local_db.dart';
 import '../data/license_key.dart';
 import '../data/models.dart';
 import '../data/pharmacy_directory.dart';
+import '../data/server_discovery.dart';
 import '../data/pharmacy_search_controller.dart';
 import '../data/storage.dart';
 import '../widgets/common.dart';
@@ -57,6 +58,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
   final _key = TextEditingController();
   late final _device = TextEditingController(text: widget.settings.deviceName);
   late final _server = TextEditingController(text: widget.settings.serverUrl);
+  bool _discovering = false;
   final _search = TextEditingController();
 
   late final PharmacyDirectory _directory =
@@ -412,6 +414,24 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       style: const TextStyle(fontSize: 12.5),
                       decoration: InputDecoration(hintText: ApiClient.defaultBaseUrl),
                     ),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: _discovering ? null : _discoverServer,
+                        icon: _discovering
+                            ? const SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.wifi_find_rounded, size: 17),
+                        label: Text(
+                          _discovering ? tr('بيدوّر على السيرفر…') : tr('ابحث على الشبكة'),
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ),
+                    ),
                   ],
                   if (_error != null) ErrorBanner(_error!),
                   if (_lastAttempt.isNotEmpty)
@@ -465,6 +485,24 @@ class _ActivationScreenState extends State<ActivationScreen> {
         ),
       ),
     );
+  }
+
+  /// بحث على الشبكة المحلية عن سيرفر PharmaDesk (UDP 47801).
+  Future<void> _discoverServer() async {
+    setState(() => _discovering = true);
+    final found = await ServerDiscovery.find();
+    if (!mounted) return;
+    setState(() => _discovering = false);
+    if (found == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('مفيش سيرفر رد على الشبكة. اتأكد إن جهاز الكاشير شغال على نفس الواي فاي.')),
+      ));
+      return;
+    }
+    _server.text = found.url;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(trf('اتلقى السيرفر: {url}', {'url': found.url})),
+    ));
   }
 
   Widget _targetSwitch() {
