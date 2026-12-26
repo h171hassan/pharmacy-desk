@@ -110,6 +110,9 @@ ApiClient _api({bool setupNeeded = false, bool locked = true}) => ApiClient(
             // الربح والتكلفة من نفس شكل السيرفر: {p, cogs}.
             'profit': {'p': 5120.75, 'cogs': 13329.75},
             'expenses': {'t': 640.0},
+            // دفتر الأستاذ — المصدر الرسمي للصافي في الشاشة.
+            'profit_ledger': {'gross_profit': 5120.75, 'profit': 4480.75},
+            'expenses_ledger': {'total': 640.0},
             'days': [
               {'d': '2026-12-20', 'n': 21, 'total': 2980.0},
               {'d': '2026-12-21', 'n': 26, 'total': 3410.5},
