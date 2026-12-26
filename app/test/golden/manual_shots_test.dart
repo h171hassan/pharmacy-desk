@@ -37,6 +37,7 @@ import 'package:pharmacy_native/features/reports/reports_screen.dart';
 import 'package:pharmacy_native/features/settings/general_settings_screen.dart';
 import 'package:pharmacy_native/screens/local_lock_screen.dart';
 import 'package:pharmacy_native/screens/local_setup_screen.dart';
+import 'package:pharmacy_native/widgets/common.dart';
 import 'package:pharmacy_native/widgets/invoice_document.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Batch;
@@ -527,7 +528,13 @@ void main() {
         await tester.ensureVisible(save);
         await tester.pump(const Duration(milliseconds: 150));
         await tester.tap(save);
-        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 600));
+        // رسالة الرفض بتتحط تحت الحقول — بنتأكد إنها ظاهرة قبل اللقطة.
+        final banner = find.byType(ErrorBanner);
+        if (banner.evaluate().isNotEmpty) {
+          await tester.ensureVisible(banner.first);
+          await tester.pump(const Duration(milliseconds: 250));
+        }
       },
     );
   });
