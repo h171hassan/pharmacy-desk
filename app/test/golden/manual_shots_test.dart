@@ -296,17 +296,31 @@ void main() {
   // database_closed بعد ما الاختبار يخلص. كل اختبار له ملف قاعدة خاص بيه.
   tearDown(() async {});
 
-  Future<void> shoot(WidgetTester tester, Widget screen, String name) async {
+  /// الشاشات بتقرا من sqflite في initState؛ من غير real async الـfuture مايكملش
+  /// والشاشة تفضل على السبينر. بنبدّل بين pump ووقت حقيقي لحد ما تستقر.
+  Future<void> settle(WidgetTester tester, {int rounds = 8}) async {
+    for (var i = 0; i < rounds; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    }
+    await tester.pump(const Duration(milliseconds: 350));
+  }
+
+  Future<void> shoot(
+    WidgetTester tester,
+    Widget screen,
+    String name, {
+    Future<void> Function(WidgetTester tester)? interact,
+  }) async {
     tester.view.physicalSize = _phone;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    // الشاشات بتقرا من sqflite في initState — لازم real async.
-    await tester.runAsync(() async {
-      await tester.pumpWidget(_app(screen));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-    });
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpWidget(_app(screen));
+    await settle(tester);
+    if (interact != null) {
+      await interact(tester);
+      await settle(tester);
+    }
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/manual/$name.png'));
   }
 
@@ -331,6 +345,16 @@ void main() {
         api: api,
       ),
       '03_pos',
+      interact: (tester) async {
+        // بنضيف صنفين للسلة عشان اللقطة تبان زي كاشير شغال فعلاً.
+        for (final name in ['أوجمنتين ١ جم ١٤ قرص', 'بانادول إكسترا ٢٤ قرص']) {
+          final item = find.text(name);
+          if (item.evaluate().isNotEmpty) {
+            await tester.tap(item.first);
+            await tester.pump(const Duration(milliseconds: 120));
+          }
+        }
+      },
     );
   });
 
