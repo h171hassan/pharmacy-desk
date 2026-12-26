@@ -90,8 +90,9 @@ class DeviceCodeCard extends StatelessWidget {
                 softWrap: false,
                 textDirection: TextDirection.ltr,
                 style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontFamilyFallback: const ['RobotoMono', 'Courier'],
+                  // الكود حروف وأرقام لاتينية، فالخط الافتراضي كفاية؛ بنسيب
+                  // monospace كبديل لو الجهاز عنده.
+                  fontFamilyFallback: const ['monospace', 'Courier New'],
                   fontSize: 22,
                   letterSpacing: 1.2,
                   fontWeight: FontWeight.w700,

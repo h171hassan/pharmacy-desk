@@ -3,13 +3,34 @@
 @Tags(['golden'])
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/app/app_prefs.dart';
 import 'package:pharmacy_native/app/theme.dart';
 import 'package:pharmacy_native/widgets/device_code_card.dart';
 
+Future<void> _loadFonts() async {
+  final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '';
+  final icons = '$home/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  for (final entry in {
+    'Tajawal': ['assets/fonts/Tajawal-Regular.ttf', 'assets/fonts/Tajawal-Bold.ttf'],
+    if (File(icons).existsSync()) 'MaterialIcons': [icons],
+  }.entries) {
+    final loader = FontLoader(entry.key);
+    for (final path in entry.value) {
+      final bytes = File(path).readAsBytesSync();
+      loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+    }
+    await loader.load();
+  }
+}
+
 void main() {
+  setUpAll(_loadFonts);
+
   for (final width in [320.0, 390.0]) {
     testWidgets('كود الجهاز على عرض $width', (tester) async {
       tester.view.physicalSize = Size(width, 420);
