@@ -16,7 +16,6 @@ import 'package:file_picker/file_picker.dart';
 
 import '../../app/root_gate.dart';
 import '../../widgets/common.dart';
-import 'telegram_link_screen.dart';
 import 'my_account_screen.dart';
 import '../../app/i18n.dart';
 
@@ -352,7 +351,6 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               _accountCard(context),
-              _telegramCard(context),
               _card(
                 title: t('الوضع', 'Appearance'),
                 children: [
@@ -486,36 +484,6 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           icon: const Icon(Icons.manage_accounts_outlined),
           label: Text(t('إعدادات الحساب', 'Account settings')),
         ),
-      ),
-    ],
-  );
-
-  Widget _telegramCard(BuildContext context) => _card(
-    title: t('ربط تليجرام', 'Telegram link'),
-    children: [
-      Text(
-        t(
-          'كل مستخدم بيربط حسابه بنفسه، والتنبيهات بتوصله في محادثته الخاصة مع بوت التطبيق.',
-          'Each user links their own account. Alerts go to their private chat with the app bot.',
-        ),
-        style: TextStyle(
-          fontSize: 12,
-          color: PharmColors.mutedOf(context),
-          height: 1.6,
-        ),
-      ),
-      const SizedBox(height: 8),
-      OutlinedButton.icon(
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => TelegramLinkScreen(
-              role: widget.role,
-              repository: widget.repository,
-            ),
-          ),
-        ),
-        icon: const Icon(Icons.send_rounded, size: 18),
-        label: Text(t('إعدادات ربط تليجرام', 'Telegram linking settings')),
       ),
     ],
   );

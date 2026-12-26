@@ -11,7 +11,6 @@ import '../../data/update_service.dart';
 import '../../data/storage.dart';
 import '../../app/root_gate.dart';
 import '../../widgets/common.dart';
-import 'telegram_link_screen.dart';
 
 /// وصف حقل إعدادات: مفتاحه على السيرفر، عنوانه، ونوعه.
 class _Field {
@@ -111,7 +110,6 @@ List<_Group> _schema = [
     _Field('backup_retention_days', tr('الاحتفاظ بآخر (نسخة يومية)'), type: 'number'),
     _Field('notify_channel', tr('قناة التنبيهات'), type: 'select', options: [
       ['internal', tr('داخل السيستم')],
-      ['telegram', tr('تليجرام مباشرة بالبوت')],
       ['whatsapp', tr('واتساب عبر مزود Webhook')],
     ]),
     _Field('notify_expiry', tr('تنبيه صلاحية'), type: 'bool'),
@@ -349,7 +347,6 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
           ),
         _versionCard(),
         for (final group in _schema) _groupCard(group),
-        _telegramCard(),
         _branchAlertsCard(),
         _roleLimitsCard(),
         _warehousesCard(),
@@ -416,34 +413,6 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       trf('آخر نسخة على السيرفر: {version}', {'version': latestLabel}),
       trf('رقم النسخة المستخدم في المقارنة: {code}', {'code': '${UpdateService.currentCode}'}),
     ];
-  }
-
-  Widget _telegramCard() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: PharmCard(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(tr('ربط تليجرام لكل مستخدم'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            const SizedBox(height: 6),
-            Text(
-              tr('كل مستخدم بيربط حسابه بنفسه من إعدادات التطبيق. التنبيهات بتوصل لمحادثته الخاصة مع البوت، من غير قناة مشتركة.'),
-              style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context), height: 1.6),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => TelegramLinkScreen(role: widget.role, repository: _repo),
-              )),
-              icon: const Icon(Icons.send_rounded, size: 16),
-              label: Text(tr('إعدادات ربط تليجرام'), style: const TextStyle(fontSize: 12)),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   // ===== تنبيهات الفروع =====

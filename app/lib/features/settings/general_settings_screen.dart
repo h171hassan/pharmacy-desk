@@ -5,7 +5,6 @@ import '../../app/app_prefs.dart';
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/account_repository.dart';
-import '../../data/notification_permissions.dart';
 import '../../data/settings_repository.dart';
 import '../../data/storage.dart';
 import '../../widgets/common.dart';
@@ -38,21 +37,7 @@ class GeneralSettingsScreen extends StatefulWidget {
 }
 
 class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
-  bool _requesting = false;
-
   Future<void> _toggleNotifications(bool value) async {
-    if (value) {
-      setState(() => _requesting = true);
-      final granted = await NotificationPermissions.requestNow();
-      if (!mounted) return;
-      setState(() => _requesting = false);
-      if (!granted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('إذن الإشعارات مرفوض من إعدادات النظام.'))),
-        );
-        return;
-      }
-    }
     await widget.prefs.setNotifications(value);
     if (!mounted) return;
     setState(() {});

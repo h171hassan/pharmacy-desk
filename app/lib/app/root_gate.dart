@@ -6,7 +6,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../data/account_repository.dart';
 import '../data/active_branch.dart';
 import '../data/api_client.dart';
-import '../data/notification_permissions.dart';
 import '../data/platform_owner_repository.dart';
 import '../data/pharmacy_code.dart';
 
@@ -20,8 +19,6 @@ import 'i18n.dart';
 import '../data/catalog_sync.dart';
 import '../data/local_db.dart';
 import '../data/login_guard.dart';
-import 'push_router.dart';
-import '../data/push_service.dart';
 import 'startup_router.dart';
 import '../data/models.dart';
 import '../data/storage.dart';
@@ -203,7 +200,6 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           if (restoredUser.isSuper) {
             _lastPull = null;
             AutoSync.instance.stop();
-            unawaited(PushService.instance.stop());
           } else {
             await ActiveBranch.save(restoredUser.branchId);
             if (_settings.tenantSlug.isNotEmpty) unawaited(_captureContext());
@@ -414,14 +410,12 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         // المالك العام يدخل على المنصة فقط، ولا يقرأ قاعدة صيدلية محلية.
         _lastPull = null;
         AutoSync.instance.stop();
-        await PushService.instance.stop();
       } else {
         await LocalDb.logSession(user);
         if (_settings.tenantSlug.isNotEmpty) unawaited(_captureContext());
         await _pullCatalog();
         await ActiveBranch.save(user.branchId);
         AutoSync.instance.start(_api);
-        _startPush();
         _autoBackup();
       }
       if (mounted) setState(() {});
@@ -430,8 +424,6 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         _offlineNote = null;
         _stage = _Stage.home;
       });
-      // إذن إشعارات النظام: مرة واحدة بس، ولو رفض مانزنّش عليه.
-      unawaited(NotificationPermissions.ensureAskedOnce());
     } on ApiException catch (e) {
       if (e.needsDeviceActivation) {
         _license = e.license ?? _license;
@@ -444,23 +436,6 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       }
       rethrow;
     }
-  }
-
-  /// إشعارات Push (أندرويد FCM / ويندوز toast) — اختيارية ومابتوقفش التطبيق.
-  void _startPush() {
-    PushService.instance.start(
-      api: _api,
-      onOpen: (target) {
-        final user = _user;
-        if (user == null) return;
-        PushRouter.open(
-          appNavigatorKey.currentContext ?? context,
-          target,
-          user: user,
-          api: _api,
-        );
-      },
-    );
   }
 
   /// نسخة احتياطية تلقائية يومية (مرة واحدة في اليوم، بتحتفظ بآخر ٧).
@@ -556,7 +531,6 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     await _settings.saveSession(_api.sessionCookie, user);
     _lastPull = null;
     AutoSync.instance.stop();
-    await PushService.instance.stop();
     _ownerMode = true;
     _user = user;
     if (!mounted) return;
@@ -569,7 +543,6 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   Future<void> _logout() async {
     _ownerMode = false;
     AutoSync.instance.stop();
-    await PushService.instance.stop();
     await _api.logout();
     await _settings.clearSession();
     if (!mounted) return;

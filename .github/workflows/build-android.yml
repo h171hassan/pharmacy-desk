@@ -51,8 +51,8 @@ jobs:
 
       - run: flutter pub get
 
-      - name: analyze (kept in the log, does not fail the build)
-        run: flutter analyze || true
+      - name: analyze (fails on errors only)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: unit tests
         run: flutter test --exclude-tags golden

@@ -195,67 +195,6 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/bars_dark.png'));
   });
 
-  testWidgets('ربط تليجرام — فاتح/غامق', (tester) async {
-    tester.view.physicalSize = const Size(412, 880);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    Widget page(bool dark) => _wrap(
-          TelegramLinkScreen(
-            role: 'owner',
-            repository: _GoldenSettingsRepo(),
-          ),
-          dark: dark,
-          palette: PharmPalette.all.first,
-        );
-
-    await tester.pumpWidget(page(false));
-    await tester.pumpAndSettle();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/telegram_light.png'));
-
-    await tester.pumpWidget(page(true));
-    await tester.pumpAndSettle();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/telegram_dark.png'));
-  });
-
-  testWidgets('تنبيه ربط تليجرام في اللوحة — فاتح/غامق', (tester) async {
-    tester.view.physicalSize = const Size(412, 260);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    Widget page(bool dark) => _wrap(
-          Scaffold(
-            backgroundColor: dark ? const Color(0xFF0F1614) : PharmColors.bg,
-            body: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                width: 380,
-                child: TelegramLinkPrompt(
-                role: 'owner',
-                settings: AppSettings(
-                  installId: 'golden-device',
-                  serverUrl: 'https://example.test',
-                  tenantSlug: 'test-pharmacy',
-                  deviceName: 'test-desk',
-                ),
-                repository: _GoldenSettingsRepo(),
-                ),
-              ),
-            ),
-          ),
-          dark: dark,
-          palette: PharmPalette.all.first,
-        );
-
-    await tester.pumpWidget(page(false));
-    await tester.pumpAndSettle();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/telegram_prompt_light.png'));
-
-    await tester.pumpWidget(page(true));
-    await tester.pumpAndSettle();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/telegram_prompt_dark.png'));
-  });
-
   testWidgets('شاشة التفعيل — فاتح/غامق', (tester) async {
     tester.view.physicalSize = const Size(412, 1180);
     tester.view.devicePixelRatio = 1.0;
@@ -340,16 +279,6 @@ void main() {
     await tester.pumpAndSettle();
     assertNoArabic('شاشة التفعيل');
 
-    await tester.pumpWidget(_wrap(
-      TelegramLinkScreen(
-        role: 'owner',
-        repository: _GoldenSettingsRepo(),
-      ),
-      dark: false,
-      palette: PharmPalette.all.first,
-    ));
-    await tester.pumpAndSettle();
-    assertNoArabic('شاشة ربط تليجرام');
 
     I18n.setFromCode('ar');
   });

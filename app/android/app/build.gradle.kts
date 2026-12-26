@@ -1,7 +1,5 @@
 plugins {
     id("com.android.application")
-    // قراءة google-services.json لتشغيل FCM
-    id("com.google.gms.google-services")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }

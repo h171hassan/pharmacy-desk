@@ -17,7 +17,6 @@ import '../data/dashboard_repository.dart';
 import '../features/platform/platform_owner_dashboard_screen.dart';
 import '../features/platform/platform_owner_management_screens.dart';
 import '../features/settings/my_account_screen.dart';
-import '../features/settings/telegram_link_screen.dart';
 import '../features/settings/general_settings_screen.dart';
 import '../data/settings_repository.dart';
 import 'user_avatar.dart';
@@ -227,19 +226,6 @@ class AppSidebar extends StatelessWidget {
                     icon: Icons.settings_outlined,
                     label: tr('الإعدادات العامة'),
                     onTap: () => _openGeneralSettings(context),
-                  ),
-                  _tile(
-                    context,
-                    icon: Icons.send_rounded,
-                    label: tr('الربط بتليجرام'),
-                    onTap: () => _push(
-                      context,
-                      TelegramLinkScreen(
-                        role: user.role,
-                        repository: SettingsRepository(api: api),
-                        settings: settings,
-                      ),
-                    ),
                   ),
                   _tile(
                     context,

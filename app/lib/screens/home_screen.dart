@@ -49,7 +49,6 @@ import '../features/pos/pos_screen.dart';
 import '../features/products/products_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/sync_bar.dart';
-import '../widgets/telegram_link_prompt.dart';
 import '../widgets/update_bar.dart';
 import '../widgets/app_sidebar.dart';
 import '../widgets/user_avatar.dart';
@@ -294,11 +293,6 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 14),
             _licenseCard(context),
             const SizedBox(height: 14),
-            TelegramLinkPrompt(
-              role: user.role,
-              settings: settings,
-              repository: api == null ? null : SettingsRepository(api: api),
-            ),
             const UpdateBar(),
             const SyncBar(),
             if (pullNote != null && pullNote!.isNotEmpty) ...[

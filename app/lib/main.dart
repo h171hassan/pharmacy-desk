@@ -3,7 +3,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app/app_prefs.dart';
 import 'app/i18n.dart';
-import 'app/push_router.dart';
 import 'app/root_gate.dart';
 import 'app/theme.dart';
 
