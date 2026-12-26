@@ -1,7 +1,9 @@
 // End-to-end: login against the local server, then read the session context.
 import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
+import { prepareTestEnv } from './_testenv.mjs';
 
+prepareTestEnv('smoke-local', 8798);
 const cfg = { ...loadConfig(), port: 8798, host: '127.0.0.1' };
 const { server, discovery } = await start(cfg);
 const base = `http://127.0.0.1:${cfg.port}`;

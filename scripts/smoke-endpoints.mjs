@@ -2,7 +2,9 @@
 // incompatibility shows up here instead of in the pharmacy.
 import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
+import { prepareTestEnv } from './_testenv.mjs';
 
+prepareTestEnv('smoke-endpoints', 8793);
 const cfg = { ...loadConfig(), port: 8793, host: '127.0.0.1' };
 const { server, discovery } = await start(cfg);
 const base = `http://127.0.0.1:${cfg.port}`;

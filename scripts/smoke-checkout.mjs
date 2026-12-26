@@ -1,8 +1,10 @@
 // Money path: sell two strips and check stock, invoice and accounting postings.
 import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
+import { prepareTestEnv } from './_testenv.mjs';
 import { D1 } from '../src/d1.mjs';
 
+prepareTestEnv('smoke-checkout', 8796);
 const cfg = { ...loadConfig(), port: 8796, host: '127.0.0.1' };
 const { server, discovery } = await start(cfg);
 const base = `http://127.0.0.1:${cfg.port}`;
@@ -13,7 +15,7 @@ const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]
 const post = (p, b) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(b) });
 const get = (p) => fetch(base + p, { headers: { cookie } });
 
-const p = await (await post('/api/products', { name: 'باراسيتامول ٥٠٠', price_box: 120, price_strip: 12, strips_per_box: 10, category: 'أدوية', form: 'أقراص' })).json();
+const p = await (await post('/api/products', { name: 'باراسيتامول ٥٠٠', price_box: 120, price_strip: 12, strips_per_box: 10, category: 'أدوية', form: 'أقراص', active: 1 })).json();
 const pid = p.id;
 const b = await post('/api/batches', { product_id: pid, expiry_date: '2028-06-30', qty_strips: 10, cost_strip: 8, branch_id: 1, batch_no: 'B-1' });
 console.log('batch', b.status, (await b.text()).slice(0, 160));

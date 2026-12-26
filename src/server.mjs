@@ -190,7 +190,18 @@ export async function start(cfg = loadConfig()) {
       }
       const chunks = [];
       for await (const c of req) chunks.push(c);
-      const body = chunks.length ? Buffer.concat(chunks) : undefined;
+      let body = chunks.length ? Buffer.concat(chunks) : undefined;
+      // A product created without `active` lands with active='' and disappears
+      // from the differential pull, so other devices never see it. Default it.
+      if (body && req.method === 'POST' && url.pathname === '/api/products') {
+        try {
+          const j = JSON.parse(body.toString('utf8'));
+          if (j && typeof j === 'object' && !Array.isArray(j) && j.active === undefined) {
+            j.active = 1;
+            body = Buffer.from(JSON.stringify(j));
+          }
+        } catch {}
+      }
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers)) {
         if (Array.isArray(v)) v.forEach((x) => headers.append(k, x));

@@ -2,8 +2,10 @@
 // Proves invoice codes stay unique, stock stays exact and the ledger balances.
 import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
+import { prepareTestEnv } from './_testenv.mjs';
 import { D1 } from '../src/d1.mjs';
 
+prepareTestEnv('test-sync-load', 8794);
 const cfg = { ...loadConfig(), port: 8794, host: '127.0.0.1' };
 const { server, discovery } = await start(cfg);
 const base = `http://127.0.0.1:${cfg.port}`;
@@ -13,7 +15,7 @@ const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'con
 const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
 const post = (p, b) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(b) });
 
-const prod = await (await post('/api/products', { name: 'صنف تحميل ' + Date.now(), price_box: 100, price_strip: 10, strips_per_box: 10, category: 'أدوية', form: 'أقراص' })).json();
+const prod = await (await post('/api/products', { name: 'صنف تحميل ' + Date.now(), price_box: 100, price_strip: 10, strips_per_box: 10, category: 'أدوية', form: 'أقراص', active: 1 })).json();
 const pid = prod.id;
 const batchRes = await post('/api/batches', { product_id: pid, expiry_date: '2029-01-31', qty_strips: 100, cost_strip: 6, branch_id: 1, batch_no: 'LOAD-1' });
 console.log('product', JSON.stringify(prod), 'batch', batchRes.status, (await batchRes.text()).slice(0, 160));

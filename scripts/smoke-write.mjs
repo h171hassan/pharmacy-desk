@@ -1,8 +1,10 @@
 // Write path: create a product, then confirm the differential-sync trigger fired.
 import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
+import { prepareTestEnv } from './_testenv.mjs';
 import { D1 } from '../src/d1.mjs';
 
+prepareTestEnv('smoke-write', 8797);
 const cfg = { ...loadConfig(), port: 8797, host: '127.0.0.1' };
 const { server, discovery } = await start(cfg);
 const base = `http://127.0.0.1:${cfg.port}`;
@@ -15,7 +17,7 @@ const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]
 const created = await fetch(`${base}/api/products`, {
   method: 'POST',
   headers: { 'content-type': 'application/json', cookie },
-  body: JSON.stringify({ name: 'صنف اختبار محلي', price_box: 120, price_strip: 12, strips_per_box: 10, min_stock: 5, category: 'أدوية', form: 'أقراص' }),
+  body: JSON.stringify({ name: 'صنف اختبار محلي', price_box: 120, price_strip: 12, strips_per_box: 10, min_stock: 5, category: 'أدوية', form: 'أقراص', active: 1 }),
 });
 console.log('create product', created.status, (await created.text()).slice(0, 300));
 

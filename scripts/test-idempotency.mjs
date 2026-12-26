@@ -2,8 +2,10 @@
 // never be recorded twice, and a second device must not reuse another's uuid.
 import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
+import { prepareTestEnv } from './_testenv.mjs';
 import { D1 } from '../src/d1.mjs';
 
+prepareTestEnv('test-idempotency', 8790);
 const cfg = { ...loadConfig(), port: 8790, host: '127.0.0.1' };
 const { server, discovery } = await start(cfg);
 const base = `http://127.0.0.1:${cfg.port}`;
@@ -13,7 +15,7 @@ const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'con
 const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
 const post = (p, b) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(b) });
 
-const prod = await (await post('/api/products', { name: 'صنف تكرار ' + Date.now(), price_box: 100, price_strip: 10, strips_per_box: 10, category: 'أدوية', form: 'أقراص' })).json();
+const prod = await (await post('/api/products', { name: 'صنف تكرار ' + Date.now(), price_box: 100, price_strip: 10, strips_per_box: 10, category: 'أدوية', form: 'أقراص', active: 1 })).json();
 await post('/api/batches', { product_id: prod.id, expiry_date: '2029-05-31', qty_strips: 50, cost_strip: 6, branch_id: 1 });
 
 const body = {

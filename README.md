@@ -49,7 +49,23 @@ node scripts/smoke-write.mjs   # إنشاء صنف + سحب تفاضلي + trigg
 `.github/workflows/build-android.yml` و `build-windows.yml` بيبنوا `app/` بنفس نسخة Flutter (3.50.4) وJDK 17.
 التشغيل يدوي بس (workflow_dispatch) عشان دقايق Actions محدودة.
 
+## الاختبارات
+
+```bash
+node scripts/check-secrets.mjs   # قبل كل push (الريبو عام)
+node scripts/test-license.mjs    # PHL1 ضد فيكتورز فريق الترخيص
+node scripts/test-features.mjs   # أول تشغيل + نسخ احتياطي + اكتشاف
+node scripts/test-sync-cycle.mjs # السحب التفاضلي: إنشاء/تعديل/حذف
+node scripts/test-idempotency.mjs# إعادة إرسال نفس الفاتورة
+node scripts/test-sync-load.mjs  # ٣ أجهزة × ٣٠ فاتورة متزامنة
+node scripts/test-ops.mjs        # قفل النسخة الواحدة + قناة التحديث
+node scripts/smoke-endpoints.mjs # ٤٦ مسار من مسارات التطبيق
+```
+
+كل الاختبارات بتشتغل على قاعدة مؤقتة في `/tmp`، مش على قرص الشبكة.
+
 ## قيود
 
 - SQLite بكاتب واحد: مناسب لحد ٥ أجهزة، ومحتاج اختبار ضغط قبل البيع.
+- قاعدة البيانات لازم تكون على قرص محلي. SQLite على مجلد شبكة بيرجّع disk I/O error.
 - node:sqlite لسه experimental في Node 22 (تحذير في الكونسول، مش مشكلة وظيفية).
