@@ -282,14 +282,18 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+    // قاعدة على ملف باسم فريد لكل اختبار: الـin-memory المشترك بيتعاد استخدامه
+    // فيولّد UNIQUE constraint، والقفل في tearDown بيطلع database_closed.
+    final path =
+        '${Directory.systemTemp.path}/pd_shots_${DateTime.now().microsecondsSinceEpoch}.db';
+    db = await databaseFactoryFfi.openDatabase(path);
     await LocalDb.createSchema(db);
     await _seed(db);
     api = _api();
   });
 
-  // مش بنقفل القاعدة في tearDown: الشاشات ساعات لسه بتقرا منها بعد آخر frame،
-  // والقفل بيطلع database_closed بعد ما الاختبار يخلص. كل اختبار بيبدأ قاعدة جديدة.
+  // مش بنقفل القاعدة: الشاشات ساعات لسه بتقرا منها بعد آخر frame، والقفل بيطلع
+  // database_closed بعد ما الاختبار يخلص. كل اختبار له ملف قاعدة خاص بيه.
   tearDown(() async {});
 
   Future<void> shoot(WidgetTester tester, Widget screen, String name) async {
