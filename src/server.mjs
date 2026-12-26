@@ -3,6 +3,9 @@ import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { loadConfig, makeEnv } from './env.mjs';
 import { LicenseStore, deviceFingerprint, deviceCodeFromFingerprint } from './license.mjs';
+import { setupState, runSetup } from './setup.mjs';
+import { makeBackup, listBackups } from './backup.mjs';
+import { startDiscovery, DISCOVERY_PORT } from './discovery.mjs';
 
 // --- Cloudflare globals the bundle may touch -------------------------------
 if (!globalThis.caches) {
@@ -54,7 +57,15 @@ export async function start(cfg = loadConfig()) {
     try {
       const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       if (url.pathname === '/health') {
-        const body = JSON.stringify({ ok: true, edition: 'local', version: '0.1.0' });
+        let pharmacy = '';
+        try {
+          const t = await env.DB.prepare('SELECT name FROM tenants WHERE id=1').first();
+          pharmacy = t?.name || '';
+        } catch {}
+        const body = JSON.stringify({
+          ok: true, app: 'pharmadesk', edition: 'local', version: '0.1.0',
+          pharmacy_name: pharmacy, discovery_port: DISCOVERY_PORT,
+        });
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
         return res.end(body);
       }
@@ -62,6 +73,24 @@ export async function start(cfg = loadConfig()) {
         res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         res.end(JSON.stringify(obj));
       };
+      if (url.pathname === '/api/local/setup' && req.method === 'GET') {
+        return json(await setupState(env.DB));
+      }
+      if (url.pathname === '/api/local/setup' && req.method === 'POST') {
+        const chunksS = [];
+        for await (const c of req) chunksS.push(c);
+        let bodyS = {};
+        try { bodyS = JSON.parse(Buffer.concat(chunksS).toString('utf8') || '{}'); } catch {}
+        const out = await runSetup(env.DB, bodyS);
+        return json(out, out.ok ? 200 : 400);
+      }
+      if (url.pathname === '/api/local/backups' && req.method === 'GET') {
+        return json({ ok: true, backups: listBackups({ dataDir: cfg.dataDir, cfg }) });
+      }
+      if (url.pathname === '/api/local/backups' && req.method === 'POST') {
+        const out = makeBackup({ db: env.DB, dataDir: cfg.dataDir, cfg, targets: cfg.backupTargets || [] });
+        return json(out, out.ok ? 200 : 500);
+      }
       if (url.pathname === '/api/local/license' && req.method === 'GET') {
         return json(await license.status(fingerprint));
       }
@@ -141,7 +170,26 @@ export async function start(cfg = loadConfig()) {
   timer.unref?.();
 
   await new Promise((ok) => server.listen(cfg.port, cfg.host, ok));
-  return { server, env, cfg };
+  const discovery = startDiscovery({
+    port: cfg.discoveryPort || DISCOVERY_PORT,
+    info: () => ({ port: cfg.port, version: '0.1.0', name: 'PharmaDesk' }),
+  });
+
+  // Daily local backup; runs at startup too so a shop that never restarts still gets one.
+  const backupEvery = 24 * 60 * 60 * 1000;
+  const runBackup = () => {
+    try {
+      const out = makeBackup({ db: env.DB, dataDir: cfg.dataDir, cfg, targets: cfg.backupTargets || [] });
+      console.log('backup', out.ok ? 'ok' : 'failed', out.file, out.bytes);
+    } catch (e) {
+      console.log('backup failed', String(e.message || e));
+    }
+  };
+  const backupTimer = setInterval(runBackup, backupEvery);
+  backupTimer.unref?.();
+  setTimeout(runBackup, 60 * 1000).unref?.();
+
+  return { server, env, cfg, discovery, runBackup };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
