@@ -34,6 +34,21 @@ jobs:
           echo "version=$BASE" >> "$GITHUB_OUTPUT"
           echo "building $BASE"
 
+      - name: Gradle memory for the runner (Metaspace OOM otherwise)
+        run: |
+          set -e
+          f=android/gradle.properties
+          touch "$f"
+          sed -i -E '/^(org\.gradle\.jvmargs|org\.gradle\.parallel|org\.gradle\.workers\.max|org\.gradle\.daemon|kotlin\.compiler\.execution\.strategy)=/d' "$f"
+          {
+            printf '%s\n' 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError'
+            printf '%s\n' 'org.gradle.parallel=true'
+            printf '%s\n' 'org.gradle.workers.max=4'
+            printf '%s\n' 'org.gradle.daemon=true'
+            printf '%s\n' 'kotlin.compiler.execution.strategy=daemon'
+          } >> "$f"
+          cat "$f"
+
       - run: flutter pub get
 
       - name: analyze (kept in the log, does not fail the build)
