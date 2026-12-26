@@ -9,6 +9,7 @@ import { makeBackup, listBackups } from './backup.mjs';
 import { startDiscovery, DISCOVERY_PORT } from './discovery.mjs';
 import { latestUpdate, listUpdates, updatesDir } from './updates.mjs';
 import { acquireLock } from './lock.mjs';
+import { installLogger, logDir, logFile, listLogs } from './log.mjs';
 import { ensureInvoiceSync, pullInvoices } from './invoice_pull.mjs';
 
 // --- Cloudflare globals the bundle may touch -------------------------------
@@ -62,6 +63,8 @@ export async function start(cfg = loadConfig()) {
     throw err;
   }
   const { default: worker } = await import('../vendor/worker.js');
+  // اللوج على الملف: السيرفر بيشتغل كخدمة والكونسول مش موجود.
+  installLogger(cfg.dataDir);
   const env = makeEnv(cfg);
   // Invoices/returns change log: devices pull each other's sales from here.
   try {
@@ -138,7 +141,14 @@ export async function start(cfg = loadConfig()) {
           db: { file: cfg.dbFile, bytes: dbBytes },
           counts,
           license: { licensed: st.licensed, trial_days_left: st.trial.days_left, locked: st.locked, device_code: st.device_code },
-          backups: { count: backups.length, latest: backups[0]?.file || '', latest_bytes: backups[0]?.bytes || 0 },
+          backups: {
+            count: backups.length,
+            latest: backups[0]?.file || '',
+            latest_bytes: backups[0]?.bytes || 0,
+            latest_files_bytes: backups[0]?.files?.bytes || 0,
+            keep: 14,
+          },
+          logs: { dir: logDir(cfg.dataDir), latest: logFile(cfg.dataDir), files: listLogs(cfg.dataDir).length },
           server_time: new Date().toISOString(),
           uptime_seconds: Math.round(process.uptime()),
         });
@@ -147,7 +157,13 @@ export async function start(cfg = loadConfig()) {
         return json({ ok: true, backups: listBackups({ dataDir: cfg.dataDir, cfg }) });
       }
       if (url.pathname === '/api/local/backups' && req.method === 'POST') {
-        const out = makeBackup({ db: env.DB, dataDir: cfg.dataDir, cfg, targets: cfg.backupTargets || [] });
+        const out = makeBackup({
+          db: env.DB,
+          filesDb: env.FILES,
+          dataDir: cfg.dataDir,
+          cfg,
+          targets: cfg.backupTargets || [],
+        });
         return json(out, out.ok ? 200 : 500);
       }
       if (url.pathname === '/api/local/license' && req.method === 'GET') {
@@ -258,7 +274,13 @@ export async function start(cfg = loadConfig()) {
   const backupEvery = 24 * 60 * 60 * 1000;
   const runBackup = () => {
     try {
-      const out = makeBackup({ db: env.DB, dataDir: cfg.dataDir, cfg, targets: cfg.backupTargets || [] });
+      const out = makeBackup({
+        db: env.DB,
+        filesDb: env.FILES,
+        dataDir: cfg.dataDir,
+        cfg,
+        targets: cfg.backupTargets || [],
+      });
       console.log('backup', out.ok ? 'ok' : 'failed', out.file, out.bytes);
     } catch (e) {
       console.log('backup failed', String(e.message || e));

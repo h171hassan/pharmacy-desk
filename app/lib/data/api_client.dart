@@ -42,6 +42,25 @@ class ApiException implements Exception {
 ///
 /// كل طلب بيبعت هيدر `x-device-id` = معرّف التثبيت، ولازم يفضل ثابت بعد التفعيل
 /// وإلا السيرفر بيرد 403 `device_activation_required`.
+/// رد التفعيل المحلي (`/api/local/license/*`) لشكل [LicenseStatus].
+Map<String, dynamic> localLicenseStatus(Map<String, dynamic> body) {
+  final trial = (body['trial'] as Map?)?.cast<String, dynamic>() ?? const {};
+  final licensed = body['licensed'] == true;
+  return {
+    'activated': licensed,
+    'valid': licensed,
+    'device_activated': licensed,
+    'device_activation_required': false,
+    'trial_ended': body['locked'] == true,
+    'plan': licensed ? 'local' : 'trial',
+    'days_left': trial['days_left'],
+    'client_name': '',
+    'slug': 'main',
+    'message': (body['error'] ?? '').toString(),
+    'local': body,
+  };
+}
+
 class ApiClient {
   ApiClient({
     required this.baseUrl,
@@ -314,10 +333,26 @@ class ApiClient {
   }
 
   /// POST /api/license/activate — المفتاح الكامل (PHARM2...) + معرّف التثبيت.
+  ///
+  /// في النسخة المحلية المفتاح بيتفعّل على السيرفر المحلي (`/api/local/license/activate`
+  /// بمفتاح PHL1). بنجرّب المسار المحلي الأول، ولو مش موجود (404) يبقى سيرفر
+  /// سحابي وبنكمل على المسار القديم.
   Future<LicenseStatus> activate({
     required String licenseKey,
     required String deviceName,
   }) async {
+    try {
+      final local = await _send('POST', '/api/local/license/activate', body: {
+        'key': licenseKey,
+        'license_key': licenseKey,
+        'install_id': deviceId,
+        'device_name': deviceName,
+      });
+      return LicenseStatus.fromJson(localLicenseStatus(local));
+    } on ApiException catch (e) {
+      // مفتاح غلط أو مشكلة حقيقية: نعرض رسالة السيرفر زي ما هي.
+      if (e.status != 404) rethrow;
+    }
     Map<String, dynamic> data;
     try {
       data = await _send(

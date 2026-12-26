@@ -25,7 +25,17 @@ powershell -ExecutionPolicy Bypass -File install.ps1
    وهو يرجّعلك مفتاح التفعيل الدائم.
 
 ## الصيانة
-- نسخة احتياطية يومية تلقائية جوه `C:\PharmaDeskData\backups` (بتحتفظ بآخر ٧).
+- نسخة احتياطية يومية تلقائية جوه `C:\PharmaDeskData\backups` (بتحتفظ بآخر ١٤،
+  وفيها **قاعدتين**: `pharmacy.db` و`files.db` بتاع المرفقات).
+- استرجاع نسخة (والسيرفر واقف):
+  ```powershell
+  Stop-ScheduledTask -TaskName "PharmaDesk Server"
+  & "C:\PharmaDesk\node\node.exe" "C:\PharmaDesk\scripts\restore.mjs" --list
+  & "C:\PharmaDesk\node\node.exe" "C:\PharmaDesk\scripts\restore.mjs" --backup "C:\PharmaDeskData\backups\pharmadesk_backup_YYYYMMDD_HHMMSS.db"
+  Start-ScheduledTask -TaskName "PharmaDesk Server"
+  ```
+  الاسترجاع بياخد نسخة أمان من الحالة القديمة قبل ما يكتب (`pharmadesk_prerestore_*.db`).
+- اللوج: `C:\PharmaDeskData\logs\server-YYYYMMDD.log` (بيدور كل ٥ ميجا، بيحتفظ بآخر ٥ ملفات).
 - إلغاء التثبيت: `powershell -ExecutionPolicy Bypass -File uninstall.ps1`
   (بيشيل المهمة والبورتات، وبيسيب البيانات زي ما هي).
 - التشخيص: `http://localhost:8787/api/local/diagnostics`

@@ -26,11 +26,12 @@ import '../data/storage.dart';
 import '../data/sync_engine.dart';
 import '../screens/activation_screen.dart';
 import '../screens/local_lock_screen.dart';
+import '../screens/local_setup_screen.dart';
 import '../screens/login_screen.dart';
 import '../widgets/common.dart';
 import 'theme.dart';
 
-enum _Stage { boot, bootError, activation, localLock, login, home }
+enum _Stage { boot, bootError, setup, activation, localLock, login, home }
 
 /// بيتحكم في مسار التطبيق: فحص الترخيص ← التفعيل ← الدخول ← الرئيسية.
 class RootGate extends StatefulWidget {
@@ -143,12 +144,32 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     }
   }
 
+  /// أول تشغيل: الصيدلية لسه مش متظبطة على السيرفر المحلي.
+  Future<bool> _needsLocalSetup() async {
+    try {
+      final state = await _api.raw('GET', '/api/local/setup');
+      return state['needed'] == true;
+    } catch (_) {
+      // مسار مش موجود (سيرفر سحابي) أو السيرفر مش راد — بنكمل عادي.
+      return false;
+    }
+  }
+
   Future<void> _checkLicense() async {
     setState(() {
       _stage = _Stage.boot;
       _bootError = null;
       _offlineNote = null;
     });
+    if (await _needsLocalSetup()) {
+      if (!mounted) return;
+      setState(() {
+        _gateMessage = null;
+        _offlineNote = null;
+        _stage = _Stage.setup;
+      });
+      return;
+    }
     // المالك العام مالوش tenant slug — الترخيص المحفوظ لوحده كفاية.
     final hasLocalActivation = _settings.licenseJson != null;
     // جهاز مش مفعّل ومفيش صيدلية محددة: مفيش أي حاجة نسأل السيرفر عنها —
@@ -606,6 +627,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           onActivate: _activate,
           onOwnerContinue: _ownerContinue,
         );
+      case _Stage.setup:
+        return LocalSetupScreen(api: _api, onDone: _checkLicense);
       case _Stage.localLock:
         return LocalLockScreen(
           api: _api,

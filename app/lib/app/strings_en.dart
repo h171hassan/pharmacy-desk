@@ -2166,4 +2166,18 @@ const Map<String, String> kEnglishStrings = {
   'مفيش اتصال بالسيرفر دلوقتي. المفتاح بيتفعّل أول ما الشبكة ترجع.':
       'No connection to the server right now. The key activates as soon as the network is back.',
   'تحديث حالة الترخيص': 'Refresh license status',
+  // ===== إعداد أول تشغيل (النسخة المحلية) =====
+  'إعداد الصيدلية أول مرة': 'Set up the pharmacy (first run)',
+  'البيانات دي بتتحفظ على السيرفر المحلي وبس — مفيش إنترنت.':
+      'This is saved on the local server only - no internet.',
+  'اسم الصيدلية': 'Pharmacy name',
+  'اسم المالك': 'Owner name',
+  'كلمة السر': 'Password',
+  'تليفون الصيدلية (اختياري)': 'Pharmacy phone (optional)',
+  'تمهيد الصيدلية': 'Create the pharmacy',
+  'اسم الصيدلية مطلوب': 'Pharmacy name is required',
+  'بريد المالك غير صحيح': 'Owner email is not valid',
+  'كلمة السر لازم ٦ حروف أو أكثر': 'Password must be 6 characters or more',
+  'الإعداد ماقبلش': 'Setup was not accepted',
+  'حاول تاني': 'Try again',
 };
