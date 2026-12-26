@@ -1,7 +1,9 @@
 // PharmaDesk local server: HTTP -> worker bundle (fetch handler) with a D1 shim.
 import { createServer } from 'node:http';
-import { existsSync, statSync, createReadStream } from 'node:fs';
+import { existsSync, statSync, createReadStream, readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
+import { mkdirSync } from 'node:fs';
 import { loadConfig, makeEnv } from './env.mjs';
 import { LicenseStore, deviceFingerprint, deviceCodeFromFingerprint } from './license.mjs';
 import { setupState, runSetup } from './setup.mjs';
@@ -53,6 +55,26 @@ const BLOCKED = [
 
 export const VERSION = '0.1.0';
 
+/// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
+export function ensureDatabase(cfg) {
+  if (existsSync(cfg.dbFile)) return false;
+  const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  const dir = cfg.dbFile.replace(/[\\/][^\\/]+$/, '');
+  try { mkdirSync(dir, { recursive: true }); } catch {}
+  const db = new DatabaseSync(cfg.dbFile);
+  db.exec('PRAGMA journal_mode = WAL');
+  for (const name of ['schema.sql', 'sync_changes.sql', 'sync_changes_invoices.sql']) {
+    const file = join(decodeURIComponent(root), 'db', name);
+    db.exec(readFileSync(file, 'utf8'));
+  }
+  db.close();
+  const files = new DatabaseSync(cfg.filesDbFile);
+  files.exec('PRAGMA journal_mode = WAL');
+  files.close();
+  console.log('db created', cfg.dbFile);
+  return true;
+}
+
 export async function start(cfg = loadConfig()) {
   // One server per database: two writers on the same SQLite file is the
   // fastest way to corrupt a pharmacy's books.
@@ -65,6 +87,9 @@ export async function start(cfg = loadConfig()) {
   const { default: worker } = await import('../vendor/worker.js');
   // اللوج على الملف: السيرفر بيشتغل كخدمة والكونسول مش موجود.
   installLogger(cfg.dataDir);
+  // أول تشغيل بعد التثبيت: القاعدة لسه مش موجودة — بنبنيها من ملفات المخطط
+  // بدل ما المثبّت يشغّل أوامر.
+  ensureDatabase(cfg);
   const env = makeEnv(cfg);
   // Invoices/returns change log: devices pull each other's sales from here.
   try {

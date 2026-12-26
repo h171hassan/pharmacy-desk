@@ -55,12 +55,34 @@ jobs:
             'start "" "pharmacy_native.exe"'
           ) | Set-Content -Encoding ASCII "dist\pharmadesk-trial\RUN-APP.cmd"
 
-      - name: zip the package
+      - name: read the version
+        id: ver
         shell: pwsh
-        run: Compress-Archive -Path "dist\pharmadesk-trial\*" -DestinationPath "pharmadesk-windows-trial.zip" -Force
+        run: |
+          $line = Select-String -Path "app\pubspec.yaml" -Pattern '^version:\s*(.+)$' | Select-Object -First 1
+          $v = $line.Matches[0].Groups[1].Value.Trim().Split('+')[0]
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "version: $v"
+
+      - name: build the single .exe installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup مش موجود على الـrunner" }
+          & $iscc "installer\pharmadesk.iss" "/DMyAppVersion=${{ steps.ver.outputs.version }}" "/DSourceDir=dist\pharmadesk-trial"
+          if ($LASTEXITCODE -ne 0) { throw "فشل بناء المثبّت (exit $LASTEXITCODE)" }
+          $exe = "dist\PharmaDesk-Setup-${{ steps.ver.outputs.version }}.exe"
+          if (-not (Test-Path $exe)) { throw "مفيش ملف مثبّت في $exe" }
+          Get-Item $exe | Select-Object Name, Length
+
+      - name: zip the portable package (بديل لو المثبّت ما اشتغلش)
+        shell: pwsh
+        run: Compress-Archive -Path "dist\pharmadesk-trial\*" -DestinationPath "pharmadesk-windows-portable.zip" -Force
 
       - uses: actions/upload-artifact@v4
         with:
           name: pharmadesk-windows-trial
-          path: pharmadesk-windows-trial.zip
+          path: |
+            dist/PharmaDesk-Setup-*.exe
+            pharmadesk-windows-portable.zip
           if-no-files-found: error
