@@ -1,0 +1,39 @@
+# تغييرات التطبيق (Flutter) للنسخة المحلية
+
+دي القائمة الدقيقة اللي التطبيق محتاجها عشان يشتغل محلي. مفيش Dart SDK على جهاز التنفيذ، فالملف ده هو التسليم للمرحلة الجاية، والمكان الطبيعي `app/`.
+
+## ١. عنوان السيرفر والاكتشاف
+- `lib/app/app_config.dart`: الافتراضي يبقى عنوان محلي (مثال `http://192.168.1.10:8787`)، ومفيش `legacyBaseUrls` بتاعت السحابة.
+- شاشة التفعيل: خانة عنوان السيرفر تبقى أول حاجة، مع زرار «ابحث على الشبكة» يستخدم بث UDP على البورت 47801 بالنص `PHARMADESK_DISCOVER_V1`، ويقرا الرد `{app, port, name, version}` ويحط العنوان `http://<ip>:<port>`.
+- مسار يدوي دايماً موجود لو البث اتمنع من الراوتر.
+
+## ٢. أندرويد: السماح بـHTTP على الشبكة المحلية
+- `android/app/src/main/res/xml/network_security_config.xml` جديد:
+  ```xml
+  <network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+      <domain includeSubdomains="false">192.168.0.0</domain>
+    </domain-config>
+  </network-security-config>
+  ```
+  (الأفضل: `cleartextTrafficPermitted="true"` على `base-config` مع `android:usesCleartextTraffic="true"`، لأن عناوين الشبكة المحلية مش نطاقات ثابتة.)
+- `AndroidManifest.xml`: `android:networkSecurityConfig="@xml/network_security_config"`.
+- بدون كده أي طلب لسيرفر محلي بيتمنع من أندرويد ٩ وطالع.
+
+## ٣. إزالة السحابة
+- شيل `firebase_core`, `firebase_messaging`, `flutter_local_notifications`, `local_notifier` من `pubspec.yaml`، و`google-services.json`، و`PushService`، و`push_router`.
+- شيل شاشات: تليجرام، الطلبات الأونلاين، الروشتات، المالك العام، المستأجرين.
+- `UpdateService`: بدل `/api/app/version` يقرا `/health` ويقارن `version`، أو يتشال في أول إصدار.
+
+## ٤. الترخيص
+- `lib/data/license_key.dart` (PHARM2) يتشال، ويتحط `license_verifier.dart` من حزمة فريق الترخيص زي ما هو.
+- شاشة القفل: كود الجهاز من `deviceCodeFromFingerprint`، خانة المفتاح، رسائل `RESULT_MESSAGE`، رقم الدعم.
+- البصمة: ويندوز `reg query HKLM\SOFTWARE\Microsoft\Cryptography /v MachineGuid`، أندرويد `Settings.Secure.ANDROID_ID` + `Build.MANUFACTURER`/`MODEL` عبر MethodChannel.
+- حالة الترخيص من `/api/local/license`، والتخزين المحلي لـ«آخر تحقق» مع مهلة ٧ أيام (قرار حسن).
+
+## ٥. أول تشغيل
+- بدل شاشة اختيار الصيدلية من دليل: شاشة إعداد بتنده `POST /api/local/setup` (اسم الصيدلية، الفرع، اسم المالك، البريد، كلمة السر)، وبعدها دخول عادي.
+
+## ٦. المزامنة
+- مفيش تغيير في `SyncEngine`: نفس outbox ونفس since. المطلوب بس إن `NetStatus` تتعامل مع «السيرفر مش موجود» كحالة عادية، والطابور يفضل مستني.
