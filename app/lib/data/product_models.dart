@@ -228,7 +228,7 @@ class Product {
         stockIsTotal: _stockIsTotal(j),
         isActive: _int(j['active']) != 0,
         updatedAt: (j['updated_at'] ?? '').toString(),
-        rowVersion: _int(j['row_version']) == 0 ? 1 : _int(j['row_version']),
+        rowVersion: _rowVersion(j['row_version']),
       );
 
   /// رصيد فرع المستخدم بالشريط.
@@ -353,6 +353,12 @@ class Product {
       default:
         return tr('وحدة');
     }
+  }
+
+  /// رقم الإصدار جاي من السيرفر؛ أي قيمة ناقصة أو أقل من ١ بتبقى ١.
+  static int _rowVersion(Object? v) {
+    final n = _int(v);
+    return n == null || n < 1 ? 1 : n;
   }
 
   static int? _int(Object? v) {
