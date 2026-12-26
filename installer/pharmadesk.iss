@@ -85,6 +85,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   cfg: String;
   dataDir: String;
+  dataJson: String;
 begin
   if CurStep = ssPostInstall then
   begin
@@ -92,12 +93,15 @@ begin
     dataDir := ExpandConstant('{sd}\PharmaDeskData');
     cfg := ExpandConstant('{app}\config\server.json');
     ForceDirectories(dataDir);
+    // في JSON الشرطة العكسية لازم تكون مضاعفة.
+    dataJson := dataDir;
+    StringChangeEx(dataJson, '\', '\\', True);
     SaveStringToFile(
       cfg,
       '{' + #13#10 +
       '  "host": "0.0.0.0",' + #13#10 +
       '  "port": 8787,' + #13#10 +
-      '  "dataDir": "' + StringChangeEx(dataDir, '\', '\\', True) + '",' + #13#10 +
+      '  "dataDir": "' + dataJson + '",' + #13#10 +
       '  "backupTargets": []' + #13#10 +
       '}' + #13#10,
       False);
