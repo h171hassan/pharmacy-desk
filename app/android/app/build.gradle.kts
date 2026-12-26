@@ -32,6 +32,14 @@ android {
         versionName = flutter.versionName
     }
 
+    // Android lint crashes analysing firebase_core's Kotlin on this AGP
+    // ("NoSuchMethodError: JavaDocParser.parseDataItem"). It only gates the
+    // release build, so turn the release lint run off.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
