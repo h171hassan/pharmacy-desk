@@ -279,8 +279,9 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   List<Widget> _statCards(ReportData d) => [
           _stat(tr('المبيعات'), d.summary.total,
               trf('{count} فاتورة', {'count': d.summary.invoices})),
-          _stat(tr('مجمل الربح'), d.profitLedger ?? d.grossProfit,
-              trf('تكلفة {amount}', {'amount': _money(d.cogs)})),
+          // مجمل الربح هنا من دفتر الأستاذ: بعد الخصومات، وقبل المصروفات.
+          _stat(tr('مجمل الربح (بعد الخصومات)'), d.profitLedger ?? d.grossProfit,
+              trf('تكلفة {amount} · مش نفس رقم ربح البيع في لوحة التحكم', {'amount': _money(d.cogs)})),
           // إجمالي الأستاذ **شامل** تكلفة البضاعة (5010)، فبيتسمى باسمه.
           _stat(
               d.expensesLedger == null

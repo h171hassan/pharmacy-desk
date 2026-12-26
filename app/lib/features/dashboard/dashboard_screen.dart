@@ -122,7 +122,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Widget> _cards(DashboardData d) {
     return [
       _stat(tr('مبيعات اليوم'), _money(d.today.total), trf('{count} فاتورة', {'count': d.today.invoices}), accent: true),
-      if (d.profit != null) _stat(tr('ربح اليوم'), _money(d.profit!), ''),
+      // رقم لوحة التحكم = فرق سعر البيع عن التكلفة على بنود الفواتير، قبل الخصومات
+      // والمصروفات. تقرير الأرباح بيحسب من دفتر الأستاذ بعد الخصومات — فالاتنين
+      // مش نفس الرقم، والتسمية بتوضح كده.
+      if (d.profit != null)
+        _stat(tr('ربح البيع (قبل الخصومات والمصروفات)'), _money(d.profit!), tr('من بنود الفواتير، مش من دفتر الأستاذ')),
       if (d.profit != null) _stat(tr('قيمة المخزون'), _money(d.stockValue), trf('{count} تشغيلة', {'count': d.stockBatches})),
       _stat(tr('تنبيهات صلاحية'), '${d.expiryAlerts}', tr('قربت تنتهي')),
       _stat(tr('نواقص'), '${d.lowStockAlerts}', tr('صنف عند حد الطلب')),
