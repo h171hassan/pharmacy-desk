@@ -82,8 +82,11 @@ jobs:
             echo "مفيش مفتاح توقيع في الأسرار — البناء هيطلع بمفتاح debug."
             exit 0
           fi
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > app/android/app/pharmadesk.p12
-          cat > app/android/key.properties <<EOF
+          # الخطوة دي بتشتغل جوه app/ (working-directory)، فالمسارات من جوّه app.
+          mkdir -p android/app
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/pharmadesk.p12
+          ls -la android/app/pharmadesk.p12
+          cat > android/key.properties <<EOF
           storeFile=app/pharmadesk.p12
           storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
