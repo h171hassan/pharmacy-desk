@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('الإعدادات العامة فيها الأربعة: التطبيق + الإشعارات + الطباعة + الباركود', (tester) async {
+  testWidgets('الإعدادات العامة فيها: التطبيق + الطباعة + الباركود', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await AppPrefs.load();
     await tester.pumpWidget(MaterialApp(
@@ -24,32 +24,8 @@ void main() {
 
     expect(find.text('الإعدادات العامة'), findsOneWidget);
     expect(find.text('اللون واللغة والوضع'), findsOneWidget);
-    expect(find.text('إشعارات النظام'), findsOneWidget);
     expect(find.text('إعدادات الطباعة'), findsOneWidget);
     expect(find.text('إعدادات الباركود'), findsOneWidget);
-  });
-
-  testWidgets('مفتاح الإشعارات بيحفظ الحالة في الإعدادات', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await AppPrefs.load();
-    expect(prefs.notificationsEnabled, isFalse);
-
-    await tester.pumpWidget(MaterialApp(
-      home: GeneralSettingsScreen(
-        prefs: prefs,
-        settings: AppSettings(
-            installId: 'x', serverUrl: 'https://example.test', tenantSlug: 't', deviceName: 'جهاز'),
-      ),
-    ));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    expect(prefs.notificationsEnabled, isTrue);
-
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-    expect(prefs.notificationsEnabled, isFalse);
   });
 
   testWidgets('السايدبار فيه «الإعدادات العامة» لكل حساب', (tester) async {

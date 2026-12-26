@@ -2140,4 +2140,13 @@ const Map<String, String> kEnglishStrings = {
   'إعدادات الباركود': 'Barcode settings',
   'قارئ الباركود وطريقة القراءة': 'Barcode reader and scan mode',
   'إذن الإشعارات مرفوض من إعدادات النظام.': 'Notification permission is denied in system settings.',
+  // ===== كود الجهاز والاكتشاف (النسخة المحلية) =====
+  'كود الجهاز': 'Device code',
+  'اتنسخ كود الجهاز': 'Device code copied',
+  'لو الكود مش راضي يتفعّل، كلّم الدعم: {phone}': 'If the code will not activate, call support: {phone}',
+  'بيدوّر على السيرفر…': 'Looking for the server…',
+  'ابحث على الشبكة': 'Search the network',
+  'مفيش سيرفر رد على الشبكة. اتأكد إن جهاز الكاشير شغال على نفس الواي فاي.':
+      'No server answered on the network. Make sure the cashier PC is on the same Wi-Fi.',
+  'اتلقى السيرفر: {url}': 'Server found: {url}',
 };

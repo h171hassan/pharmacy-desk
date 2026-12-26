@@ -111,9 +111,6 @@ void main() {
     expect(find.text('الانتقال للموقع'), findsOneWidget);
     // «الربط بتليجرام» بعد «الإعدادات العامة» في نفس القسم، فبيحتاج تمرير
     // لحد ما يبان (القايمة أطول من شاشة 360).
-    await tester.scrollUntilVisible(find.text('الربط بتليجرام'), 200,
-        scrollable: find.byType(Scrollable).last);
-    expect(find.text('الربط بتليجرام'), findsOneWidget);
     expect(find.text('الإعدادات العامة'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('تسجيل الخروج'), 200,
         scrollable: find.byType(Scrollable).last);
@@ -147,9 +144,6 @@ void main() {
     await tester.scrollUntilVisible(find.text('الكاشير (POS)'), 200,
         scrollable: find.byType(Scrollable).last);
     expect(find.text('الكاشير (POS)'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('الربط بتليجرام'), 200,
-        scrollable: find.byType(Scrollable).last);
-    expect(find.text('الربط بتليجرام'), findsOneWidget);
     // نرجع لفوق عشان الزرار يبقى في الشاشة وقت الضغط.
     await tester.scrollUntilVisible(find.text('الكاشير (POS)'), -200,
         scrollable: find.byType(Scrollable).last);

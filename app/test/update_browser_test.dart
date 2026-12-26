@@ -91,7 +91,7 @@ void main() {
 
     test('الصلاحيات اللي لسه محتاجينها موجودة', () {
       expect(manifest.contains('android.permission.INTERNET'), isTrue);
-      expect(manifest.contains('android.permission.POST_NOTIFICATIONS'), isTrue,
+      expect(manifest.contains('android.permission.POST_NOTIFICATIONS'), isFalse,
           reason: 'إشعارات النظام');
       expect(manifest.contains('BLUETOOTH_CONNECT'), isTrue, reason: 'طابعة بلوتوث');
     });
