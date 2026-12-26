@@ -653,6 +653,7 @@ const Map<String, String> kEnglishStrings = {
   'مكافأة/خصم': 'Bonus/deduction',
   // ===== المخزون والتحويلات =====
   'المخزون والتحويلات': 'Stock & transfers',
+  'المخزون والنواقص': 'Stock & shortages',
   'المخزون': 'Stock',
   'التحويلات': 'Transfers',
   'النواقص': 'Shortages',

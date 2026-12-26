@@ -93,7 +93,8 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('المخزون والتحويلات')),
+        // مفيش تحويلات بين الفروع في النسخة المحلية — العنوان بقى على قد الشاشة.
+        title: Text(tr('المخزون والنواقص')),
         bottom: TabBar(
           controller: _tabs,
           indicatorColor: Colors.white,

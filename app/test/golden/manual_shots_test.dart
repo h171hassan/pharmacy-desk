@@ -523,7 +523,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         await tester.enterText(find.widgetWithText(TextField, tr('العنوان')), 'عرض تجربة');
         await tester.enterText(find.widgetWithText(TextField, tr('نسبة الخصم')), '150');
-        await tester.tap(find.text(tr('حفظ')).last);
+        final save = find.widgetWithText(FilledButton, tr('حفظ'));
+        await tester.ensureVisible(save);
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.tap(save);
         await tester.pump(const Duration(milliseconds: 400));
       },
     );
