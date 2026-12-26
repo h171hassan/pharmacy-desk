@@ -14,10 +14,16 @@ import 'package:pharmacy_native/widgets/device_code_card.dart';
 
 Future<void> _loadFonts() async {
   final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '';
-  final icons = '$home/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  final flutterRoot = (Platform.environment['FLUTTER_ROOT'] ?? '').trim();
+  final iconCandidates = [
+    if (flutterRoot.isNotEmpty)
+      '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    '$home/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  ];
+  final icons = iconCandidates.where((p) => File(p).existsSync()).join();
   for (final entry in {
     'Tajawal': ['assets/fonts/Tajawal-Regular.ttf', 'assets/fonts/Tajawal-Bold.ttf'],
-    if (File(icons).existsSync()) 'MaterialIcons': [icons],
+    if (icons.isNotEmpty) 'MaterialIcons': [icons],
   }.entries) {
     final loader = FontLoader(entry.key);
     for (final path in entry.value) {

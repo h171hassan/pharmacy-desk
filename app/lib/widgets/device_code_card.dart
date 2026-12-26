@@ -45,6 +45,8 @@ class DeviceCodeCard extends StatelessWidget {
         border: Border.all(color: border, width: 1.2),
       ),
       child: Column(
+        // المربع بياخد طول محتواه بس — مش بيتمدد لآخر الشاشة.
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(

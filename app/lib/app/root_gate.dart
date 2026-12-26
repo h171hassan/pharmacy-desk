@@ -25,11 +25,12 @@ import '../data/models.dart';
 import '../data/storage.dart';
 import '../data/sync_engine.dart';
 import '../screens/activation_screen.dart';
+import '../screens/local_lock_screen.dart';
 import '../screens/login_screen.dart';
 import '../widgets/common.dart';
 import 'theme.dart';
 
-enum _Stage { boot, bootError, activation, login, home }
+enum _Stage { boot, bootError, activation, localLock, login, home }
 
 /// بيتحكم في مسار التطبيق: فحص الترخيص ← التفعيل ← الدخول ← الرئيسية.
 class RootGate extends StatefulWidget {
@@ -171,9 +172,11 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         serverReachable: true,
       );
       if (decision == StartupScreen.activation) {
+        // النسخة المحلية: التجربة خلصت أو المفتاح مش مطابق → شاشة القفل بكود
+        // الجهاز وزرار النسخ، مش شاشة التفعيل السحابية.
         setState(() {
           _gateMessage = lic.gateReason;
-          _stage = _Stage.activation;
+          _stage = lic.trialEnded ? _Stage.localLock : _Stage.activation;
         });
         return;
       }
@@ -251,7 +254,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
               'الجهاز مش متصل بالسيرفر من {days} يوم. لازم يتصل تاني عشان يفضل شغال.',
               {'days': offlineLicense.offlineDays(DateTime.now()).toString()},
             );
-            _stage = _Stage.activation;
+            _stage = _Stage.localLock;
           });
           return;
         }
@@ -602,6 +605,12 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           reason: _gateMessage,
           onActivate: _activate,
           onOwnerContinue: _ownerContinue,
+        );
+      case _Stage.localLock:
+        return LocalLockScreen(
+          api: _api,
+          reason: _gateMessage,
+          onUnlocked: _checkLicense,
         );
       case _Stage.login:
         return LoginScreen(
