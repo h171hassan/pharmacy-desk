@@ -4,7 +4,7 @@ import { loadConfig } from '../src/env.mjs';
 import { D1 } from '../src/d1.mjs';
 
 const cfg = { ...loadConfig(), port: 8796, host: '127.0.0.1' };
-const { server } = await start(cfg);
+const { server, discovery } = await start(cfg);
 const base = `http://127.0.0.1:${cfg.port}`;
 const email = process.env.SEED_EMAIL || 'owner@pharmadesk.local';
 const password = process.env.SEED_PASSWORD || 'admin123';
@@ -39,3 +39,5 @@ console.log('batch stock', JSON.stringify(await db.prepare('SELECT id, qty_strip
 console.log('sale', JSON.stringify(await db.prepare('SELECT id, code, total, paid_cash FROM sales ORDER BY id DESC LIMIT 1').all()));
 console.log('journal', JSON.stringify(await db.prepare('SELECT je.code, jl.account_code, jl.debit, jl.credit FROM journal_entries je JOIN journal_lines jl ON jl.entry_id=je.id ORDER BY je.id DESC LIMIT 6').all()));
 server.close();
+discovery.close();
+process.exit(0);

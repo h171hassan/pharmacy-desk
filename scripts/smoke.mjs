@@ -3,7 +3,7 @@ import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
 
 const cfg = { ...loadConfig(), port: 8799, host: '127.0.0.1' };
-const { server } = await start(cfg);
+const { server, discovery } = await start(cfg);
 const base = `http://127.0.0.1:${cfg.port}`;
 
 async function hit(path, init) {
@@ -29,4 +29,5 @@ for (const [p, init] of checks) {
   console.log(`${crashed ? 'CRASH' : 'ok   '} ${r.status} ${r.path} :: ${r.body}`);
 }
 server.close();
+discovery.close();
 process.exit(fail ? 1 : 0);

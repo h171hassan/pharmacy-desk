@@ -3,7 +3,7 @@ import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
 
 const cfg = { ...loadConfig(), port: 8798, host: '127.0.0.1' };
-const { server } = await start(cfg);
+const { server, discovery } = await start(cfg);
 const base = `http://127.0.0.1:${cfg.port}`;
 const email = process.env.SEED_EMAIL || 'owner@pharmadesk.local';
 const password = process.env.SEED_PASSWORD || 'admin123';
@@ -24,3 +24,5 @@ const prods = await fetch(`${base}/api/products`, { headers: { cookie } });
 console.log('products', prods.status, (await prods.text()).slice(0, 200));
 
 server.close();
+discovery.close();
+process.exit(0);

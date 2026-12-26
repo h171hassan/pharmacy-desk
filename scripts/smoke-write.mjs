@@ -4,7 +4,7 @@ import { loadConfig } from '../src/env.mjs';
 import { D1 } from '../src/d1.mjs';
 
 const cfg = { ...loadConfig(), port: 8797, host: '127.0.0.1' };
-const { server } = await start(cfg);
+const { server, discovery } = await start(cfg);
 const base = `http://127.0.0.1:${cfg.port}`;
 const email = process.env.SEED_EMAIL || 'owner@pharmadesk.local';
 const password = process.env.SEED_PASSWORD || 'admin123';
@@ -28,3 +28,5 @@ const db = new D1(cfg.dbFile);
 const rows = await db.prepare('SELECT tbl, row_id, deleted, at FROM sync_changes ORDER BY at DESC LIMIT 5').all();
 console.log('sync_changes tail', JSON.stringify(rows.results));
 server.close();
+discovery.close();
+process.exit(0);

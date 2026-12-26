@@ -34,25 +34,25 @@ class Stmt {
   all() {
     const st = this.db.prepare(this.sql);
     const rows = st.all(...this.params);
-    return { results: rows, success: true, meta: meta(0, 0) };
+    return Promise.resolve({ results: rows, success: true, meta: meta(0, 0) });
   }
   first(col) {
     const st = this.db.prepare(this.sql);
     const row = st.get(...this.params);
-    if (!row) return null;
-    if (col === undefined) return row;
-    return Object.prototype.hasOwnProperty.call(row, col) ? row[col] : null;
+    if (!row) return Promise.resolve(null);
+    if (col === undefined) return Promise.resolve(row);
+    return Promise.resolve(Object.prototype.hasOwnProperty.call(row, col) ? row[col] : null);
   }
   run() {
     const st = this.db.prepare(this.sql);
     const info = st.run(...this.params);
-    return { results: [], success: true, meta: meta(Number(info.changes || 0), Number(info.lastInsertRowid || 0)) };
+    return Promise.resolve({ results: [], success: true, meta: meta(Number(info.changes || 0), Number(info.lastInsertRowid || 0)) });
   }
   raw() {
     const st = this.db.prepare(this.sql);
     const rows = st.all(...this.params);
     const cols = rows.length ? Object.keys(rows[0]) : [];
-    return rows.map((r) => cols.map((c) => r[c]));
+    return Promise.resolve(rows.map((r) => cols.map((c) => r[c])));
   }
 }
 
@@ -79,11 +79,12 @@ export class D1 {
       try { this.db.exec('ROLLBACK'); } catch {}
       throw e;
     }
-    return out;
+    // Executed synchronously above; the promise is only for D1's .catch()/await shape.
+    return Promise.resolve(out);
   }
   exec(sql) {
     this.db.exec(sql);
-    return { count: 0, duration: 0 };
+    return Promise.resolve({ count: 0, duration: 0 });
   }
   close() {
     this.db.close();
