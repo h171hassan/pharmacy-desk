@@ -75,15 +75,20 @@ console.log('artifacts:', apkArt, winArt);
 const apkDir = join(work, 'apk');
 const winDir = join(work, 'win');
 const apkFile = readdirSync(apkDir).find((f) => f.endsWith('.apk'));
-const setupFile = readdirSync(winDir).find((f) => /^PharmaDesk-Setup-.*\.exe$/i.test(f));
+// الآرتيفاكت بيحافظ على مجلد dist جوه الـzip.
+const setupIn = (dir) => readdirSync(dir, { withFileTypes: true })
+  .flatMap((e) => (e.isDirectory() ? setupIn(join(dir, e.name)) : [join(dir, e.name)]))
+  .find((f) => /PharmaDesk-Setup-.*\.exe$/i.test(f));
+const setupPath = setupIn(winDir);
 const portableFile = readdirSync(winDir).find((f) => f.endsWith('.zip'));
-if (!apkFile || !setupFile) {
-  console.error('الملفات مش موجودة زي المتوقع:', { apkFile, setupFile, win: readdirSync(winDir) });
+if (!apkFile || !setupPath) {
+  console.error('الملفات مش موجودة زي المتوقع:', { apkFile, setupPath, win: readdirSync(winDir) });
   process.exit(1);
 }
+const setupFile = setupPath.split(/[\\/]/).pop();
 const size = (f) => `${(statSync(f).size / 1048576).toFixed(1)} ميجا`;
 console.log('apk:', apkFile, size(join(apkDir, apkFile)));
-console.log('setup:', setupFile, size(join(winDir, setupFile)));
+console.log('setup:', setupFile, size(setupPath));
 if (portableFile) console.log('portable:', portableFile, size(join(winDir, portableFile)));
 
 const body = [
@@ -139,7 +144,7 @@ const upload = async (file, name, type) => {
 };
 
 const apkUrl = await upload(join(apkDir, apkFile), 'pharmadesk.apk', 'application/vnd.android.package-archive');
-const setupUrl = await upload(join(winDir, setupFile), setupFile, 'application/octet-stream');
+const setupUrl = await upload(setupPath, setupFile, 'application/octet-stream');
 let portableUrl = null;
 if (portableFile) {
   portableUrl = await upload(join(winDir, portableFile), 'pharmadesk-windows-portable.zip', 'application/zip');
