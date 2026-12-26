@@ -288,7 +288,9 @@ void main() {
     api = _api();
   });
 
-  tearDown(() async => db.close());
+  // مش بنقفل القاعدة في tearDown: الشاشات ساعات لسه بتقرا منها بعد آخر frame،
+  // والقفل بيطلع database_closed بعد ما الاختبار يخلص. كل اختبار بيبدأ قاعدة جديدة.
+  tearDown(() async {});
 
   Future<void> shoot(WidgetTester tester, Widget screen, String name) async {
     tester.view.physicalSize = _phone;
@@ -362,7 +364,7 @@ void main() {
   testWidgets('٧ — التقارير', (tester) async {
     await shoot(
       tester,
-      ReportsScreen(reports: ReportRepository(api: api), branchId: 1, branchName: 'الفرع الرئيسي'),
+      ReportsScreen(reports: ReportRepository(api: api, db: db), branchId: 1, branchName: 'الفرع الرئيسي'),
       '07_reports',
     );
   });
