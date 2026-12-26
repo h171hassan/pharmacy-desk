@@ -10,7 +10,22 @@ node installer\build-package.mjs --node-exe "C:\Program Files\nodejs\node.exe"
 ```
 الناتج: `dist\pharmadesk-<version>\` — انسخه على فلاشة.
 
-## التثبيت (على جهاز الكاشير، PowerShell كمسؤول)
+## المثبّت (الطريقة العادية)
+دوس دبل كليك على `PharmaDesk-Setup-<version>.exe` → Next → Install → Finish. مفيش أوامر.
+
+**تحذير SmartScreen:** المثبّت مش موقّع بشهادة تجارية، فويندوز ممكن يقول
+«Windows protected your PC». اضغط **More info** ثم **Run anyway** — ده متوقع،
+والملف من عندنا. (التوقيع بشهادة مدفوعة بيشيل التحذير، ومش ضروري للتجربة.)
+
+اللي بيعمله: نسخ الملفات + node.exe جوه `C:\Program Files\PharmaDesk`، مجلد
+البيانات `C:\PharmaDeskData`، فتح 8787/TCP و47801/UDP (Private + Domain)، مهمة
+مجدولة «PharmaDesk Server» تشتغل مع بدء التشغيل، واختصارات في قائمة ابدأ وسطح
+المكتب، ومدخل في «إضافة وإزالة البرامج».
+
+**إلغاء التثبيت بيسأل** إذا كنت عايز تمسح البيانات كمان — لو اخترت «لا» (الافتراضي
+في السؤال)، `C:\PharmaDeskData` بيفضل زي ما هو.
+
+## التثبيت بالسكربت (لو المثبّت ما اشتغلش، PowerShell كمسؤول)
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
@@ -36,6 +51,6 @@ powershell -ExecutionPolicy Bypass -File install.ps1
   ```
   الاسترجاع بياخد نسخة أمان من الحالة القديمة قبل ما يكتب (`pharmadesk_prerestore_*.db`).
 - اللوج: `C:\PharmaDeskData\logs\server-YYYYMMDD.log` (بيدور كل ٥ ميجا، بيحتفظ بآخر ٥ ملفات).
-- إلغاء التثبيت: `powershell -ExecutionPolicy Bypass -File uninstall.ps1`
-  (بيشيل المهمة والبورتات، وبيسيب البيانات زي ما هي).
+- إلغاء التثبيت بالسكربت: `powershell -ExecutionPolicy Bypass -File uninstall.ps1`
+  (بيشيل المهمة والبورتات، وبيسيب البيانات زي ما هي؛ `-RemoveData` بيمسحها).
 - التشخيص: `http://localhost:8787/api/local/diagnostics`
