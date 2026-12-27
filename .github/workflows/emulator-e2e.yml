@@ -51,34 +51,8 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -e
-            # السيرفر والهارنس بيشتغلوا جوه نفس الخطوة عشان يفضلوا عايشين
-            # طول ما الاختبار شغال (الـrunner بينضّف العمليات بين الخطوات).
-            nohup node scripts/emulator-harness.mjs > /tmp/harness.log 2>&1 &
-            for i in $(seq 1 60); do
-              if curl -sf http://127.0.0.1:8788/ping > /dev/null; then break; fi
-              sleep 1
-            done
-            curl -sf http://127.0.0.1:8788/ping
-            echo
-            curl -sf http://127.0.0.1:8788/status | head -c 300
-            echo
-            cd app
-            PASSWORD=$(cat /tmp/pd-e2e/owner-password.txt)
-            flutter drive --driver=test_driver/integration_test.dart \
-              --target=integration_test/license_activate_test.dart \
-              -d emulator-5554 \
-              --dart-define=SERVER_URL=http://10.0.2.2:8787 \
-              --dart-define=E2E_PASSWORD=$PASSWORD
-            echo "=== خلاص التفعيل — بنحوّل لمفتاح منتهي ==="
-            curl -sf "http://127.0.0.1:8788/expire?plan=Y" | head -c 300
-            echo
-            flutter drive --driver=test_driver/integration_test.dart \
-              --target=integration_test/license_expired_test.dart \
-              -d emulator-5554 \
-              --dart-define=SERVER_URL=http://10.0.2.2:8787 \
-              --dart-define=E2E_PASSWORD=$PASSWORD
+          # السكربت في ملف: الـrunner بينفّذ السطر بسطر، فالحلقات لازم تكون جوه ملف.
+          script: bash scripts/e2e-run.sh
 
       - uses: actions/upload-artifact@v4
         if: always()
