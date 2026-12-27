@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'local_db.dart';
 import 'models.dart';
 
-/// إعدادات التطبيق المخزنة على الجهاز (تفعيل + جلسة + عنوان الخادم).
+/// إعدادات التطبيق المخزنة على الجهاز (تفعيل + جلسة + عنوان السيرفر).
 class AppSettings {
   AppSettings({
     required this.installId,
@@ -224,7 +224,7 @@ class AppSettings {
         '${d.day.toString().padLeft(2, '0')}';
   }
 
-  /// تنبيه ربط تليجرام اتقفل النهارده؟
+  /// تنبيه ربط تليجرام اتقفل النهاردة؟
   bool get telegramPromptDismissedToday => telegramPromptDismissedOn == dayKey();
 
   /// «لاحقًا» — التنبيه مايظهرش تاني في نفس اليوم.

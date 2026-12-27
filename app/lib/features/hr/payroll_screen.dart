@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../data/payroll_repository.dart';
 import 'employee_detail_screen.dart';
 import '../../widgets/common.dart';
+import '../../app/bidi.dart';
 
 /// الموظفون والرواتب — للمالك والمدير فقط.
 ///
@@ -74,7 +75,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
     return text.startsWith('Exception: ') ? text.substring(11) : text;
   }
 
-  String _money(double v) => trf('{amount} ج.م', {'amount': v.toStringAsFixed(2)});
+  String _money(double v) => trf('{amount} ج.م', {'amount': bidiLtr(v.toStringAsFixed(2))});
 
   Future<void> _generate() async {
     setState(() {

@@ -33,6 +33,10 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
   bool _busy = false;
   bool _offline = false;
   String? _error;
+  // رسالة كل خانة تحت خانتها — مش بانر واحد تحت آخر خانة.
+  String? _nameError;
+  String? _emailError;
+  String? _passwordError;
 
   @override
   void initState() {
@@ -85,18 +89,13 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
     final name = _pharmacy.text.trim();
     final email = _email.text.trim();
     final password = _password.text;
-    if (name.length < 2) {
-      setState(() => _error = tr('اسم الصيدلية مطلوب'));
-      return;
-    }
-    if (!email.contains('@')) {
-      setState(() => _error = tr('بريد المالك غير صحيح'));
-      return;
-    }
-    if (password.length < 6) {
-      setState(() => _error = tr('كلمة السر لازم ٦ حروف أو أكثر'));
-      return;
-    }
+    setState(() {
+      _nameError = name.length < 2 ? tr('اسم الصيدلية مطلوب') : null;
+      _emailError = email.contains('@') ? null : tr('بريد المالك غير صحيح');
+      _passwordError = password.length >= 6 ? null : tr('كلمة المرور لازم ٦ حروف أو أكثر');
+      _error = null;
+    });
+    if (_nameError != null || _emailError != null || _passwordError != null) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -167,6 +166,7 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       enabled: !_busy,
                       decoration: InputDecoration(
                         labelText: tr('اسم الصيدلية'),
+                        errorText: _nameError,
                         border: const OutlineInputBorder(),
                         isDense: true,
                       ),
@@ -202,6 +202,7 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
                         labelText: tr('بريد المالك'),
+                        errorText: _emailError,
                         border: const OutlineInputBorder(),
                         isDense: true,
                       ),
@@ -214,7 +215,8 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       obscureText: true,
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
-                        labelText: tr('كلمة السر'),
+                        labelText: tr('كلمة المرور'),
+                        errorText: _passwordError,
                         border: const OutlineInputBorder(),
                         isDense: true,
                       ),

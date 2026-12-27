@@ -166,7 +166,7 @@ class SyncEngine {
     final rows = await db.query('app_meta', where: 'key = ?', whereArgs: ['att_cookie'], limit: 1);
     final cookie = rows.isEmpty ? null : (rows.first['value'] ?? '').toString();
     if (cookie == null || cookie.isEmpty) {
-      throw ApiException(tr('بصمة الموظف محتاجة تسجيل دخول مرة واحدة والنت شغال'), code: 'no_att_session');
+      throw ApiException(tr('بصمة الموظف محتاجة تسجيل دخول مرة واحدة والشبكة شغالة'), code: 'no_att_session');
     }
     final temp = ApiClient(baseUrl: api.baseUrl, tenantSlug: api.tenantSlug, deviceId: api.deviceId)
       ..sessionCookie = cookie;

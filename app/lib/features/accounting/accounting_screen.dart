@@ -9,6 +9,7 @@ import '../../widgets/common.dart';
 import 'journal_entry_screen.dart';
 import 'opening_balances_screen.dart';
 import 'accounting_reports_view.dart';
+import '../../app/bidi.dart';
 
 /// الحسابات العامة (للمالك/المدير): دليل الحسابات، ميزان المراجعة، دفتر اليومية.
 /// القراءة من /api/accounting، والإضافة (حساب جديد / قيد يومية) بتبعت
@@ -160,7 +161,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
         if (reader.warning != null) _warnBox(reader.warning!),
         if (!balanced)
           _warnBox(trf('المدين مش مساوي للدائن — الفرق {amount} ج.م', {
-            'amount': gap.abs().toStringAsFixed(2),
+            'amount': bidiLtr(gap.abs().toStringAsFixed(2)),
           }))
         else
           Padding(
@@ -216,7 +217,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                        '${tr('مدين')} ${totalDebit.toStringAsFixed(2)} · ${tr('دائن')} ${totalCredit.toStringAsFixed(2)}',
+                        '${tr('مدين')} ${bidiLtr(totalDebit.toStringAsFixed(2))} · ${tr('دائن')} ${bidiLtr(totalCredit.toStringAsFixed(2))}',
                         textAlign: TextAlign.end,
                         style: const TextStyle(fontSize: 12)),
                   ),
@@ -227,7 +228,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     trf('فرق غير متوازن: {amount} ج.م — راجع القيود قبل ما تعتمد أي تقرير.', {
-                      'amount': gap.abs().toStringAsFixed(2),
+                      'amount': bidiLtr(gap.abs().toStringAsFixed(2)),
                     }),
                     style: TextStyle(fontSize: 11.5, color: PharmColors.dangerOf(context), fontWeight: FontWeight.w600),
                   ),
@@ -578,7 +579,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
                   if (_n(e['total']) != 0)
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
-                      child: Text('${tr('الإجمالي')} ${_n(e['total']).toStringAsFixed(2)}',
+                      child: Text('${tr('الإجمالي')} ${bidiLtr(_n(e['total']).toStringAsFixed(2))}',
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                     ),
                 ],

@@ -4,6 +4,7 @@ import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/dashboard_repository.dart';
 import '../../widgets/common.dart';
+import '../../app/bidi.dart';
 
 /// لوحة المؤشرات — نفس أرقام `/api/dashboard` اللي الموقع بيعرضها، بتصميم التطبيق.
 class DashboardScreen extends StatefulWidget {
@@ -53,7 +54,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return text.startsWith('Exception: ') ? text.substring(11) : text;
   }
 
-  String _money(double v) => trf('{amount} ج.م', {'amount': v.toStringAsFixed(2)});
+  String _money(double v) => trf('{amount} ج.م', {'amount': bidiLtr(v.toStringAsFixed(2))});
 
   @override
   Widget build(BuildContext context) {

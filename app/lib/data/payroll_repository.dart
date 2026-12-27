@@ -6,6 +6,7 @@ import 'api_client.dart';
 import 'auto_sync.dart';
 import 'local_db.dart';
 import '../app/i18n.dart';
+import '../app/bidi.dart';
 
 double _num(dynamic v) {
   if (v == null) return 0;
@@ -288,7 +289,7 @@ class PayrollSlip {
 
   /// نص الكشف للمشاركة/الطباعة.
   String toText() {
-    String money(double v) => trf('{amount} ج.م', {'amount': v.toStringAsFixed(2)});
+    String money(double v) => trf('{amount} ج.م', {'amount': bidiLtr(v.toStringAsFixed(2))});
     final lines = <String>[
       if (pharmacyName.isNotEmpty) pharmacyName,
       trf('كشف مرتب · {period}', {'period': period}),

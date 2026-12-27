@@ -9,6 +9,7 @@ import '../../data/settings_repository.dart';
 import '../../data/stock_math.dart';
 import '../../widgets/common.dart';
 import 'product_forms.dart';
+import '../../app/bidi.dart';
 
 /// تفاصيل صنف: بياناته، رصيده، تشغيلاته بترتيب FEFO، وبدائله.
 class ProductDetailScreen extends StatefulWidget {
@@ -178,7 +179,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               : '—'),
           _row(tr('سعر الشريط'),
               p.stripPrice > 0
-                  ? trf('{price} ج.م', {'price': p.stripPrice.toStringAsFixed(2)})
+                  ? trf('{price} ج.م', {'price': bidiLtr(p.stripPrice.toStringAsFixed(2))})
                   : '—'),
           if (p.canSellUnit)
             _row(
@@ -358,8 +359,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final diff = other.stripPrice - base;
     if (diff.abs() < 0.01) return tr('نفس السعر');
     return diff < 0
-        ? trf('أرخص {amount}', {'amount': diff.abs().toStringAsFixed(2)})
-        : trf('أغلى {amount}', {'amount': diff.toStringAsFixed(2)});
+        ? trf('أرخص {amount}', {'amount': bidiLtr(diff.abs().toStringAsFixed(2))})
+        : trf('أغلى {amount}', {'amount': bidiLtr(diff.toStringAsFixed(2))});
   }
 
   String _qty(double v) {
@@ -402,7 +403,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(trf('{amount} ج.م', {'amount': row.product.stripPrice.toStringAsFixed(2)}),
+                  Text(trf('{amount} ج.م', {'amount': bidiLtr(row.product.stripPrice.toStringAsFixed(2))}),
                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
                   Text(_priceDiff(row.product), style: TextStyle(fontSize: 10.5, color: PharmColors.mutedOf(context))),
                 ],

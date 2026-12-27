@@ -434,7 +434,7 @@ class ApiClient {
     return res;
   }
 
-  /// POST /api/login/pin — دخول سريع بـPIN بدل كلمة السر.
+  /// POST /api/login/pin — دخول سريع بـPIN بدل كلمة المرور.
   Future<Map<String, dynamic>> loginPin({
     required String email,
     required String pin,

@@ -7,6 +7,7 @@ import '../../data/delivery_repository.dart';
 import '../../data/product_repository.dart';
 import '../../widgets/common.dart';
 import 'order_items_editor.dart';
+import '../../app/bidi.dart';
 
 /// طلبات أونلاين والتوصيل — نفس تبويب الموقع: قايمة طلبات، طلب جديد، تغيير
 /// الحالة وتعيين مندوب، وتفاصيل الطلب. الخصم من المخزون FEFO على السيرفر.
@@ -235,7 +236,7 @@ class _OnlineOrdersScreenState extends State<OnlineOrdersScreen> {
             const SizedBox(height: 6),
             Row(
               children: [
-                Text(trf('{amount} ج.م', {'amount': order.total.toStringAsFixed(2)}),
+                Text(trf('{amount} ج.م', {'amount': bidiLtr(order.total.toStringAsFixed(2))}),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                 const Spacer(),
               ],
@@ -321,11 +322,11 @@ class _OrderDetailSheet extends StatelessWidget {
                   ),
                 ),
               const Divider(height: 20),
-              Text(trf('المجموع {amount}', {'amount': detail.subtotal.toStringAsFixed(2)})),
-              Text(trf('خصم {amount}', {'amount': detail.discount.toStringAsFixed(2)})),
-              Text(trf('توصيل {amount}', {'amount': detail.deliveryFee.toStringAsFixed(2)})),
+              Text(trf('المجموع {amount}', {'amount': bidiLtr(detail.subtotal.toStringAsFixed(2))})),
+              Text(trf('خصم {amount}', {'amount': bidiLtr(detail.discount.toStringAsFixed(2))})),
+              Text(trf('توصيل {amount}', {'amount': bidiLtr(detail.deliveryFee.toStringAsFixed(2))})),
               const SizedBox(height: 6),
-              Text(trf('عند الاستلام {amount} ج.م', {'amount': detail.total.toStringAsFixed(2)}),
+              Text(trf('عند الاستلام {amount} ج.م', {'amount': bidiLtr(detail.total.toStringAsFixed(2))}),
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             ],
           ),

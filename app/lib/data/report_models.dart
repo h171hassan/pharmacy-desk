@@ -283,7 +283,7 @@ String abcClass(int index, int total) {
   return 'C';
 }
 
-/// تواريخ التقرير: افتراضيًا من أول الشهر لحد النهارده.
+/// تواريخ التقرير: افتراضيًا من أول الشهر لحد النهاردة.
 String reportDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 

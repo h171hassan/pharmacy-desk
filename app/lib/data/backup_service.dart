@@ -351,7 +351,7 @@ class BackupService {
     if (close != null) await close();
   }
 
-  /// هل النهارده فيه نسخة تلقائية اتعملت؟
+  /// هل النهاردة فيه نسخة تلقائية اتعملت؟
   bool get hasBackupToday {
     final now = DateTime.now();
     for (final info in list()) {
@@ -364,7 +364,7 @@ class BackupService {
     return false;
   }
 
-  /// نسخة تلقائية يومية — بتعمل نسخة بس لو مفيش نسخة النهارده.
+  /// نسخة تلقائية يومية — بتعمل نسخة بس لو مفيش نسخة النهاردة.
   Future<BackupInfo?> autoDailyIfNeeded() async {
     if (hasBackupToday) return null;
     return create();

@@ -4,6 +4,7 @@ import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/shift_repository.dart';
 import '../../widgets/common.dart';
+import '../../app/bidi.dart';
 
 /// سطر الوردية تحت كارت الحضور في الرئيسية: بيعرض الوردية المفتوحة
 /// (اسم المستخدم، وقت الفتح، العهدة) أو زرار فتح وردية من نفس المكان.
@@ -144,7 +145,7 @@ class _ShiftLineState extends State<ShiftLine> {
                 ),
                 if (shift != null)
                   Text(
-                    '${tr('من')} ${_timeLabel(shift.openedAt)} · ${tr('عهدة')} ${shift.openingCash.toStringAsFixed(2)} ${tr('ج.م')}',
+                    '${tr('من')} ${_timeLabel(shift.openedAt)} · ${tr('عهدة')} ${bidiLtr(shift.openingCash.toStringAsFixed(2))} ${tr('ج.م')}',
                     style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
                   ),
               ],

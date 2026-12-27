@@ -72,7 +72,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('التأمين والمزمنة والمراقبة')),
+        title: Text(tr('التأمين والمطالبات والمزمنة')),
         bottom: TabBar(
           controller: _tabs,
           indicatorColor: Colors.white,
@@ -458,7 +458,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
         Text(
-            trf('{due} مستحق الصرف النهارده من {total}', {
+            trf('{due} مستحق الصرف النهاردة من {total}', {
               'due': due.length,
               'total': _chronic.length,
             }),

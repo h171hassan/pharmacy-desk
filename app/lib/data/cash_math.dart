@@ -1,4 +1,5 @@
 import '../app/i18n.dart';
+import '../app/bidi.dart';
 
 /// حسابات الخزنة والوردية — دوال خالصة.
 class CashMath {
@@ -19,8 +20,8 @@ class CashMath {
   static String differenceLabel(double difference) {
     if (difference.abs() < 0.01) return tr('مطابق');
     return difference > 0
-        ? trf('زيادة {amount} ج.م', {'amount': difference.toStringAsFixed(2)})
-        : trf('عجز {amount} ج.م', {'amount': (-difference).toStringAsFixed(2)});
+        ? trf('زيادة {amount} ج.م', {'amount': bidiLtr(difference.toStringAsFixed(2))})
+        : trf('عجز {amount} ج.م', {'amount': bidiLtr((-difference).toStringAsFixed(2))});
   }
 
   /// تحقق من مبلغ مصروف.

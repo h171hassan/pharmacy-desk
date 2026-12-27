@@ -7,6 +7,7 @@ import '../../data/party_repository.dart';
 import '../../data/product_models.dart';
 import '../../data/product_repository.dart';
 import '../../data/purchase_order_repository.dart';
+import '../../app/bidi.dart';
 
 /// أوامر الشراء: إنشاء أمر لمورد، قائمة بالأوامر، وتفاصيل كل أمر.
 class PurchaseOrdersScreen extends StatefulWidget {
@@ -159,7 +160,7 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
                 children: [
                   _chip(statusLabel, PharmColors.primaryOf(context)),
                   const SizedBox(width: 8),
-                  _chip('${order.total.toStringAsFixed(2)} ${tr('ج.م')}', PharmColors.mutedOf(context)),
+                  _chip('${bidiLtr(order.total.toStringAsFixed(2))} ${tr('ج.م')}', PharmColors.mutedOf(context)),
                   Spacer(),
                   Text(_dateLabel(order.createdAt),
                       style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),

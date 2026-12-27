@@ -247,6 +247,19 @@ class AppSidebar extends StatelessWidget {
                     label: tr('تسجيل الخروج'),
                     danger: true,
                     onTap: () async {
+                      // تأكيد قبل الخروج — ضغطة غلط على الدرج مش تسجّل خروج.
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: Text(tr('تسجيل الخروج؟')),
+                          content: Text(tr('هتحتاج تدخل كلمة المرور تاني. الشغل المحلي مش هيتأثر.')),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+                            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('خروج'))),
+                          ],
+                        ),
+                      );
+                      if (ok != true || !context.mounted) return;
                       Navigator.of(context).pop();
                       await onLogout();
                     },

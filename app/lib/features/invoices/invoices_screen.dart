@@ -19,6 +19,7 @@ import '../../data/settings_repository.dart';
 import '../../data/sync_engine.dart';
 import '../../widgets/common.dart';
 import '../../widgets/invoice_document.dart';
+import '../../app/bidi.dart';
 
 /// الفواتير والمرتجعات: قائمة الفواتير، تفاصيلها، وتنفيذ مرتجع.
 class InvoicesScreen extends StatefulWidget {
@@ -115,7 +116,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 ChoiceChip(
-                  label: Text(tr('النهارده')),
+                  label: Text(tr('النهاردة')),
                   selected: _todayOnly,
                   onSelected: (_) {
                     setState(() => _todayOnly = true);
@@ -136,7 +137,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   labelStyle: TextStyle(color: !_todayOnly ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
                   showCheckmark: false,
                 ),
-                Text(trf('إجمالي: {amount} ج.م', {'amount': total.toStringAsFixed(2)}),
+                Text(trf('إجمالي: {amount} ج.م', {'amount': bidiLtr(total.toStringAsFixed(2))}),
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.primaryOf(context))),
               ],
             ),
@@ -228,7 +229,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   Text(
                     '${row.createdAt.replaceFirst('T', ' ').split('.').first} · ${row.statusLabel}'
                     '${row.customerName.isEmpty ? ' · ${tr('عميل نقدي')}' : ' · ${row.customerName}'}'
-                    '${row.hasReturns ? ' · ${trf('مرتجع {amount} ج.م', {'amount': row.returnedTotal.toStringAsFixed(2)})}' : ''}',
+                    '${row.hasReturns ? ' · ${trf('مرتجع {amount} ج.م', {'amount': bidiLtr(row.returnedTotal.toStringAsFixed(2))})}' : ''}',
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
                   ),
                 ],
@@ -305,7 +306,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   Expanded(
                     child: Text(
                       trf('آجل متبقي {amount} ج.م',
-                          {'amount': row.creditRemaining.toStringAsFixed(2)}),
+                          {'amount': bidiLtr(row.creditRemaining.toStringAsFixed(2))}),
                       style: TextStyle(fontSize: 11.5, color: PharmColors.warnOf(context)),
                     ),
                   ),
@@ -862,7 +863,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                 children: [
                   InfoPill(
                       text: trf('الإجمالي {amount} ج.م',
-                          {'amount': _preview.toStringAsFixed(2)}),
+                          {'amount': bidiLtr(_preview.toStringAsFixed(2))}),
                       color: PharmColors.primaryOf(context)),
                   Spacer(),
                   Text(
@@ -884,7 +885,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                     builder: (ctx) => AlertDialog(
                       title: Text(tr('تنفيذ المرتجع؟')),
                       content: Text(trf('هيترجع بمبلغ {amount} ج.م والمخزون هيزيد بالكميات دي.',
-                          {'amount': _preview.toStringAsFixed(2)})),
+                          {'amount': bidiLtr(_preview.toStringAsFixed(2))})),
                       actions: [
                         TextButton(
                             onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع'))),

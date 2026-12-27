@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../data/cash_math.dart';
 import '../../data/shift_repository.dart';
 import '../../widgets/common.dart';
+import '../../app/bidi.dart';
 
 /// الورديات والخزنة والمصروفات.
 class ShiftsScreen extends StatefulWidget {
@@ -111,7 +112,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('الورديات والخزنة')),
+        title: Text(tr('الورديات والخزنة والمصروفات')),
         bottom: TabBar(
           controller: _tabs,
           indicatorColor: Colors.white,
@@ -303,7 +304,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
         children: [
           Text(label, style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
           const Spacer(),
-          Text(trf('{amount} ج.م', {'amount': value.toStringAsFixed(2)}),
+          Text(trf('{amount} ج.م', {'amount': bidiLtr(value.toStringAsFixed(2))}),
               style: TextStyle(
                   fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
                   fontSize: bold ? 15 : 13,
@@ -320,8 +321,8 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           child: Row(
             children: [
-              Text(trf('مصروفات النهارده: {amount} ج.م',
-                  {'amount': _expensesToday.toStringAsFixed(2)}),
+              Text(trf('مصروفات النهاردة: {amount} ج.م',
+                  {'amount': bidiLtr(_expensesToday.toStringAsFixed(2))}),
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               const Spacer(),
               FilledButton.icon(
@@ -372,7 +373,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                               ],
                             ),
                           ),
-                          Text(trf('{amount} ج.م', {'amount': e.amount.toStringAsFixed(2)}),
+                          Text(trf('{amount} ج.م', {'amount': bidiLtr(e.amount.toStringAsFixed(2))}),
                               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                         ],
                       ),
@@ -429,7 +430,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(trf('المتوقع: {amount} ج.م', {'amount': _expected.toStringAsFixed(2)}),
+            Text(trf('المتوقع: {amount} ج.م', {'amount': bidiLtr(_expected.toStringAsFixed(2))}),
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
             const SizedBox(height: 10),
             TextField(

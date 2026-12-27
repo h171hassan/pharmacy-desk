@@ -205,11 +205,17 @@ class _LoginScreenState extends State<LoginScreen> {
                       controller: _password,
                       obscureText: _obscure,
                       autofillHints: const [AutofillHints.password],
+                      // عرض كامل + مساحة للأيقونة جوه الحقل: قبل كده الأيقونة
+                      // كانت بتزحم النص فيتقص.
+                      textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
                         hintText: '••••••••',
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                         suffixIcon: IconButton(
+                          tooltip: _obscure ? tr('إظهار كلمة المرور') : tr('إخفاء كلمة المرور'),
                           icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                              color: PharmColors.mutedOf(context)),
+                              size: 20, color: PharmColors.mutedOf(context)),
                           onPressed: () => setState(() => _obscure = !_obscure),
                         ),
                       ),

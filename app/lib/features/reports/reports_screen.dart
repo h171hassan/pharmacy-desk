@@ -7,6 +7,7 @@ import '../../data/report_repository.dart';
 import '../../data/stocktake_repository.dart';
 import '../../widgets/common.dart';
 import 'stocktake_view.dart';
+import '../../app/bidi.dart';
 
 /// المرحلة ٩: التقارير والجرد.
 class ReportsScreen extends StatefulWidget {
@@ -196,7 +197,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           ),
         ActionChip(
           avatar: const Icon(Icons.date_range, size: 18),
-          label: Text(_from == _to ? _from : '$_from ← $_to'),
+          label: Text(dateRange(_from, _to)),
           onPressed: _pickRange,
         ),
       ],
@@ -293,17 +294,15 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           // لو فلتر فرع شغال ودفتر الأستاذ رجّع نفس رقم كل الفروع، الرقم
           // بيتعرض بتحذير صريح إنه لكل الفروع — مش كأنه صافي الفرع.
           _stat(
-              _ledgerNotBranchFiltered
-                  ? tr('صافي الربح (كل الفروع)')
-                  : tr('صافي الربح (من الأستاذ)'),
+              tr('صافي الربح (من دفتر الأستاذ بعد كل المصروفات)'),
               _ledgerNet ?? d.net ?? double.nan,
               _ledgerNotBranchFiltered
                   ? tr('الرقم لكل الفروع — دفتر الأستاذ مش بيرجّع فلتر الفرع')
                   : ((_ledgerNet ?? d.net) == null
                       ? (_ledgerNetError == null
-                          ? tr('بيتجيب من دفتر الأستاذ')
+                          ? tr('بعد الخصومات والمصروفات وتكلفة البضاعة')
                           : tr('مش متاح — دفتر الأستاذ مش راجع صافي الربح'))
-                      : ''),
+                      : tr('بعد الخصومات والمصروفات وتكلفة البضاعة')),
               accent: true),
   ];
 
@@ -471,7 +470,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
     }
   }
 
-  String _money(double v) => trf('{amount} ج.م', {'amount': v.toStringAsFixed(2)});
+  String _money(double v) => trf('{amount} ج.م', {'amount': bidiLtr(v.toStringAsFixed(2))});
 
   String _qty(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 }

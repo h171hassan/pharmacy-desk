@@ -140,7 +140,7 @@ class _SyncBarState extends State<SyncBar> {
     final icon = offline ? Icons.cloud_off_rounded : Icons.sync_problem_rounded;
 
     final lines = <String>[
-      if (offline) tr('مفيش اتصال — الشغل شغال محلي وهيتزامن أول ما النت يرجع'),
+      if (offline) tr('مفيش اتصال — الشغل شغال محلي وهيتزامن أول ما الشبكة ترجع'),
       if (s.failed > 0 && !offline)
         trf('{count} عملية فشلت — محتاجة مراجعة', {'count': '${s.failed}'}),
       if (s.lastError != null && s.lastError!.isNotEmpty && !offline)

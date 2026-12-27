@@ -246,7 +246,7 @@ class _ProductSheetState extends State<_ProductSheet> {
             const SizedBox(height: 18),
             PrimaryButton(label: tr('حفظ الصنف'), busy: _busy, onPressed: _save, icon: Icons.save_outlined),
             const SizedBox(height: 8),
-            Text(tr('الحفظ بيتم على الجهاز الأول، والمزامنة بتحصل لما النت يرجع.'),
+            Text(tr('الحفظ بيتم على الجهاز الأول، والمزامنة بتحصل لما الشبكة ترجع.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
           ],

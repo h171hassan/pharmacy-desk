@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../data/party_models.dart';
 import '../../data/party_repository.dart';
 import '../../widgets/common.dart';
+import '../../app/bidi.dart';
 
 /// الموردون والعملاء والآجل — تبويبين + تحصيل/سداد + أرصدة.
 class PartiesScreen extends StatefulWidget {
@@ -117,7 +118,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(tr('آجل العملاء'), style: TextStyle(color: Colors.white70, fontSize: 11.5)),
-                Text(trf('{amount} ج.م', {'amount': _totals.receivable.toStringAsFixed(2)}),
+                Text(trf('{amount} ج.م', {'amount': bidiLtr(_totals.receivable.toStringAsFixed(2))}),
                     style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
               ],
             ),
@@ -130,7 +131,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(tr('مستحق للموردين'), style: TextStyle(color: Colors.white70, fontSize: 11.5)),
-                  Text(trf('{amount} ج.م', {'amount': _totals.payable.toStringAsFixed(2)}),
+                  Text(trf('{amount} ج.م', {'amount': bidiLtr(_totals.payable.toStringAsFixed(2))}),
                       style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
                 ],
               ),
@@ -156,7 +157,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
           name: c.name,
           subtitle: c.phone.isEmpty ? tr('بدون تليفون') : c.phone,
           balance: c.balance,
-          extra: trf('متاح {amount}', {'amount': available.toStringAsFixed(2)}),
+          extra: trf('متاح {amount}', {'amount': bidiLtr(available.toStringAsFixed(2))}),
           isDebt: c.balance > 0,
           onEdit: () => _editCustomer(c),
           onPay: () => _pay(
@@ -238,7 +239,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(trf('{amount} ج.م', {'amount': balance.toStringAsFixed(2)}),
+              Text(trf('{amount} ج.م', {'amount': bidiLtr(balance.toStringAsFixed(2))}),
                   style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
@@ -278,7 +279,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(trf('الرصيد الحالي: {amount} ج.م', {'amount': balance.toStringAsFixed(2)}),
+            Text(trf('الرصيد الحالي: {amount} ج.م', {'amount': bidiLtr(balance.toStringAsFixed(2))}),
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5)),
             const SizedBox(height: 12),
             TextField(
@@ -305,7 +306,7 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(trf('تم. الرصيد بقى {amount} ج.م',
-              {'amount': newBalance.toStringAsFixed(2)})),
+              {'amount': bidiLtr(newBalance.toStringAsFixed(2))})),
         ),
       );
       _load();

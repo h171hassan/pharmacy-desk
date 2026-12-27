@@ -274,7 +274,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       return Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          appBar: AppBar(title: Text(tr('الإعدادات والفريق'))),
+          appBar: AppBar(title: Text(tr('الإعدادات'))),
           body: Padding(
             padding: EdgeInsets.all(24),
             child: Center(
@@ -289,7 +289,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(tr('الإعدادات والفريق')),
+          title: Text(tr('الإعدادات')),
           bottom: TabBar(controller: _tabs, tabs: [Tab(text: tr('الإعدادات')), Tab(text: tr('الفريق'))]),
           actions: [
             if (_tabs.index == 0)
@@ -548,7 +548,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: DropdownButtonFormField<String>(
           initialValue: hasValue ? value : (options.isEmpty ? null : options.first[0]),
-          decoration: InputDecoration(labelText: f.label, isDense: true, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(), floatingLabelBehavior: FloatingLabelBehavior.auto),
           items: [
             for (final o in options)
               DropdownMenuItem(value: o[0], child: Text(o[1], style: const TextStyle(fontSize: 13))),
@@ -569,8 +569,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         decoration: InputDecoration(
           labelText: f.label,
           hintText: f.type == 'password' ? tr('من BotFather — بيتخزن على السيرفر ومش بيرجع للقراءة') : null,
-          isDense: true,
+          // من غير isDense: الليبل العائم كان بيتقص فوق حد الحقل.
           border: const OutlineInputBorder(),
+          floatingLabelBehavior: FloatingLabelBehavior.auto,
         ),
         onChanged: (v) => _draft[f.key] = v,
       ),

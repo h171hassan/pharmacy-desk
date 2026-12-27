@@ -127,7 +127,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
         final what = result.isIn ? tr('الحضور') : tr('الانصراف');
         final at = result.time.isEmpty ? '' : trf(' الساعة {time}', {'time': result.time});
         _notice = result.offline
-            ? trf('اتسجل {what}{at} محليًا. هيتزامن مع السيرفر أول ما النت يرجع',
+            ? trf('اتسجل {what}{at} محليًا. هيتزامن مع السيرفر أول ما الشبكة ترجع',
                 {'what': what, 'at': at})
             : trf('تم تسجيل {what}{at}', {'what': what, 'at': at});
         _secret.clear();

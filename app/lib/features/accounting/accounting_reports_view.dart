@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../data/amount_reader.dart';
 import '../../data/api_client.dart';
 import '../../widgets/common.dart';
+import '../../app/bidi.dart';
 
 /// تقارير الحسابات: أرباح وخسائر، ميزانية عمومية، حركة الخزينة، أعمار الذمم،
 /// دفتر أستاذ حساب، وفحص سلامة الدفاتر. كلها قراءة من القيود.
@@ -400,7 +401,7 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
                         (totalAssets - rightSide).abs() < 0.005
                             ? tr('الميزانية متوازنة: الأصول = الخصوم + حقوق الملكية')
                             : trf('الميزانية مش متوازنة — الفرق {amount}',
-                                {'amount': (totalAssets - rightSide).abs().toStringAsFixed(2)}),
+                                {'amount': bidiLtr((totalAssets - rightSide).abs().toStringAsFixed(2))}),
                         style: const TextStyle(fontSize: 11)),
                   ),
                 ],

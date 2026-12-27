@@ -407,7 +407,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     ),
                   ),
                   if (_showAdvanced) ...[
-                    FieldLabel(tr('عنوان الخادم')),
+                    FieldLabel(tr('عنوان السيرفر')),
                     TextField(
                       controller: _server,
                       textDirection: TextDirection.ltr,
@@ -716,7 +716,7 @@ class _DiagnosticsDialogState extends State<_DiagnosticsDialog> {
   String _orEmpty(String v) => v.isEmpty ? tr('مش محدد') : v;
 
   Map<String, String> get _rows => {
-        tr('عنوان الخادم'): _orEmpty(widget.serverUrl),
+        tr('عنوان السيرفر'): _orEmpty(widget.serverUrl),
         tr('كود الصيدلية'): _orEmpty(widget.slug),
         tr('اسم الجهاز/المكان'): _orEmpty(widget.deviceName),
         tr('معرّف التثبيت'): _orEmpty(widget.installId),

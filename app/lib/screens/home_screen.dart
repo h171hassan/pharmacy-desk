@@ -104,12 +104,12 @@ class HomeScreen extends StatelessWidget {
   static final List<_Module> _modules = [
     _Module(tr('التفعيل والدخول'), Icons.verified_user_outlined, 1, done: true),
     _Module(
-      tr('الأصناف والتشغيلات والبدائل'),
+      tr('الأصناف والتشغيلات'),
       Icons.medication_outlined,
       2,
       done: true,
     ),
-    _Module(tr('الكاشير (POS)'), Icons.point_of_sale_outlined, 3, done: true),
+    _Module(tr('الكاشير'), Icons.point_of_sale_outlined, 3, done: true),
     _Module(
       tr('الفواتير والمرتجعات'),
       Icons.receipt_long_outlined,
@@ -123,7 +123,7 @@ class HomeScreen extends StatelessWidget {
       done: true,
     ),
     _Module(
-      tr('الموردون والعملاء والآجل'),
+      tr('الموردون والعملاء'),
       Icons.local_shipping_outlined,
       6,
       done: true,
@@ -142,7 +142,7 @@ class HomeScreen extends StatelessWidget {
     ),
     _Module(tr('التقارير والجرد'), Icons.insights_outlined, 9, done: true),
     _Module(
-      tr('الإعدادات والفريق والصلاحيات'),
+      tr('الإعدادات'),
       Icons.settings_outlined,
       10,
       done: true,

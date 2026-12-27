@@ -30,6 +30,7 @@ import '../../widgets/common.dart';
 import '../../widgets/invoice_document.dart';
 import '../../widgets/qty_input.dart';
 import '../../widgets/update_bar.dart';
+import '../../app/bidi.dart';
 
 /// الكاشير: بحث/باركود → سلة → دفع → فاتورة محفوظة محليًا في طابور المزامنة.
 class PosScreen extends StatefulWidget {
@@ -1138,7 +1139,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
         ],
       );
     }
-    return Text(tr('الجهاز مش متصل — اتحفظت على الجهاز وهتتزامن لما النت يرجع.'),
+    return Text(tr('الجهاز مش متصل — اتحفظت على الجهاز وهتتزامن لما الشبكة ترجع.'),
         style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5));
   }
 
@@ -1486,7 +1487,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                     'strips': _cart.stripsCount,
                   }),
                   style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
-              Text(trf('{amount} ج.م', {'amount': _totals.total.toStringAsFixed(2)}),
+              Text(trf('{amount} ج.م', {'amount': bidiLtr(_totals.total.toStringAsFixed(2))}),
                   style: TextStyle(
                       fontSize: 20, fontWeight: FontWeight.w700, color: PharmColors.primaryOf(context))),
             ],
@@ -1684,7 +1685,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           if (over > 0)
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(trf('التجاوز {amount} ج.م', {'amount': over.toStringAsFixed(2)}),
+              child: Text(trf('التجاوز {amount} ج.م', {'amount': bidiLtr(over.toStringAsFixed(2))}),
                   style: TextStyle(fontSize: 11, color: PharmColors.dangerOf(context))),
             ),
           const SizedBox(height: 6),
@@ -2126,27 +2127,27 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 decoration: BoxDecoration(color: PharmColors.lineOf(context), borderRadius: BorderRadius.circular(4)),
               ),
             ),
-            Text(trf('الإجمالي {amount} ج.م', {'amount': totals.total.toStringAsFixed(2)}),
+            Text(trf('الإجمالي {amount} ج.م', {'amount': bidiLtr(totals.total.toStringAsFixed(2))}),
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             if (totals.discountApplied > 0 || totals.taxAmount > 0) ...[
               const SizedBox(height: 6),
               Text(
                 [
-                  trf('مجموع {amount}', {'amount': totals.subtotal.toStringAsFixed(2)}),
+                  trf('مجموع {amount}', {'amount': bidiLtr(totals.subtotal.toStringAsFixed(2))}),
                   if (totals.offerDiscount > 0)
                     trf('خصم عروض −{amount}',
-                        {'amount': totals.offerDiscount.toStringAsFixed(2)}),
+                        {'amount': bidiLtr(totals.offerDiscount.toStringAsFixed(2))}),
                   if (totals.manualDiscount > 0)
                     trf('خصم يدوي −{amount}',
-                        {'amount': totals.manualDiscount.toStringAsFixed(2)}),
+                        {'amount': bidiLtr(totals.manualDiscount.toStringAsFixed(2))}),
                   if (totals.couponDiscount > 0)
                     trf('كود خصم −{amount}',
-                        {'amount': totals.couponDiscount.toStringAsFixed(2)}),
+                        {'amount': bidiLtr(totals.couponDiscount.toStringAsFixed(2))}),
                   if (totals.loyaltyDiscount > 0)
                     trf('نقاط ولاء −{amount}',
-                        {'amount': totals.loyaltyDiscount.toStringAsFixed(2)}),
+                        {'amount': bidiLtr(totals.loyaltyDiscount.toStringAsFixed(2))}),
                   if (totals.taxAmount > 0)
-                    trf('ضريبة {amount}', {'amount': totals.taxAmount.toStringAsFixed(2)}),
+                    trf('ضريبة {amount}', {'amount': bidiLtr(totals.taxAmount.toStringAsFixed(2))}),
                   if (totals.roundingAmount != 0)
                     trf('تقريب {sign}{amount}', {
                       'sign': totals.roundingAmount > 0 ? '+' : '',
@@ -2312,8 +2313,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               children: [
                 InfoPill(
                   text: payment.due > 0
-                      ? trf('متبقي {amount}', {'amount': payment.due.toStringAsFixed(2)})
-                      : trf('الباقي {amount}', {'amount': payment.change.toStringAsFixed(2)}),
+                      ? trf('متبقي {amount}', {'amount': bidiLtr(payment.due.toStringAsFixed(2))})
+                      : trf('الباقي {amount}', {'amount': bidiLtr(payment.change.toStringAsFixed(2))}),
                   color: payment.due > 0 ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context),
                 ),
                 Spacer(),
@@ -2345,7 +2346,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 if (missing > 0) {
                   setState(() => _payError = trf(
                       'المدفوع أقل من الإجمالي بـ {amount} ج.م — اكمل المبلغ أو حوّل الباقي آجل على عميل.',
-                      {'amount': missing.toStringAsFixed(2)}));
+                      {'amount': bidiLtr(missing.toStringAsFixed(2))}));
                   return;
                 }
                 setState(() => _payError = null);
