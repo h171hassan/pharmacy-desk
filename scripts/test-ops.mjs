@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { start } from '../src/server.mjs';
+import { start, VERSION } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
 import { latestUpdate } from '../src/updates.mjs';
 
@@ -29,17 +29,22 @@ ok('no update available on a clean install', none.available === null, JSON.strin
 // drop an installer and ask again
 const dir = join(cfg.dataDir, 'updates');
 mkdirSync(dir, { recursive: true });
-writeFileSync(join(dir, 'PharmaDesk-Setup-0.2.0.exe'), 'fake installer bytes');
+// «أحدث» بتتحسب من الإصدار الحالي نفسه، مش رقم ثابت — وإلا الاختبار يتكسر
+// كل ما نرفع الإصدار.
+const parts = String(VERSION).split('.').map((n) => Number(n) || 0);
+const NEWER = `${parts[0]}.${(parts[1] || 0) + 1}.0`;
+const OLDER = `${parts[0]}.${Math.max(0, (parts[1] || 0) - 1)}.${Math.max(0, (parts[2] || 0) - 1)}`;
+writeFileSync(join(dir, `PharmaDesk-Setup-${NEWER}.exe`), 'fake installer bytes');
 const avail = await (await fetch(`${base}/api/local/update`)).json();
-ok('newer installer detected', avail.available?.version === '0.2.0', JSON.stringify(avail));
+ok('newer installer detected', avail.available?.version === NEWER, JSON.stringify(avail));
 ok('installer has a sha256', /^[0-9a-f]{64}$/.test(avail.available?.sha256 || ''), avail.available?.sha256);
 const dl = await fetch(`${base}/api/local/update/file`);
 ok('installer downloads from the server', dl.status === 200 && (await dl.text()) === 'fake installer bytes');
 
 // old version must not be offered as an update
-writeFileSync(join(dir, 'PharmaDesk-Setup-0.0.9.exe'), 'old');
+writeFileSync(join(dir, `PharmaDesk-Setup-${OLDER}.exe`), 'old');
 const stillNew = await latestUpdate({ dataDir: cfg.dataDir, cfg, current: '0.1.0' });
-ok('older installers are ignored', stillNew.available?.version === '0.2.0', JSON.stringify(stillNew.available));
+ok('older installers are ignored', stillNew.available?.version === NEWER, JSON.stringify(stillNew.available));
 
 server.close();
 discovery.close();

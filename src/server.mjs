@@ -14,6 +14,7 @@ import { acquireLock } from './lock.mjs';
 import { installLogger, logDir, logFile, listLogs } from './log.mjs';
 import { ensureInvoiceSync, pullInvoices } from './invoice_pull.mjs';
 import { ensureAccounts } from './accounts.mjs';
+import { validateRequest } from './validate.mjs';
 
 // --- Cloudflare globals the bundle may touch -------------------------------
 if (!globalThis.caches) {
@@ -57,6 +58,8 @@ const BLOCKED = [
   // النسخة المحلية: مفيش تسجيل صيدلية جديدة ولا بحث في دليل الصيدليات.
   /^\/api\/signup(\/|$)/,
   /^\/api\/public(\/|$)/,
+  // تليجرام مش موجود في النسخة المحلية — بدل 503 إنجليزي من الحزمة.
+  /^\/api\/settings\/telegram(\/|$)/,
   // فرع واحد: مفيش أرصدة فروع ولا أسعار فروع.
   /^\/api\/branches-stock(\/|$)/,
   // فرع واحد: أي عملية على فرع بعينه (تعطيل/تفعيل/مخزون) مش موجودة.
@@ -389,6 +392,22 @@ export async function start(cfg = loadConfig()) {
       const chunks = [];
       for await (const c of req) chunks.push(c);
       let body = chunks.length ? Buffer.concat(chunks) : undefined;
+      // تحقق على المدخلات قبل الحزمة: مدخل غلط = 400 برسالة عربية، مش 500.
+      if (body && body.length && body.length < 1024 * 512) {
+        const ct = String(req.headers['content-type'] || '');
+        if (ct.includes('application/json')) {
+          let parsed;
+          let parsedOk = true;
+          try { parsed = JSON.parse(body.toString('utf8')); } catch { parsedOk = false; }
+          if (parsedOk) {
+            const problem = await validateRequest(req.method, url.pathname, parsed, env.DB);
+            if (problem) {
+              res.writeHead(400, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+              return res.end(JSON.stringify({ ok: false, code: 'invalid_input', error: problem }));
+            }
+          }
+        }
+      }
       // A product created without `active` lands with active='' and disappears
       // from the differential pull, so other devices never see it. Default it.
       if (body && req.method === 'POST' && url.pathname === '/api/products') {
