@@ -1,0 +1,41 @@
+name: pharmadesk_tools
+description: "أداة توليد مفاتيح تراخيص PharmaDesk — تطبيق أندرويد منفصل، بيشتغل من غير إنترنت."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  # Ed25519 (توقيع المفاتيح) — تنفيذ Dart خالص، مفيش أي مكتبة أصلية.
+  cryptography: ^2.9.0
+  # scrypt + AES-256-GCM لفك تشفير ملف المفتاح الخاص.
+  pointycastle: ^3.9.1
+  shared_preferences: ^2.3.2
+  share_plus: ^13.0.0
+  file_picker: ^13.6.3
+  path_provider: ^2.1.4
+  path: ^1.9.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/license-key.enc
+    - assets/fonts/
+  fonts:
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/Tajawal-Regular.ttf
+        - asset: assets/fonts/Tajawal-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Tajawal-Bold.ttf
+          weight: 700

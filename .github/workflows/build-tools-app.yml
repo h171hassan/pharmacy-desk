@@ -1,0 +1,88 @@
+name: build-tools-app
+
+# أداة توليد التراخيص كتطبيق أندرويد منفصل (tools_app).
+# تطبيق مستقل تمامًا عن PharmaDesk — مش بيتثبت فوقه ولا بيشاركه أي بيانات.
+on:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: tools_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+
+      - name: المفتاح المشفّر لازم يكون موجود (الأداة بتفتحه بالعبارة السرية)
+        run: |
+          set -e
+          test -s assets/license-key.enc
+          echo "assets/license-key.enc موجود ($(wc -c < assets/license-key.enc) بايت)"
+
+      - name: Gradle memory for the runner (Metaspace OOM otherwise)
+        run: |
+          set -e
+          f=android/gradle.properties
+          touch "$f"
+          sed -i -E '/^(org\.gradle\.jvmargs|org\.gradle\.parallel|org\.gradle\.workers\.max|org\.gradle\.daemon|kotlin\.compiler\.execution\.strategy)=/d' "$f"
+          {
+            printf '%s\n' 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError'
+            printf '%s\n' 'org.gradle.parallel=true'
+            printf '%s\n' 'org.gradle.workers.max=4'
+            printf '%s\n' 'org.gradle.daemon=true'
+            printf '%s\n' 'kotlin.compiler.execution.strategy=daemon'
+          } >> "$f"
+          cat "$f"
+
+      - run: flutter pub get
+
+      - name: analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: unit tests (تطابق المنطق مع كود السيرفر)
+        run: flutter test
+
+      - name: write the signing key from repo secrets
+        shell: bash
+        run: |
+          if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "مفيش مفتاح توقيع في الأسرار — البناء هيطلع بمفتاح debug."
+            exit 0
+          fi
+          mkdir -p android/app
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/pharmadesk.p12
+          cat > android/key.properties <<EOF
+          storeFile=pharmadesk.p12
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+          echo "مفتاح التوقيع اتجهّز"
+
+      - name: build APKs (per ABI)
+        run: flutter build apk --release --split-per-abi
+
+      - name: read the version from inside the APK
+        run: |
+          set -e
+          python3 ../scripts/apk-version.py build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk || true
+          ls -la build/app/outputs/flutter-apk/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pharmadesk-tools-apk
+          path: tools_app/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
