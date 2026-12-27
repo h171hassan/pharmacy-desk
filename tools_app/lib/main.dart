@@ -159,9 +159,17 @@ class _UnlockScreenState extends State<UnlockScreen> {
       final ok = await signer.matchesPublicKey();
       if (!mounted) return;
       if (!ok) {
+        // العبارة كانت صح (فك التشفير نجح) بس الملف بتاع زوج مفاتيح تاني.
+        // بنعرض بصمة المفتاح اللي جوه + بصمة اللي التطبيق بيثق فيه، عشان
+        // نعرف نطابقهم من غير ما حد يبعت العبارة السرية.
+        final got = await signer.publicKeyFingerprint();
+        final want = LicenseSigner.fingerprintOfB64(productionPublicKeyB64);
+        if (!mounted) return;
         setState(() {
           _busy = false;
-          _error = 'المفتاح اللي فك تشفيره مش بتاع نسخة الإنتاج — مش هينفع تولّد بيه.';
+          _error = 'الملف ده مش بتاع نسخة الإنتاج.\n'
+              'بصمة المفتاح اللي جوه الملف: $got\n'
+              'بصمة مفتاح نسخة الإنتاج: $want';
         });
         return;
       }

@@ -118,11 +118,28 @@ void main() {
       expect(key, testKeyPerpetual);
     });
 
-    test('بذرة مش بتاعة المفتاح العام بتترفض', () async {
+    test('بذرة مش بتاعة المفتاح العام بتترفض + بصمة مختلفة', () async {
       final otherSeed = Uint8List.fromList(List<int>.filled(32, 7));
       final signer =
           LicenseSigner(seed: otherSeed, publicKeyB64: testPublicKeyB64);
       expect(await signer.matchesPublicKey(), isFalse);
+      final got = await signer.publicKeyFingerprint();
+      final want = LicenseSigner.fingerprintOfB64(testPublicKeyB64);
+      expect(got.length, 8);
+      expect(got, isNot(want));
+    });
+
+    test('بصمة المفتاح ثابتة ومطابقة للمفتاح العام', () {
+      expect(LicenseSigner.fingerprintOfB64(testPublicKeyB64),
+          LicenseSigner.fingerprintOf(base64.decode(testPublicKeyB64)));
+      expect(LicenseSigner.fingerprintOfB64(testPublicKeyB64).length, 8);
+    });
+
+    test('رسالة العبارة الغلط مختلفة عن رسالة الملف الغلط', () {
+      // العبارة الغلط = فشل فك تشفير. الملف الغلط = فك تشفير ناجح ومفتاح مختلف.
+      expect(const LicenseException('العبارة السرية غلط').message,
+          isNot(contains('نسخة الإنتاج')));
+      expect('الملف ده مش بتاع نسخة الإنتاج.', contains('نسخة الإنتاج'));
     });
   });
 

@@ -240,6 +240,25 @@ class LicenseSigner {
     return base64.encode(pub) == publicKeyB64.trim();
   }
 
+  /// بصمة قصيرة للمفتاح العام (أول ٤ بايت من SHA-256 بصيغة hex).
+  ///
+  /// بتظهر في رسالة الخطأ عشان نعرف الملف المشفّر بتاع أي زوج مفاتيح من غير
+  /// ما حد يبعت العبارة السرية ولا المفتاح نفسه (المفتاح العام مش سر).
+  static String fingerprintOf(List<int> publicKeyBytes) {
+    final digest = pc.SHA256Digest().process(Uint8List.fromList(publicKeyBytes));
+    return digest
+        .sublist(0, 4)
+        .map((int b) => b.toRadixString(16).padLeft(2, '0'))
+        .join()
+        .toUpperCase();
+  }
+
+  Future<String> publicKeyFingerprint() async =>
+      fingerprintOf(await publicKeyBytes());
+
+  static String fingerprintOfB64(String publicKeyB64) =>
+      fingerprintOf(base64.decode(publicKeyB64.trim()));
+
   Future<String> issue({
     required List<int> deviceHashBytes,
     required String planCode,

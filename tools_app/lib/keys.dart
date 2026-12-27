@@ -2,4 +2,4 @@
 ///
 /// الأداة بتتأكد إن البذرة اللي فكّت تشفيرها بتطلّع المفتاح ده بالظبط قبل ما
 /// تسمح بأي إصدار. لو مختلف، معناها إن الملف المشفّر مش بتاع نسخة الإنتاج.
-const String productionPublicKeyB64 = 'WnCE/eiTgimUmtwfx2GFmy5k+KGkBKxteO6HKLrCXp4=';
+const String productionPublicKeyB64 = 'Ok4GoB+BgK8k1IBA5A8G78cKP/X3PtzJ83rDp1gxuTA=';
