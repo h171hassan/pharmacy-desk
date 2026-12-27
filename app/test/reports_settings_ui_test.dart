@@ -173,6 +173,9 @@ void main() {
 
   testWidgets('شاشة الإعدادات بتحمّل الحقول وتوريّ الفريق', (tester) async {
     _bigScreen(tester);
+    // الشاشة بقت أطول (اسم كل حقل فوقه) — بنكبّر مساحة الرندر عشان كل
+    // الأقسام تتبني وتتشاف من غير تمرير.
+    tester.view.physicalSize = const Size(1200, 7000);
     final mock = MockClient((req) async => http.Response(jsonEncode(_settingsJson), 200,
         headers: {'content-type': 'application/json'}));
     await tester.pumpWidget(MaterialApp(
@@ -186,12 +189,6 @@ void main() {
 
     expect(find.text('بيانات الصيدلية'), findsOneWidget);
     expect(find.text('الضرائب والفواتير'), findsOneWidget);
-    // الشاشة بقت أطول (اسم كل حقل فوقه) — بنمرّر للقسم قبل ما نتأكد منه.
-    await tester.scrollUntilVisible(
-      find.text('صلاحيات الأدوار (من الإعدادات)'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
     expect(find.text('صلاحيات الأدوار (من الإعدادات)'), findsOneWidget);
     expect(find.text('Test: صيدلية اختبار'), findsOneWidget);
 
