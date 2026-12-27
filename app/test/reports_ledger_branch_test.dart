@@ -178,7 +178,7 @@ void main() {
 
     expect(pnlUrls.any((u) => u.contains('branch_id=1003')), isTrue,
         reason: 'الطلب لازم يبعت branch_id');
-    expect(find.text('صافي الربح (كل الفروع)'), findsOneWidget,
+    expect(find.text('صافي الربح (من دفتر الأستاذ بعد كل المصروفات)'), findsOneWidget,
         reason: 'السيرفر رجّع نفس رقم كل الفروع → لازم يتحذّر');
     expect(find.text('الرقم لكل الفروع — دفتر الأستاذ مش بيرجّع فلتر الفرع'), findsOneWidget);
   });
@@ -207,9 +207,9 @@ void main() {
     ));
     await _settle(tester);
 
-    expect(find.text('صافي الربح (من الأستاذ)'), findsOneWidget);
+    expect(find.text('صافي الربح (من دفتر الأستاذ بعد كل المصروفات)'), findsOneWidget);
     expect(find.textContaining('500.00'), findsOneWidget, reason: 'رقم الفرع مش رقم كل الفروع');
-    expect(find.text('صافي الربح (كل الفروع)'), findsNothing);
+    expect(find.text('الرقم لكل الفروع — دفتر الأستاذ مش بيرجّع فلتر الفرع'), findsNothing);
   });
 
   testWidgets('نطاق جديد: صافي النطاق القديم مابيفضلش معروض', (tester) async {
