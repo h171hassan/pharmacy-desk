@@ -3242,7 +3242,21 @@ async function _handlerFetch(req, env) {
     if (env.ASSETS) return env.ASSETS.fetch(req);
     return new Response("Pharmacy", { headers: { "content-type": "text/html" } });
   }
-  const b = req.method === "GET" ? {} : await req.json().catch(() => ({}));
+  let b = {};
+  if (req.method !== "GET") {
+    // JSON مكسور أو مش كائن: 400 برسالة واضحة، مش طلب فاضي بيتنفذ بصمت.
+    const rawBody = await req.text().catch(() => "");
+    if (String(rawBody || "").trim() !== "") {
+      try {
+        b = JSON.parse(rawBody);
+      } catch (e) {
+        return err("\u0627\u0644\u0637\u0644\u0628 \u0645\u0634 JSON \u0635\u0627\u0644\u062D", 400);
+      }
+      if (b === null || typeof b !== "object" || Array.isArray(b)) {
+        return err("\u0627\u0644\u0637\u0644\u0628 \u0644\u0627\u0632\u0645 \u064a\u0643\u0648\u0646 \u0643\u0627\u0626\u0646 JSON", 400);
+      }
+    }
+  }
   const rawEnv = env;
   try {
     let tenantRow = null;
@@ -3988,6 +4002,13 @@ async function _handlerFetch(req, env) {
       }
       const vals = cfg.fields.map((f) => (b[f] === "" || b[f] == null) && ["supplier_id", "branch_id"].includes(f) ? f === "branch_id" ? user.branch_id || 1 : null : b[f] ?? "");
       if (req.method === "POST") {
+        // حقول إجبارية: صف فاضي مش صنف/مورد/عميل.
+        if (["products", "suppliers", "customers", "insurance_companies"].includes(table) && !String(b.name || "").trim()) {
+          return err("\u0627\u0644\u0627\u0633\u0645 \u0645\u0637\u0644\u0648\u0628", 400);
+        }
+        if (table === "expenses" && !(num(b.amount) > 0)) {
+          return err("\u0645\u0628\u0644\u063a \u0627\u0644\u0645\u0635\u0631\u0648\u0641 \u0644\u0627\u0632\u0645 \u064a\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", 400);
+        }
         if (cfg.fields.includes("active") && (b.active === void 0 || b.active === null || String(b.active).trim() === "")) b.active = 1;
         const vals2 = cfg.fields.map((f) => (b[f] === "" || b[f] == null) && ["supplier_id", "branch_id"].includes(f) ? f === "branch_id" ? user.branch_id || 1 : null : b[f] ?? "");
         const r = await run(env, `INSERT INTO ${table}(${cfg.fields.join(",")}) VALUES(${cfg.fields.map(() => "?").join(",")})`, ...vals2);
@@ -4035,6 +4056,9 @@ async function _handlerFetch(req, env) {
             if (!ap) return err("\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0633\u0639\u0631 \u064A\u062D\u062A\u0627\u062C PIN \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u062F\u064A\u0631 \u062D\u0633\u0628 \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A", 403);
           }
         }
+        if (!(await one(env, `SELECT id FROM ${table} WHERE id=?`, id).catch(() => null))) {
+          return err("\u0627\u0644\u0639\u0646\u0635\u0631 \u0645\u0634 \u0645\u0648\u062C\u0648\u062F", 404);
+        }
         await run(env, `UPDATE ${table} SET ${cfg.fields.map((f) => f + "=?").join(",")} WHERE id=?`, ...vals, id);
         let newRv = null;
         if (table === "products") {
@@ -4055,7 +4079,18 @@ async function _handlerFetch(req, env) {
       if (req.method === "DELETE" && id) {
         if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
         const delRow = await one(env, `SELECT * FROM ${table} WHERE id=?`, id).catch(() => null);
+        // حذف معرّف مش موجود = 404، مش 200 كأنه حصل.
+        if (!delRow) return err("\u0627\u0644\u0639\u0646\u0635\u0631 \u0645\u0634 \u0645\u0648\u062C\u0648\u062F", 404);
         await run(env, `DELETE FROM ${table} WHERE id=?`, id);
+        // حذف تشغيلة لازم يرجّع قيد المخزون بتاعها (كان بيسيب فرق في الدفتر).
+        if (table === "batches") {
+          // القيد بيتشال مع بنوده: تشغيلة محذوفة من غير قيد بتسيب فرق في الدفتر.
+          try {
+            await run(env, `DELETE FROM journal_lines WHERE entry_id IN (SELECT id FROM journal_entries WHERE ref=? AND source IN('purchase','opening'))`, "batch:" + id);
+            await run(env, `DELETE FROM journal_entries WHERE ref=? AND source IN('purchase','opening')`, "batch:" + id);
+          } catch (e) {
+          }
+        }
         await audit(env, user, "delete_" + table, table, id, delRow ? delRow.name || delRow.category || "" : "");
         return json2({ ok: true });
       }
@@ -6380,6 +6415,9 @@ async function _handlerFetch(req, env) {
   } catch (e) {
     if (e instanceof InputError) return err(e.message, 400);
     const msg = String(e && e.message || "");
+    if (/UNIQUE constraint failed/i.test(msg)) return err("\u0627\u0644\u0639\u0646\u0635\u0631 \u0645\u0648\u062c\u0648\u062f \u0628\u0627\u0644\u0641\u0639\u0644 \u2014 \u0646\u0641\u0633 \u0627\u0644\u0627\u0633\u0645 \u0623\u0648 \u0627\u0644\u0643\u0648\u062f \u0645\u0633\u062a\u062e\u062f\u0645", 409);
+    if (/FOREIGN KEY constraint failed/i.test(msg)) return err("\u0627\u0644\u0639\u0646\u0635\u0631 \u0627\u0644\u0645\u0631\u062a\u0628\u0637 \u0645\u0634 \u0645\u0648\u062c\u0648\u062F (\u0635\u0646\u0641/\u0645\u0648\u0631\u062F/\u0639\u0645\u064A\u0644/\u0641\u0631\u0639)", 400);
+    if (/CHECK constraint failed/i.test(msg)) return err("\u0642\u064A\u0645\u0629 \u063A\u064A\u0631 \u0645\u0633\u0645\u0648\u062D \u0628\u0647\u0627 \u0641\u064A \u0623\u062D\u062F \u0627\u0644\u062D\u0642\u0648\u0644", 400);
     if (/D1_TYPE_ERROR|Type 'undefined' not supported|SQLITE_CONSTRAINT_NOTNULL|SQLITE_CONSTRAINT_DATATYPE|cannot store|datatype mismatch/i.test(msg)) return err("\u0642\u064A\u0645\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0641\u064A \u0627\u0644\u0637\u0644\u0628 \u2014 \u0631\u0627\u062C\u0639 \u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0648\u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u062F\u062E\u0644\u0629", 400);
     try {
       console.error("unhandled_error", msg);

@@ -136,6 +136,35 @@ for (const path of ['/api/local/diagnostics', '/api/local/backups', '/api/local/
 const health = await (await fetch(base + '/health')).json();
 ok('/health carries no pharmacy data', health.ok === true && health.pharmacy_name === undefined, JSON.stringify(health));
 
+// ١٠) D7: JSON مكسور/فاضي، معرّف مش موجود، حذف مرتين
+const broken = await fetch(base + '/api/products', {
+  method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: '{oops',
+});
+ok('broken JSON body is 400', broken.status === 400, `status=${broken.status}`);
+const emptyBody = await fetch(base + '/api/products', {
+  method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: '{}',
+});
+ok('empty product body is 400 (no empty row)', emptyBody.status === 400, `status=${emptyBody.status}`);
+const ghostPut = await put('/api/products/99999', { name: 'مش موجود', row_version: 1 });
+ok('PUT on a missing product is 404', ghostPut.status === 404, `status=${ghostPut.status}`);
+const ghostDel = await fetch(base + '/api/products/99999', { method: 'DELETE', headers: { cookie } });
+ok('DELETE on a missing product is 404', ghostDel.status === 404, `status=${ghostDel.status}`);
+
+// ١١) حذف تشغيلة بيرجّع قيد المخزون
+const p5 = await post('/api/products', { name: 'صنف حذف ' + Date.now(), price_box: 50, price_strip: 5, strips_per_box: 10, active: 1 });
+const b5 = await post('/api/batches', { product_id: p5.body.id, expiry_date: '2029-06-30', qty_strips: 20, cost_strip: 4, branch_id: 1, batch_no: 'DEL-1' });
+const before = new DatabaseSync(env.db, { readOnly: true });
+const jlBefore = Number(before.prepare('SELECT COUNT(*) n FROM journal_entries').get().n || 0);
+before.close();
+const delBatch = await fetch(`${base}/api/batches/${b5.body.id}`, { method: 'DELETE', headers: { cookie } });
+ok('batch delete works', delBatch.status === 200, `status=${delBatch.status}`);
+const after = new DatabaseSync(env.db, { readOnly: true });
+const jlAfter = Number(after.prepare('SELECT COUNT(*) n FROM journal_entries').get().n || 0);
+const delAgain = await fetch(`${base}/api/batches/${b5.body.id}`, { method: 'DELETE', headers: { cookie } });
+after.close();
+ok('deleting a batch reverses its stock journal entry', jlAfter === jlBefore - 1, `before=${jlBefore} after=${jlAfter}`);
+ok('deleting the same batch twice is 404', delAgain.status === 404, `status=${delAgain.status}`);
+
 server.close();
 discovery.close();
 console.log(process.exitCode ? '\nFAILED' : '\nall good');
