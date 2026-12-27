@@ -70,7 +70,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.ensureVisible(find.byKey(const ValueKey('local-lock-activate')));
     await tester.tap(find.byKey(const ValueKey('local-lock-activate')));
-    await waitFor(tester, find.byKey(const ValueKey('login-email')), label: 'شاشة الدخول بعد التفعيل');
+    // بعد التفعيل البوابة بتعيد فحص الترخيص (شاشة تحميل) وبعدها شاشة الدخول،
+    // فبنستنى حقل كلمة المرور يثبت قبل ما نكتب فيه.
+    await waitStable(tester, find.byKey(const ValueKey('login-password')), label: 'شاشة الدخول بعد التفعيل');
     await shot(binding, 'C4_activated_login');
 
     // ---- ٥) دخول المالك ----
@@ -78,7 +80,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('login-password')), e2ePassword);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('login-submit')));
-    await waitFor(tester, find.byKey(const ValueKey('module-1')), label: 'الرئيسية بعد الدخول');
+    await waitStable(tester, find.byKey(const ValueKey('module-1')), label: 'الرئيسية بعد الدخول');
     await shot(binding, 'C5_home');
 
     // ---- شاشة الترخيص: نفس كود المدة اللي شغال عليها ----

@@ -34,6 +34,33 @@ Future<void> waitFor(
   throw TestFailure('مفيش ظهور لـ${label.isEmpty ? finder.toString() : label} بعد $timeout');
 }
 
+/// بيستنى العنصر يظهر **ويفضل** ظاهر مدة `stable` — الشاشات بتعدّي على
+/// شاشة التحميل أكتر من مرة (فحص الترخيص بعد التفعيل مثلًا)، فمجرد الظهور
+/// لحظة مش كفاية قبل ما نكتب في حقل أو نضغط.
+Future<void> waitStable(
+  WidgetTester tester,
+  Finder finder, {
+  Duration stable = const Duration(milliseconds: 1500),
+  Duration timeout = const Duration(seconds: 90),
+  String label = '',
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await waitFor(tester, finder, timeout: timeout, label: label);
+    final stop = DateTime.now().add(stable);
+    var ok = true;
+    while (DateTime.now().isBefore(stop)) {
+      await tester.pump(const Duration(milliseconds: 200));
+      if (finder.evaluate().isEmpty) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return;
+  }
+  throw TestFailure('العنصر مش ثابت على الشاشة: ${label.isEmpty ? finder.toString() : label}');
+}
+
 /// بينادي الهارنس ويرجّع الرد كـJSON.
 Future<Map<String, dynamic>> harness(String path) async {
   final client = HttpClient();
