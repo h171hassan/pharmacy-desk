@@ -4108,6 +4108,17 @@ async function _handlerFetch(req, env) {
         await run(env, `DELETE FROM ${table} WHERE id=?`, id);
         // حذف تشغيلة لازم يرجّع قيد المخزون بتاعها (كان بيسيب فرق في الدفتر).
         if (table === "batches") {
+          // ولو كانت التشغيلة على حساب المورد، لازم رصيده يرجع زي ما كان:
+          // القيد بيتشال، فرصيد 2010 بيرجع، ورصيد المورد لازم يرججع معاه.
+          try {
+            const ent = await one(env, `SELECT id FROM journal_entries WHERE ref=? AND source IN('purchase','opening')`, "batch:" + id);
+            if (ent && delRow.supplier_id) {
+              const ln = await one(env, `SELECT ROUND(SUM(credit)-SUM(debit),2) AS v FROM journal_lines WHERE entry_id=? AND account_code='2010'`, ent.id);
+              const back = num(ln && ln.v);
+              if (Math.abs(back) > 4e-3) await run(env, `UPDATE suppliers SET balance=balance-? WHERE id=?`, back, delRow.supplier_id);
+            }
+          } catch (e) {
+          }
           // القيد بيتشال مع بنوده: تشغيلة محذوفة من غير قيد بتسيب فرق في الدفتر.
           try {
             await run(env, `DELETE FROM journal_lines WHERE entry_id IN (SELECT id FROM journal_entries WHERE ref=? AND source IN('purchase','opening'))`, "batch:" + id);
