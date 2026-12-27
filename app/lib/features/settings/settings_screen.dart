@@ -1062,11 +1062,11 @@ class _UserSheetState extends State<_UserSheet> {
     }
     final isNew = widget.member == null;
     if (isNew && password.length < 10) {
-      setState(() => _error = tr('كلمة المرور لازم ٦ حروف على الأقل'));
+      setState(() => _error = tr('كلمة المرور لازم ١٠ حروف على الأقل'));
       return;
     }
     if (password.isNotEmpty && password.length < 10) {
-      setState(() => _error = tr('كلمة المرور لازم ٦ حروف على الأقل'));
+      setState(() => _error = tr('كلمة المرور لازم ١٠ حروف على الأقل'));
       return;
     }
     if (pin.isNotEmpty && (pin.length < 4 || pin.length > 8 || int.tryParse(pin) == null)) {

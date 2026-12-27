@@ -209,6 +209,56 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          if (onSync != null)
+            IconButton(
+              tooltip: tr('مزامنة مع السيرفر'),
+              onPressed: () async {
+                final message = await onSync!();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(message)));
+                }
+              },
+              icon: const Icon(Icons.sync_rounded),
+            ),
+          // (بند ١١) على شاشة الموبايل الضيقة أزرار الإعدادات كانت بتاكل مساحة
+          // العنوان فيتقص — بنلم تلات أزرار في قائمة واحدة، والكمبيوتر زي ما هو.
+          if (MediaQuery.sizeOf(context).width < 480)
+            PopupMenuButton<String>(
+              tooltip: tr('إعدادات الجهاز'),
+              onSelected: (value) {
+                if (value == 'barcode') {
+                  Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => BarcodeSettingsScreen(settings: settings)));
+                } else if (value == 'printer') {
+                  Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => PrinterSettingsScreen(
+                            settings: settings,
+                            onSystemText: (text) async {
+                              await Clipboard.setData(ClipboardData(text: text));
+                            },
+                          )));
+                } else if (value == 'app') {
+                  Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => AppSettingsScreen(
+                            prefs: prefs,
+                            role: user.role,
+                            repository:
+                                api == null ? null : SettingsRepository(api: api),
+                            accountRepository:
+                                api == null ? null : AccountRepository(api!),
+                            user: user,
+                            onProfileUpdated: onProfileUpdated,
+                          )));
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'barcode', child: Text(tr('ضبط قارئ الباركود'))),
+                PopupMenuItem(value: 'printer', child: Text(tr('إعدادات الطباعة'))),
+                PopupMenuItem(value: 'app', child: Text(tr('إعدادات التطبيق'))),
+              ],
+            )
+          else ...[
           IconButton(
             tooltip: tr('ضبط قارئ الباركود'),
             onPressed: () => Navigator.of(context).push(
@@ -232,18 +282,6 @@ class HomeScreen extends StatelessWidget {
             ),
             icon: const Icon(Icons.print_outlined),
           ),
-          if (onSync != null)
-            IconButton(
-              tooltip: tr('مزامنة مع السيرفر'),
-              onPressed: () async {
-                final message = await onSync!();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(message)));
-                }
-              },
-              icon: const Icon(Icons.sync_rounded),
-            ),
           IconButton(
             tooltip: tr('إعدادات التطبيق'),
             onPressed: () => Navigator.of(context).push(
@@ -262,6 +300,7 @@ class HomeScreen extends StatelessWidget {
             ),
             icon: const Icon(Icons.tune_rounded),
           ),
+          ],
           IconButton(
             tooltip: tr('تسجيل الخروج'),
             onPressed: () => _confirmLogout(context),
