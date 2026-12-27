@@ -57,8 +57,10 @@ export async function runSetup(db, input) {
     .bind(branchName, String(input.address || '').trim(), phone, code + '-B1').run();
   const branchId = b.meta.last_row_id;
 
+  // is_super=0 مقصود: النسخة المحلية مالهاش «مالك عام». المالك هنا مالك صيدلية
+  // (role='owner') بس، ولو اتحط 1 الواجهة بتعامله كمالك عام وترفض تدخله.
   const u = await db.prepare(`INSERT INTO users(name,email,password_hash,role,phone,active,branch_id,tenant_id,is_super)
-    VALUES(?,?,?,?,?,1,?,1,1)`)
+    VALUES(?,?,?,?,?,1,?,1,0)`)
     .bind(ownerName, email, await hashPassword(password), 'owner', phone, branchId).run();
 
   await db.prepare(`INSERT INTO installation(id,install_id,license_uid,client_name,plan,expires_at,grandfather,activated_at,last_validated_at,grace_days)

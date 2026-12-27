@@ -59,6 +59,8 @@ const BLOCKED = [
   /^\/api\/public(\/|$)/,
   // فرع واحد: مفيش أرصدة فروع ولا أسعار فروع.
   /^\/api\/branches-stock(\/|$)/,
+  // فرع واحد: أي عملية على فرع بعينه (تعطيل/تفعيل/مخزون) مش موجودة.
+  /^\/api\/branches\/\d+\//,
   /^\/api\/branch-prices(\/|$)/,
 ];
 
@@ -98,6 +100,10 @@ export function migrateDatabase(cfg) {
       db.exec('ALTER TABLE products ADD COLUMN row_version INTEGER DEFAULT 1');
       console.log('migrated: products.row_version');
     }
+    // النسخة المحلية مالهاش «مالك عام»: أي مستخدم متسجل is_super=1 (من إصدار
+    // قديم من الإعداد) بيتحوّل مالك صيدلية عادي، وإلا الواجهة ترفض دخوله.
+    const fixed = db.prepare('UPDATE users SET is_super=0 WHERE COALESCE(is_super,0)<>0').run();
+    if (fixed.changes) console.log('migrated: is_super cleared for', fixed.changes, 'users');
   } catch (e) {
     console.log('migrate failed', String(e && e.message || e));
   } finally {
@@ -164,6 +170,34 @@ export async function start(cfg = loadConfig()) {
     return false;
   };
 
+  /// نفس requireAuth بس المالك بس. المسارات المحلية الحساسة (تشخيص، نسخ
+  /// احتياطي، سحب فواتير) مالهاش لازمة تتفتح للكاشير.
+  const requireOwner = async (req, res) => {
+    let me = null;
+    try {
+      const r = await worker.fetch(new Request('http://127.0.0.1/api/me', {
+        method: 'GET',
+        headers: {
+          cookie: String(req.headers.cookie || ''),
+          'x-device-id': String(req.headers['x-device-id'] || ''),
+        },
+      }), env, ctx);
+      if (r.ok) me = await r.json().catch(() => null);
+    } catch {
+      me = null;
+    }
+    const role = String((me && (me.role || (me.user && me.user.role))) || '');
+    if (role === 'owner') return true;
+    if (role) {
+      res.writeHead(403, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ ok: false, code: 'owner_only', error: 'المسار ده للمالك بس' }));
+      return false;
+    }
+    res.writeHead(401, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ ok: false, code: 'auth_required', error: 'المسار ده محتاج تسجيل دخول' }));
+    return false;
+  };
+
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -204,7 +238,7 @@ export async function start(cfg = loadConfig()) {
         return createReadStream(f.file).pipe(res);
       }
       if (url.pathname === '/api/local/diagnostics' && req.method === 'GET') {
-        if (!(await requireAuth(req, res))) return;
+        if (!(await requireOwner(req, res))) return;
         const q = async (sql) => { try { return await env.DB.prepare(sql).first(); } catch { return null; } };
         const counts = {
           users: (await q('SELECT count(*) AS n FROM users'))?.n ?? 0,
@@ -237,11 +271,11 @@ export async function start(cfg = loadConfig()) {
         });
       }
       if (url.pathname === '/api/local/backups' && req.method === 'GET') {
-        if (!(await requireAuth(req, res))) return;
+        if (!(await requireOwner(req, res))) return;
         return json({ ok: true, backups: listBackups({ dataDir: cfg.dataDir, cfg }) });
       }
       if (url.pathname === '/api/local/backups' && req.method === 'POST') {
-        if (!(await requireAuth(req, res))) return;
+        if (!(await requireOwner(req, res))) return;
         const out = makeBackup({
           db: env.DB,
           filesDb: env.FILES,
@@ -266,7 +300,7 @@ export async function start(cfg = loadConfig()) {
         return json(out, out.ok ? 200 : 400);
       }
       if (url.pathname === '/api/local/pull/invoices' && req.method === 'GET') {
-        if (!(await requireAuth(req, res))) return;
+        if (!(await requireOwner(req, res))) return;
         // Differential pull: invoices and returns from every device.
         const out = await pullInvoices(env.DB, {
           since: url.searchParams.get('since') || '',
@@ -277,6 +311,11 @@ export async function start(cfg = loadConfig()) {
       if (url.pathname === '/api/license/status' && req.method === 'GET') {
         // Local edition: the app keeps its own screen, the answer comes from PHL1.
         const st = await license.status(fingerprint);
+        // كود الصيدلية من قاعدة البيانات: الفواتير والباركود بيستخدموه، فلازم
+        // الترخيص يقول نفس الكود بدل كود ثابت.
+        const tenantCode =
+          (await env.DB.prepare('SELECT code FROM tenants WHERE id=1').first().catch(() => null))?.code ||
+          'PH01';
         return json({
           ok: true,
           license: {
@@ -300,8 +339,9 @@ export async function start(cfg = loadConfig()) {
             max_users: 0,
             tenant_id: 1,
             slug: 'main',
-            code: 'MN01',
-            pharmacy_code: 'MN01',
+            // كود الصيدلية الحقيقي (اللي الفواتير والباركود بيستخدموه) — مش كود ثابت.
+            code: tenantCode,
+            pharmacy_code: tenantCode,
             local: st,
           },
         });

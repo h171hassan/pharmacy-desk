@@ -646,7 +646,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       case _Stage.bootError:
         return _BootErrorScreen(
           message: _bootError ?? tr('مشكلة في الاتصال'),
+          initialUrl: _settings.serverUrl,
           onRetry: _checkLicense,
+          onManualUrl: _connectToServer,
         );
       case _Stage.setup:
         return LocalSetupScreen(api: _api, onDone: _checkLicense);
@@ -734,11 +736,47 @@ class _BootScreen extends StatelessWidget {
   }
 }
 
-class _BootErrorScreen extends StatelessWidget {
-  const _BootErrorScreen({required this.message, required this.onRetry});
+class _BootErrorScreen extends StatefulWidget {
+  const _BootErrorScreen({
+    required this.message,
+    required this.onRetry,
+    required this.initialUrl,
+    required this.onManualUrl,
+  });
 
   final String message;
   final Future<void> Function() onRetry;
+
+  /// العنوان المحفوظ على الجهاز — بيتحط جاهز في الخانة.
+  final String initialUrl;
+
+  /// عنوان يدوي: بيتحفظ وبيتعاد الفحص بيه (لو البحث التلقائي فشل).
+  final Future<void> Function(String url) onManualUrl;
+
+  @override
+  State<_BootErrorScreen> createState() => _BootErrorScreenState();
+}
+
+class _BootErrorScreenState extends State<_BootErrorScreen> {
+  late final _url = TextEditingController(text: widget.initialUrl);
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  Future<void> _connect() async {
+    final url = _url.text.trim();
+    if (url.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onManualUrl(url);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -763,7 +801,7 @@ class _BootErrorScreen extends StatelessWidget {
               ),
               SizedBox(height: 8),
               Text(
-                message,
+                widget.message,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: PharmColors.mutedOf(context),
@@ -771,10 +809,25 @@ class _BootErrorScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
+              FieldLabel(tr('عنوان السيرفر (يدوي)')),
+              TextField(
+                controller: _url,
+                enabled: !_busy,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(hintText: '192.168.1.10:8787'),
+              ),
+              const SizedBox(height: 12),
               PrimaryButton(
-                label: tr('حاول تاني'),
-                icon: Icons.refresh_rounded,
-                onPressed: onRetry,
+                label: tr('اتصال'),
+                icon: Icons.link_rounded,
+                busy: _busy,
+                onPressed: _connect,
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: _busy ? null : widget.onRetry,
+                child: Text(tr('حاول تاني')),
               ),
             ],
           ),
