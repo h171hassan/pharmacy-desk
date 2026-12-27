@@ -156,6 +156,7 @@ class ReportData {
     required this.movements,
     this.fetchedAt,
     this.profitLedger,
+    this.profitNote = '',
     this.expensesLedger,
     this.netLedger,
     this.ledgerNetProfit,
@@ -179,6 +180,9 @@ class ReportData {
   /// السيرفر بيرجّع `profit_ledger` كـ**object** فيه `gross_profit`/`profit`،
   /// و`expenses_ledger` كـ**object** فيه `total` و`rows` — مش أرقام.
   final double? profitLedger;
+
+  /// تعريف ربح البيع زي ما السيرفر بيقول (بند ١١) — نفس التعريف في كل الشاشات.
+  final String profitNote;
   final double? expensesLedger;
 
   /// صافي الربح من دفتر الأستاذ لو السيرفر رجّعه جوه الـobject (`net_profit`).
@@ -213,6 +217,7 @@ class ReportData {
       to: to,
       summary: summary,
       grossProfit: _num(profit['p']),
+      profitNote: (j['profit_note'] ?? '').toString(),
       cogs: _num(profit['cogs']),
       expenses: _num(expense['t']),
       top: top,

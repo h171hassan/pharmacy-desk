@@ -128,7 +128,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // والمصروفات. تقرير الأرباح بيحسب من دفتر الأستاذ بعد الخصومات — فالاتنين
       // مش نفس الرقم، والتسمية بتوضح كده.
       if (d.profit != null)
-        _stat(tr('ربح البيع (قبل الخصومات والمصروفات)'), _money(d.profit!), tr('من بنود الفواتير، مش من دفتر الأستاذ')),
+        // (بند ١١) الرقم بتعريفه من السيرفر — نفس رقم تقرير الأرباح بالحرف.
+        _stat(tr('ربح البيع (بعد خصم السطر وصافي بعد المرتجعات)'), _money(d.profit!),
+            d.profitNote.trim().isEmpty ? tr('من بنود الفواتير، مش من دفتر الأستاذ') : d.profitNote),
       if (d.profit != null) _stat(tr('قيمة المخزون'), _money(d.stockValue), trf('{count} تشغيلة', {'count': d.stockBatches})),
       _stat(tr('تنبيهات صلاحية'), '${d.expiryAlerts}', tr('قربت تنتهي')),
       _stat(tr('نواقص'), '${d.lowStockAlerts}', tr('صنف عند حد الطلب')),

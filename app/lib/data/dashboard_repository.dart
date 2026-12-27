@@ -44,6 +44,7 @@ class DashboardData {
   const DashboardData({
     required this.today,
     required this.profit,
+    this.profitNote = '',
     required this.stockValue,
     required this.stockBatches,
     required this.expiryAlerts,
@@ -57,6 +58,9 @@ class DashboardData {
 
   /// `null` = السيرفر مابعتش الرقم (دور مش مالك) — بنعرض «—» مش صفر.
   final double? profit;
+
+  /// تعريف الرقم من السيرفر نفسه (بند ١١) — الشاشة بتعرضه تحت الرقم.
+  final String profitNote;
   final double stockValue;
   final int stockBatches;
   final int expiryAlerts;
@@ -74,6 +78,7 @@ class DashboardData {
     return DashboardData(
       today: DashboardToday.fromMap((m['today'] as Map?)?.cast<String, dynamic>() ?? const {}),
       profit: m['profit'] == null ? null : _n(m['profit']),
+      profitNote: (m['profit_note'] ?? '').toString(),
       stockValue: _n(stock['value']),
       stockBatches: _i(stock['batches']),
       expiryAlerts: _i(alerts['expiry']),

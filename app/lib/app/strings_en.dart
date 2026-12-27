@@ -2453,4 +2453,10 @@ const Map<String, String> kEnglishStrings = {
   'تصوير الروشتة بالكاميرا': 'Take a prescription photo with the camera',
   'اختيار صورة من الجهاز': 'Pick an image from this device',
   'لو السيرفر لسه ما اتعملوش إعداد، الإعداد (اسم الصيدلية وحساب المالك) بيتعمل مرة واحدة على جهاز السيرفر — اضغط الزرار اللي تحت لو الجهاز ده هو السيرفر.': 'If the server has not been set up yet, setup (pharmacy name and owner account) is done once on the server machine — tap the button below if this device is the server.',
+  'ربح البيع (بعد خصم السطر وصافي بعد المرتجعات)': 'Sales profit (after line discount, net of returns)',
+  'تكلفة البضاعة المبيعة {amount} — نفس رقم لوحة التحكم': 'Cost of goods sold {amount} — the same figure as the dashboard',
+  'الربح — رقمين بتعريفين': 'Profit — two figures, two definitions',
+  'ربح البيع (الكارت اللي فوق وفي لوحة التحكم وفي تفاصيل الأصناف): (سعر البند بعد خصم السطر − التكلفة) × الكمية الصافية بعد المرتجعات، للفواتير المكتملة والمرتجع الجزئي. رقم واحد بنفس التعريف في كل الشاشات.': 'Sales profit (the card above, the dashboard and item details): (line price after line discount - cost) x net quantity after returns, for completed and partially returned invoices. One figure with one definition on every screen.',
+  'صافي الربح من دفتر الأستاذ: بعد كل المصروفات وتكلفة البضاعة المسجلة في القيود — رقم محاسبي من الأستاذ، مش رقم ربح البيع.': 'Net profit from the ledger: after all expenses and the cost of goods recorded in the entries — an accounting figure from the ledger, not the sales-profit figure.',
+  'تعريف السيرفر: {note}': 'Server definition: {note}',
 };

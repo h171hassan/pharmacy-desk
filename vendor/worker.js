@@ -1046,6 +1046,9 @@ async function notify(env, title, body = "", role = "", branchId = null, userId 
   return tg;
 }
 __name(notify, "notify");
+// (بند ١١) نص تعريف الربح الواحد — بيرجع مع اللوحة والتقرير عشان الشاشة
+// تعرض تعريف الرقم اللي بتعرضه، مش رقم من غير تعريف.
+var PROFIT_NOTE = "\u0631\u0628\u062D \u0627\u0644\u0628\u064A\u0639 = (\u0633\u0639\u0631 \u0627\u0644\u0628\u0646\u062F \u0628\u0639\u062F \u062E\u0635\u0645 \u0627\u0644\u0633\u0637\u0631 \u2212 \u0627\u0644\u062A\u0643\u0644\u0641\u0629) \u00D7 \u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0635\u0627\u0641\u064A\u0629 \u0628\u0639\u062F \u0627\u0644\u0645\u0631\u062A\u062C\u0639\u0627\u062A\u060C \u0644\u0644\u0641\u0648\u0627\u062A\u064A\u0631 \u0627\u0644\u0645\u0643\u062A\u0645\u0644\u0629 \u0648\u0627\u0644\u0645\u0631\u062A\u062C\u0639 \u0627\u0644\u062C\u0632\u0626\u064A \u2014 \u0646\u0641\u0633 \u0627\u0644\u0631\u0642\u0645 \u0641\u064A \u0643\u0644 \u0627\u0644\u0634\u0627\u0634\u0627\u062A.";
 var SETTINGS_DEFAULTS = {
   pharmacy_name: "",
   phone: "",
@@ -2042,7 +2045,7 @@ async function dashboard(env, branchId = null) {
   (SELECT COALESCE(SUM(paid_wallet),0) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) wallet,
   (SELECT COALESCE(SUM(paid_credit),0) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) credit,
   (SELECT COALESCE(SUM(paid_insurance),0) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) insurance,
-  (SELECT COALESCE(SUM((si.unit_price-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at)=date('now') AND s.status IN('completed','partial_return')) p,
+  (SELECT COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at)=date('now') AND s.status IN('completed','partial_return')) p,
   (SELECT COUNT(*) FROM batches WHERE qty_strips>0) batches,
   (SELECT COALESCE(SUM(qty_strips*cost_strip),0) FROM batches WHERE qty_strips>0) stock_value,
   (SELECT COUNT(*) FROM batches WHERE qty_strips>0 AND expiry_date<=date('now','+'||?||' days')) expiry,
@@ -2051,7 +2054,10 @@ async function dashboard(env, branchId = null) {
   (SELECT COUNT(*) FROM claims WHERE status='pending') claims`, _ed).catch(() => null);
   if (!r) return { today: { n: 0, total: 0, cash: 0, card: 0, wallet: 0, credit: 0, insurance: 0 }, profit: 0, stock: { batches: 0, value: 0 }, alerts: { expiry: 0, low: 0, chronic: 0, claims: 0 }, week: [] };
   const week = await all(env, `SELECT date(created_at) d,SUM(total) total,COUNT(*) n FROM sales WHERE status IN('completed','partial_return') AND created_at>=date('now','-6 days') GROUP BY date(created_at) ORDER BY d`).catch(() => []);
-  const out = { today: { n: r.n, total: r.total, cash: r.cash, card: r.card, wallet: r.wallet, credit: r.credit, insurance: r.insurance }, profit: r.p, stock: { batches: r.batches, value: r.stock_value }, alerts: { expiry: r.expiry, low: r.low, chronic: r.chronic, claims: r.claims }, week };
+  // (بند ١١) تعريف الربح الواحد: ربح البيع = (سعر البند بعد خصم السطر − التكلفة)
+  // × الكمية الصافية بعد المرتجعات، للفواتير المكتملة/المرتجع الجزئي. نفس
+  // التعبير بالحرف مستخدم في تقرير الأرباح وفي تفاصيل الأصناف، فالأرقام بتتطابق.
+  const out = { today: { n: r.n, total: r.total, cash: r.cash, card: r.card, wallet: r.wallet, credit: r.credit, insurance: r.insurance }, profit: r.p, profit_basis: "sales_after_line_discounts", profit_note: PROFIT_NOTE, stock: { batches: r.batches, value: r.stock_value }, alerts: { expiry: r.expiry, low: r.low, chronic: r.chronic, claims: r.claims }, week };
   await cachePut(env, key, out, 45);
   return out;
 }
@@ -4553,8 +4559,9 @@ async function _handlerFetch(req, env) {
         ok: true,
         branch_id: brId,
         summary: await one(env, `SELECT COUNT(*) n,COALESCE(SUM(total),0) total,COALESCE(SUM(subtotal),0) subtotal,COALESCE(SUM(discount),0) discount,COALESCE(SUM(tax_amount),0) tax,COALESCE(SUM(rounding_amount),0) rounding,COALESCE(SUM(offer_discount),0) offers,COALESCE(SUM(paid_cash),0) cash,COALESCE(SUM(paid_card),0) card,COALESCE(SUM(paid_wallet),0) wallet,COALESCE(SUM(paid_credit),0) credit,COALESCE(SUM(paid_insurance),0) insurance FROM sales s WHERE s.status IN('completed','partial_return') AND date(s.created_at) BETWEEN ? AND ?${sb}`, from, to, ...sbp),
-        profit: await one(env, `SELECT COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) p,COALESCE(SUM(si.cost_strip*(si.qty_strips-si.returned_qty)),0) cogs FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND COALESCE(s.status,'')<>'cancelled'${sb}`, from, to, ...sbp),
-        profit_note: "\u0631\u0628\u062D \u0627\u0644\u0628\u064A\u0639 \u0647\u0646\u0627 \u0625\u062C\u0645\u0627\u0644\u064A \u0645\u0646 \u0623\u0633\u0639\u0627\u0631 \u0627\u0644\u0628\u0646\u0648\u062F (\u0627\u0644\u0636\u0631\u064A\u0628\u0629 \u0644\u0633\u0647 \u062C\u0648\u0647 \u0627\u0644\u0633\u0639\u0631) \u0648\u0645\u0634 \u0628\u064A\u062D\u0633\u0628 \u0627\u0644\u0641\u0648\u0627\u062A\u064A\u0631 \u0627\u0644\u0645\u0644\u063A\u064A\u0629\u061B \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0645\u062D\u0627\u0633\u0628\u064A \u0647\u0648 \u0635\u0627\u0641\u064A \u0627\u0644\u0631\u0628\u062D \u0645\u0646 \u062F\u0641\u062A\u0631 \u0627\u0644\u0623\u0633\u062A\u0627\u0630 \u062A\u062D\u062A.",
+        profit: await one(env, `SELECT COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) p,COALESCE(SUM(si.cost_strip*(si.qty_strips-si.returned_qty)),0) cogs FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb}`, from, to, ...sbp),
+        profit_note: PROFIT_NOTE,
+        profit_basis: "sales_after_line_discounts",
         profit_ledger: await (async () => {
           const jb = brId ? " AND COALESCE(e.branch_id,1)=?" : "";
           const jp = brId ? [brId] : [];
@@ -4569,8 +4576,8 @@ async function _handlerFetch(req, env) {
           return { rows, total: r2c(rows.reduce((x, y) => x + num(y.amount), 0)) };
         })(),
         expenses: await one(env, `SELECT COALESCE(SUM(amount),0) t FROM expenses WHERE date(created_at) BETWEEN ? AND ?${eb}`, from, to, ...sbp),
-        top: await all(env, `SELECT p.name,SUM(si.qty_strips-si.returned_qty) qty,SUM(COALESCE(NULLIF(si.price_after,0),si.unit_price)*(si.qty_strips-si.returned_qty)) revenue,SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)) profit FROM sale_items si JOIN products p ON p.id=si.product_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ?${sb} GROUP BY p.id ORDER BY revenue DESC LIMIT 50`, from, to, ...sbp),
-        byBatch: await all(env, `SELECT p.name,b.batch_no,b.expiry_date,SUM(si.qty_strips-si.returned_qty) qty,SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)) profit FROM sale_items si JOIN products p ON p.id=si.product_id LEFT JOIN batches b ON b.id=si.batch_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ?${sb} GROUP BY si.batch_id ORDER BY profit DESC LIMIT 50`, from, to, ...sbp),
+        top: await all(env, `SELECT p.name,SUM(si.qty_strips-si.returned_qty) qty,SUM(COALESCE(NULLIF(si.price_after,0),si.unit_price)*(si.qty_strips-si.returned_qty)) revenue,SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)) profit FROM sale_items si JOIN products p ON p.id=si.product_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY p.id ORDER BY revenue DESC LIMIT 50`, from, to, ...sbp),
+        byBatch: await all(env, `SELECT p.name,b.batch_no,b.expiry_date,SUM(si.qty_strips-si.returned_qty) qty,SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)) profit FROM sale_items si JOIN products p ON p.id=si.product_id LEFT JOIN batches b ON b.id=si.batch_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY si.batch_id ORDER BY profit DESC LIMIT 50`, from, to, ...sbp),
         dead: await all(env, `SELECT p.name,COALESCE((SELECT SUM(qty_strips) FROM batches WHERE product_id=p.id${brId ? " AND COALESCE(branch_id,1)=?" : ""}),0) stock,(SELECT MAX(s.created_at) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE si.product_id=p.id${sb}) last_sale FROM products p WHERE p.active=1 AND stock>0 AND (last_sale IS NULL OR last_sale<date('now','-90 days')) ORDER BY stock DESC`, ...sbp, ...sbp),
         expiry: await all(env, `SELECT b.*,p.name product_name FROM batches b JOIN products p ON p.id=b.product_id WHERE b.qty_strips>0${bb} ORDER BY b.expiry_date LIMIT 100`, ...sbp),
         movements: await all(env, `SELECT m.*,p.name product_name FROM stock_movements m JOIN products p ON p.id=m.product_id WHERE 1=1${mb} ORDER BY m.id DESC LIMIT 100`, ...sbp)

@@ -305,9 +305,14 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   List<Widget> _statCards(ReportData d) => [
           _stat(tr('المبيعات'), d.summary.total,
               trf('{count} فاتورة', {'count': d.summary.invoices})),
-          // مجمل الربح هنا من دفتر الأستاذ: بعد الخصومات، وقبل المصروفات.
-          _stat(tr('مجمل الربح (بعد الخصومات)'), d.profitLedger ?? d.grossProfit,
-              trf('تكلفة {amount} · مش نفس رقم ربح البيع في لوحة التحكم', {'amount': _money(d.cogs)})),
+          // (بند ١١) ربح البيع بتعريف واحد — نفس رقم لوحة التحكم بالحرف،
+          // ومش بنستبدله برقم دفتر الأستاذ (كان ده سبب اختلاف 285 / 266.3).
+          _stat(
+              tr('ربح البيع (بعد خصم السطر وصافي بعد المرتجعات)'),
+              d.grossProfit,
+              d.profitNote.trim().isEmpty
+                  ? trf('تكلفة البضاعة المبيعة {amount} — نفس رقم لوحة التحكم', {'amount': _money(d.cogs)})
+                  : d.profitNote),
           // إجمالي الأستاذ **شامل** تكلفة البضاعة (5010)، فبيتسمى باسمه.
           _stat(
               d.expensesLedger == null
@@ -336,12 +341,13 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   /// مش في ملحوظة إنجليزي جوه رد السيرفر.
   Widget _profitExplainer(ReportData d) {
     final style = TextStyle(fontSize: 12, height: 1.5, color: PharmColors.mutedOf(context));
-    return _section(tr('الربح — الفرق بين التلات أرقام'), [
-      Text(tr('ربح البيع (في لوحة التحكم): سعر البنود ناقص التكلفة، والضريبة جوه السعر، وقبل أي خصم أو مصروف.'), style: style),
-      Text(tr('مجمل الربح (الكارت اللي فوق): نفس البيع لكن بعد خصومات الفواتير، وقبل المصروفات.'), style: style),
-      Text(tr('صافي الربح: بعد كل المصروفات وتكلفة البضاعة المسجلة في دفتر الأستاذ.'), style: style),
-      const SizedBox(height: 6),
-      Text(tr('عشان كده الأرقام مش بتتساوى: الفرق بين الأول والتاني هو خصومات الفواتير، والفرق بين التاني والتالت هو المصروفات وتكلفة البضاعة. الأول لتقييم التسعير، والتاني للربح التشغيلي، والتالت للحساب المحاسبي.'), style: style),
+    return _section(tr('الربح — رقمين بتعريفين'), [
+      Text(tr('ربح البيع (الكارت اللي فوق وفي لوحة التحكم وفي تفاصيل الأصناف): (سعر البند بعد خصم السطر − التكلفة) × الكمية الصافية بعد المرتجعات، للفواتير المكتملة والمرتجع الجزئي. رقم واحد بنفس التعريف في كل الشاشات.'), style: style),
+      Text(tr('صافي الربح من دفتر الأستاذ: بعد كل المصروفات وتكلفة البضاعة المسجلة في القيود — رقم محاسبي من الأستاذ، مش رقم ربح البيع.'), style: style),
+      if (d.profitNote.trim().isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Text(trf('تعريف السيرفر: {note}', {'note': d.profitNote.trim()}), style: style),
+      ],
     ], empty: '');
   }
 

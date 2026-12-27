@@ -37,3 +37,7 @@
 - GET /api/attendance (was 404)
 - default settings currency EGP
 - PIN texts -> al-raqm al-sirri
+
+## 19 - band 11 profit (v1.2.1)
+- تعريف واحد لربح البيع في اللوحة والتقرير وتفاصيل الأصناف والباتشات (بعد خصم السطر، صافي بعد المرتجعات، فواتير مكتملة/مرتجع جزئي).
+- profit_note + profit_basis في رد اللوحة والتقرير.
