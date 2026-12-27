@@ -57,7 +57,7 @@ const Map<String, String> kEnglishStrings = {
   '4-8 أرقام': '4-8 digits',
   'تسجيل الدخول': 'Sign in',
   'الدخول بكلمة المرور بدل الـPIN': 'Use password instead of PIN',
-  'الدخول بالرقم السري سريع': 'Use quick PIN',
+  'الدخول بالرقم السري السريع': 'Use quick PIN',
 
   'عنوان السيرفر غير صحيح. اكتبه زي 192.168.1.10:8787':
       'Invalid server address. Type it like 192.168.1.10:8787',
@@ -2408,7 +2408,7 @@ const Map<String, String> kEnglishStrings = {
   'الرقم السري مضبوط': 'Passcode set',
   'مفيش رقم سري': 'No passcode',
   'الرقم السري للمدير': 'Passcode or manager password',
-  'اكتب الرقم السري أو كلمة سر المدير': 'Enter the passcode or manager password',
+  'اكتب الرقم السري بتاع المدير أو كلمة السر': 'Enter the passcode or manager password',
   'الإعداد ماقبلش': 'Setup was not accepted',
   'الربح — الفرق بين التلات أرقام': 'Profit — the difference between the three figures',
   'ربح البيع: سعر البنود ناقص التكلفة، الضريبة جوه السعر، قبل أي مصروف': 'Sales margin: item price minus cost, tax still inside the price, before any expense',
@@ -2442,12 +2442,15 @@ const Map<String, String> kEnglishStrings = {
   'السيرفر لازم يكون جهاز الويندوز اللي عليه PharmaDesk — التليفون مايشغّلش سيرفر. اختار ده بس لو انت على جهاز السيرفر.': 'The server must be the Windows PC running PharmaDesk — a phone cannot host the server. Pick this only on the server machine.',
   'أو اكتب عنوان جهاز الكاشير': 'Or type the cashier machine address',
   'ساعة الجهاز اتغيّرت لورا. وصّل الجهاز بالسيرفر عشان نتحقق من الترخيص من جديد.': 'The device clock was moved backwards. Connect to the server so we can verify the license again.',
-};
-  'اكتب الرقم السري المدير': 'Enter the manager PIN',
-  'الرقم السري المدير': 'Manager PIN',
-  'الرقم السري أو كلمة سر المدير': 'Manager PIN or password',
+  'اكتب الرقم السري بتاع المدير': 'Enter the manager PIN',
+  'الرقم السري بتاع المدير': 'Manager PIN',
+  'الرقم السري بتاع المدير أو كلمة السر': 'Manager PIN or password',
   'تسييب أمر الشراء؟': 'Discard the purchase order?',
   'فيه أصناف في الأمر ما اتحفظتش — لو رجعت هتضيع.': 'There are items in this order that were not saved — going back loses them.',
   'رجوع للمسودة': 'Back to the draft',
   'سيّب الأمر': 'Discard the order',
   'الاشتراك بيتفعّل من جهاز السيرفر (الرئيسي) — الخطط وكود الاشتراك عند المالك. الجهاز ده بياخد الترخيص من السيرفر.': 'The subscription is activated on the server (main) machine — plans and the subscription code belong to the owner. This device takes its license from the server.',
+  'تصوير الروشتة بالكاميرا': 'Take a prescription photo with the camera',
+  'اختيار صورة من الجهاز': 'Pick an image from this device',
+  'لو السيرفر لسه ما اتعملوش إعداد، الإعداد (اسم الصيدلية وحساب المالك) بيتعمل مرة واحدة على جهاز السيرفر — اضغط الزرار اللي تحت لو الجهاز ده هو السيرفر.': 'If the server has not been set up yet, setup (pharmacy name and owner account) is done once on the server machine — tap the button below if this device is the server.',
+};

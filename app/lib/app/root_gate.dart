@@ -293,6 +293,23 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
               ? (_isSub ? _Stage.subLocked : _Stage.localLock)
               : _Stage.login;
         });
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _offlineNote = null;
+          _bootError = null;
+          // (بند ١٠) سيرفر لسه ما اتعملوش إعداد: الفرعي كان بيقفل على «السيستم
+          // غير مفعّل» من غير أي مدخل. دلوقتي بيشوف شاشة فيها زرار يفتح الإعداد
+          // على الجهاز ده (يبقى رئيسي) + «حاول تاني».
+          if (e.status == 402) {
+            _gateMessage = e.message;
+            _stage = _Stage.subLocked;
+          } else {
+            _gateMessage = null;
+            _bootError = tr('مش لاقي سيرفر الصيدلية على الشبكة. اتأكد إن جهاز الكاشير شغال وإن الجهازين على نفس الشبكة.');
+            _stage = _isSub ? _Stage.connect : _Stage.bootError;
+          }
+        });
       } catch (_) {
         if (!mounted) return;
         setState(() {
@@ -1044,11 +1061,19 @@ class _SubLockedNotice extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
+                    // (بند ١٠) رسالة السيرفر نفسها بتظهر (زي «السيستم غير مفعّل»)
+                    // بدل نص عام، ومعاها طريق واضح للإعداد.
                     (message ?? '').trim().isEmpty
                         ? tr('جهاز السيرفر محتاج مفتاح تفعيل أو تجديد. التفعيل بيتعمل على جهاز السيرفر نفسه — كلم مالك السيرفر.')
-                        : tr('جهاز السيرفر محتاج مفتاح تفعيل أو تجديد. التفعيل بيتعمل على جهاز السيرفر نفسه — كلم مالك السيرفر.'),
+                        : (message ?? '').trim(),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12.5, height: 1.6, color: PharmColors.mutedOf(context)),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr('لو السيرفر لسه ما اتعملوش إعداد، الإعداد (اسم الصيدلية وحساب المالك) بيتعمل مرة واحدة على جهاز السيرفر — اضغط الزرار اللي تحت لو الجهاز ده هو السيرفر.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, height: 1.6, color: PharmColors.mutedOf(context)),
                   ),
                   const SizedBox(height: 6),
                   Text(

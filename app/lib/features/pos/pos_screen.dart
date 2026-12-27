@@ -1533,7 +1533,7 @@ class _CheckoutResult {
   final bool creditOverride;
   final String creditOverrideBy;
 
-  /// الرقم السري المدير — بيتبعت للسيرفر للتحقق منه وقت الفاتورة، ومش بيتخزن.
+  /// الرقم السري بتاع المدير — بيتبعت للسيرفر للتحقق منه وقت الفاتورة، ومش بيتخزن.
   final String approvalPin;
 
   /// كلمة سر المدير لما ميكونش عنده الرقم السري.
@@ -1771,7 +1771,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             onPressed: () {
               final value = pin.text.trim();
               if (value.isEmpty) {
-                error = tr('اكتب الرقم السري أو كلمة سر المدير');
+                error = tr('اكتب الرقم السري بتاع المدير أو كلمة السر');
                 return;
               }
               Navigator.pop(ctx, true);
