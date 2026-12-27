@@ -137,8 +137,15 @@ const helper = createServer(async (req, res) => {
       return send(200, { ok: true, state: await status() });
     }
     if (url.pathname === '/expire') {
-      // مفتاح منتهي: نفس كود الاشتراك لكن بتاريخ إصدار قديم جدًا.
-      const code = url.searchParams.get('request') || '';
+      // مفتاح منتهي: كود الاشتراك بيتجاب من السيرفر نفسه (نفس الجهاز + المدة)،
+      // والمفتاح بيتولّد بتاريخ إصدار قديم جدًا فيبقى منتهي.
+      let code = url.searchParams.get('request') || '';
+      if (!code) {
+        const plan = url.searchParams.get('plan') || 'Y';
+        const r = await fetch(`${base}/api/local/license/request?plan=${plan}`);
+        const j = await r.json().catch(() => null);
+        code = (j && j.request_code) || '';
+      }
       const out = issueKey(code, ['--issued', new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)]);
       const act = await fetch(`${base}/api/local/license/activate`, {
         method: 'POST',

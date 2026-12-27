@@ -49,7 +49,7 @@ Future<Map<String, dynamic>> harness(String path) async {
 
 /// لقطة شاشة حقيقية من الجهاز (بتتحفظ على الرانر عن طريق الـdriver).
 /// أي فشل في اللقطة بيتسجل ومش بيوقف الاختبار — بنبلّغ بيه في التقرير.
-Future<List<String>> Function(String)? onShotFailure;
+void Function(String)? onShotFailure;
 
 Future<bool> shot(IntegrationTestWidgetsFlutterBinding binding, String name) async {
   try {
