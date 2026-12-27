@@ -1030,6 +1030,7 @@ const Map<String, String> kEnglishStrings = {
   'إضافات': "Additions",
   'إغلاق الوردية': "Close shift",
   'إلى': "To",
+  'تاريخ الجهاز اتغيّر لورا. رجّع التاريخ الصح من إعدادات الجهاز، أو ابعت كود الجهاز للمالك عشان يبعتلك مفتاح التفعيل.': 'The device date was moved backwards. Set the correct date, or send the device code to the owner for an activation key.',
   'الدفعات': 'Payments',
   'زيادة الكمية': 'Increase quantity',
   'تقليل الكمية': 'Decrease quantity',

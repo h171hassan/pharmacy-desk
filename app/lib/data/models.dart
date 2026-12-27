@@ -10,6 +10,7 @@ class LicenseStatus {
     this.deviceActivated = false,
     this.deviceActivationRequired = false,
     this.trialEnded = false,
+    this.clockTampered = false,
     this.grandfather = false,
     this.clientName = '',
     this.plan = '',
@@ -34,6 +35,9 @@ class LicenseStatus {
   final bool deviceActivated;
   final bool deviceActivationRequired;
   final bool trialEnded;
+
+  /// ساعة الجهاز/السيرفر رجعت لورا — الترخيص بيعتبره تلاعب.
+  final bool clockTampered;
   final bool grandfather;
   final String clientName;
   final String plan;
@@ -64,6 +68,7 @@ class LicenseStatus {
       deviceActivated: _b(j['device_activated']),
       deviceActivationRequired: _b(j['device_activation_required']),
       trialEnded: _b(j['trial_ended']),
+      clockTampered: _b(j['clock_tampered']),
       grandfather: _b(j['grandfather']),
       clientName: _s(j['client_name']),
       plan: _s(j['plan']),
@@ -106,6 +111,11 @@ class LicenseStatus {
 
   String get gateReason {
     if (message.isNotEmpty) return message;
+    if (clockTampered) {
+      return tr(
+        'تاريخ الجهاز اتغيّر لورا. رجّع التاريخ الصح من إعدادات الجهاز، أو ابعت كود الجهاز للمالك عشان يبعتلك مفتاح التفعيل.',
+      );
+    }
     if (deviceActivationRequired || deviceActivated == false) {
       return tr(
         'الجهاز ده مش مفعّل على الصيدلية. أدخل مفتاح الترخيص الخاص بصيدليتك عشان تكمل.',
