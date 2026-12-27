@@ -305,14 +305,16 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   List<Widget> _statCards(ReportData d) => [
           _stat(tr('المبيعات'), d.summary.total,
               trf('{count} فاتورة', {'count': d.summary.invoices})),
-          // (بند ١١) ربح البيع بتعريف واحد — نفس رقم لوحة التحكم بالحرف،
-          // ومش بنستبدله برقم دفتر الأستاذ (كان ده سبب اختلاف 285 / 266.3).
+          // (بند ١١) ربح البيع بتعريف واحد — نفس رقم لوحة التحكم بالحرف.
           _stat(
               tr('ربح البيع (بعد خصم السطر وصافي بعد المرتجعات)'),
               d.grossProfit,
               d.profitNote.trim().isEmpty
                   ? trf('تكلفة البضاعة المبيعة {amount} — نفس رقم لوحة التحكم', {'amount': _money(d.cogs)})
                   : d.profitNote),
+          // ورقم الأستاذ بيفضل كارت منفصل باسمه — مش بديل عن ربح البيع.
+          _stat(tr('مجمل الربح (بعد الخصومات)'), d.profitLedger ?? d.grossProfit,
+              trf('من دفتر الأستاذ · تكلفة {amount}', {'amount': _money(d.cogs)})),
           // إجمالي الأستاذ **شامل** تكلفة البضاعة (5010)، فبيتسمى باسمه.
           _stat(
               d.expensesLedger == null
