@@ -55,11 +55,11 @@ const get = async (path, cookie) => {
 
 await post('/api/local/setup', {
   pharmacy_name: 'صيدلية النور', branch_name: 'الفرع الرئيسي', owner_name: 'حسن',
-  email: 'owner@nour.local', password: 'secret123', phone: '01000000000',
+  email: 'owner@nour.local', password: 'secret1234', phone: '01000000000',
 });
 const login = await fetch(`${base}/api/login`, {
   method: 'POST', headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ email: 'owner@nour.local', password: 'secret123' }),
+  body: JSON.stringify({ email: 'owner@nour.local', password: 'secret1234' }),
 });
 const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
 ok('owner login', login.status === 200, String(login.status));

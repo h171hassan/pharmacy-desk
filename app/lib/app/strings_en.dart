@@ -57,7 +57,7 @@ const Map<String, String> kEnglishStrings = {
   '4-8 أرقام': '4-8 digits',
   'تسجيل الدخول': 'Sign in',
   'الدخول بكلمة المرور بدل الـPIN': 'Use password instead of PIN',
-  'الدخول بـPIN سريع': 'Use quick PIN',
+  'الدخول بالرقم السري سريع': 'Use quick PIN',
 
   'عنوان السيرفر غير صحيح. اكتبه زي 192.168.1.10:8787':
       'Invalid server address. Type it like 192.168.1.10:8787',
@@ -1818,7 +1818,7 @@ const Map<String, String> kEnglishStrings = {
       'Manager email and quick sign-in PIN — verified by the server.',
   'بريد المدير': 'Manager email',
   'PIN': 'PIN',
-  'البريد أو الـPIN غلط، أو الحساب مش مدير.': 'Wrong email or PIN, or the account is not a manager.',
+  'البريد أو الرقم السري غلط، أو الحساب مش مدير.': 'Wrong email or PIN, or the account is not a manager.',
   'الطابعات المتاحة': 'Available printers',
   'اكتشاف تلقائي': 'Auto-detect',
   'طابعة ويندوز مثبتة': 'Installed Windows printer',
@@ -2443,3 +2443,11 @@ const Map<String, String> kEnglishStrings = {
   'أو اكتب عنوان جهاز الكاشير': 'Or type the cashier machine address',
   'ساعة الجهاز اتغيّرت لورا. وصّل الجهاز بالسيرفر عشان نتحقق من الترخيص من جديد.': 'The device clock was moved backwards. Connect to the server so we can verify the license again.',
 };
+  'اكتب الرقم السري المدير': 'Enter the manager PIN',
+  'الرقم السري المدير': 'Manager PIN',
+  'الرقم السري أو كلمة سر المدير': 'Manager PIN or password',
+  'تسييب أمر الشراء؟': 'Discard the purchase order?',
+  'فيه أصناف في الأمر ما اتحفظتش — لو رجعت هتضيع.': 'There are items in this order that were not saved — going back loses them.',
+  'رجوع للمسودة': 'Back to the draft',
+  'سيّب الأمر': 'Discard the order',
+  'الاشتراك بيتفعّل من جهاز السيرفر (الرئيسي) — الخطط وكود الاشتراك عند المالك. الجهاز ده بياخد الترخيص من السيرفر.': 'The subscription is activated on the server (main) machine — plans and the subscription code belong to the owner. This device takes its license from the server.',

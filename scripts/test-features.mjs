@@ -29,14 +29,14 @@ ok('fresh install needs setup', before.needed === true, JSON.stringify(before));
 
 const setup = await (await fetch(`${base}/api/local/setup`, {
   method: 'POST', headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ pharmacy_name: 'صيدلية النور', branch_name: 'الفرع الرئيسي', owner_name: 'حسن', email: 'owner@nour.local', password: 'secret123', phone: '01000000000' }),
+  body: JSON.stringify({ pharmacy_name: 'صيدلية النور', branch_name: 'الفرع الرئيسي', owner_name: 'حسن', email: 'owner@nour.local', password: 'secret1234', phone: '01000000000' }),
 })).json();
 ok('setup creates the pharmacy', setup.ok === true && setup.pharmacy_name === 'صيدلية النور', JSON.stringify(setup));
 
-const again = await fetch(`${base}/api/local/setup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pharmacy_name: 'تاني', email: 'x@y.z', password: 'secret123' }) });
+const again = await fetch(`${base}/api/local/setup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pharmacy_name: 'تاني', email: 'x@y.z', password: 'secret1234' }) });
 ok('setup refuses to run twice', again.status === 400, String(again.status));
 
-const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'owner@nour.local', password: 'secret123' }) });
+const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'owner@nour.local', password: 'secret1234' }) });
 ok('owner can sign in with the new password', login.status === 200, String(login.status));
 // النسخ الاحتياطي والتشخيص محتاجين جلسة دخول (زي التطبيق بالظبط).
 const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');

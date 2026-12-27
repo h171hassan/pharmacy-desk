@@ -1533,10 +1533,10 @@ class _CheckoutResult {
   final bool creditOverride;
   final String creditOverrideBy;
 
-  /// PIN المدير — بيتبعت للسيرفر للتحقق منه وقت الفاتورة، ومش بيتخزن.
+  /// الرقم السري المدير — بيتبعت للسيرفر للتحقق منه وقت الفاتورة، ومش بيتخزن.
   final String approvalPin;
 
-  /// كلمة سر المدير لما ميكونش عنده PIN.
+  /// كلمة سر المدير لما ميكونش عنده الرقم السري.
   final String approvalPassword;
 
   final String method;
@@ -1571,7 +1571,7 @@ class _CheckoutSheet extends StatefulWidget {
   final PricingSettings pricing;
   final List<Customer> customers;
 
-  /// عميل السيرفر — بيتحقق بيه من موافقة المدير (بريد + PIN).
+  /// عميل السيرفر — بيتحقق بيه من موافقة المدير (بريد + الرقم السري).
   final ApiClient? api;
 
   @override
@@ -1592,8 +1592,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   final _points = TextEditingController();
   int? _customerId;
 
-  /// تجاوز حد الائتمان بموافقة مدير — السيرفر هو اللي بيتحقق من الـPIN،
-  /// فبنبعت الـPIN مع الفاتورة (`approval_pin`) ومش بنخزنه على الجهاز.
+  /// تجاوز حد الائتمان بموافقة مدير — السيرفر هو اللي بيتحقق من الرقم السري،
+  /// فبنبعت الرقم السري مع الفاتورة (`approval_pin`) ومش بنخزنه على الجهاز.
   bool _creditOverrideOk = false;
   String _creditOverrideBy = '';
   String _approvalPin = '';
@@ -1732,7 +1732,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     );
   }
 
-  /// موافقة المدير: الـPIN بس — السيرفر هو اللي بيتحقق منه مع الفاتورة.
+  /// موافقة المدير: الرقم السري بس — السيرفر هو اللي بيتحقق منه مع الفاتورة.
   Future<void> _askManagerApproval() async {
     final pin = TextEditingController();
     String? error;
@@ -1785,7 +1785,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
       final value = pin.text.trim();
       setState(() {
         _creditOverrideOk = true;
-        // أرقام = PIN، وغير كده كلمة سر — والسيرفر هو اللي بيتحقق.
+        // أرقام = الرقم السري، وغير كده كلمة سر — والسيرفر هو اللي بيتحقق.
         _approvalPin = RegExp(r'^[0-9]+$').hasMatch(value) ? value : '';
         _approvalPassword = _approvalPin.isEmpty ? value : '';
         _creditOverrideBy = _approvalPin.isNotEmpty ? tr('موافقة مدير (رقم سري)') : tr('موافقة مدير (كلمة سر)');

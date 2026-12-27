@@ -78,7 +78,7 @@ class AttendanceRepository {
     return client;
   }
 
-  /// الموظف بيسجل حضوره/انصرافه ببياناته هو (بريد + PIN أو كلمة مرور).
+  /// الموظف بيسجل حضوره/انصرافه ببياناته هو (بريد + الرقم السري أو كلمة مرور).
   Future<ClockResult> clock({
     required String email,
     required String secret,

@@ -76,6 +76,47 @@ class ReturnableLine {
   double get remainingUnits => unitFactor <= 0 ? remaining : remaining / unitFactor;
 }
 
+
+/// (بند ٢) لمّ سطور المرتجع لنفس الصنف في سطر واحد.
+///
+/// السطور المتكرّرة (نفس الصنف على أكتر من تشغيلة أو سطر مكرر من المزامنة)
+/// كانت بتعمل حقلين كمية مربوطين وإجمالي مضاعف، وسطر كميته صفر كان بيظهر
+/// «×0.00» ويرفض التأكيد بـ«المتبقي (0.0)». هنا بنشيل سطر الصفر وبنلم
+/// المتكرر: كمية مجموع، ومتوسط سعر مرجّح بالقيمة عشان الإجمالي يفضل صح.
+List<ReturnableLine> mergeReturnableLines(List<ReturnableLine> lines) {
+  final out = <ReturnableLine>[];
+  final index = <int, int>{};
+  for (final line in lines) {
+    if (line.soldStrips <= 0) continue;
+    final at = index[line.productId];
+    if (at == null) {
+      index[line.productId] = out.length;
+      out.add(line);
+      continue;
+    }
+    final prev = out[at];
+    final sold = prev.soldStrips + line.soldStrips;
+    final value =
+        prev.pricePerStrip * prev.soldStrips + line.pricePerStrip * line.soldStrips;
+    out[at] = ReturnableLine(
+      productId: prev.productId,
+      productName: prev.productName,
+      soldStrips: sold,
+      returnedStrips: prev.returnedStrips > line.returnedStrips
+          ? prev.returnedStrips
+          : line.returnedStrips,
+      pricePerStrip: sold > 0 ? value / sold : prev.pricePerStrip,
+      batchId: prev.batchId ?? line.batchId,
+      unit: prev.unit,
+      unitFactor: prev.unitFactor,
+      stripsPerBox: prev.stripsPerBox,
+      unitsPerStrip: prev.unitsPerStrip,
+      unitKind: prev.unitKind,
+    );
+  }
+  return out;
+}
+
 /// سطر مرتجع بعد الحساب.
 class ReturnLine {
   ReturnLine({
@@ -114,9 +155,11 @@ class ReturnMath {
   static ReturnPlan plan(Map<int, num> requestedByProduct, List<ReturnableLine> sold) {
     final lines = <ReturnLine>[];
     final errors = <String>[];
+    // (بند ٢) بنخطّط على السطور الملمومة — مش على أول سطر بس.
+    final merged = mergeReturnableLines(sold);
 
     requestedByProduct.forEach((productId, qty) {
-      final line = sold.where((l) => l.productId == productId).toList();
+      final line = merged.where((l) => l.productId == productId).toList();
       if (line.isEmpty) {
         errors.add(tr('الصنف مش في الفاتورة'));
         return;
@@ -146,7 +189,7 @@ class ReturnMath {
   /// هل المرتجع ده كامل الفاتورة؟
   static bool isFullReturn(ReturnPlan plan, List<ReturnableLine> sold) {
     if (!plan.ok) return false;
-    for (final line in sold) {
+    for (final line in mergeReturnableLines(sold)) {
       final planned = plan.lines
           .where((l) => l.productId == line.productId)
           .fold<double>(0, (s, l) => s + l.qtyStrips);

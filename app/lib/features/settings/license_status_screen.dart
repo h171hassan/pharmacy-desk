@@ -22,6 +22,8 @@ class LicenseStatusScreen extends StatefulWidget {
     required this.license,
     required this.version,
     this.api,
+    this.role = 'owner',
+    this.deviceRole = '',
   });
 
   final SessionUser user;
@@ -31,6 +33,12 @@ class LicenseStatusScreen extends StatefulWidget {
   /// عميل السيرفر — منه بنجيب الخطط وكود الاشتراك. لو مش موجود (شاشة قديمة أو
   /// عرض بدون شبكة) الشاشة بتعرض باقي البيانات بس.
   final ApiClient? api;
+
+  /// دور المستخدم الحالي — الخطط وكود الاشتراك للمالك بس.
+  final String role;
+
+  /// وضع الجهاز ('main' / 'sub') — الفرعي ممنوع يشوف خطط أو أكواد.
+  final String deviceRole;
 
   @override
   State<LicenseStatusScreen> createState() => _LicenseStatusScreenState();
@@ -45,6 +53,10 @@ class _LicenseStatusScreenState extends State<LicenseStatusScreen> {
   String? _codeError;
 
   String get _code => _codes[_selected ?? ''] ?? '';
+
+  /// (بند ٥) الخطط وكود الاشتراك للمالك على الجهاز الرئيسي بس.
+  /// الفرعي بياخد الترخيص من السيرفر، والكاشير مالهوش دعوة بالخطط ولا بالأكواد.
+  bool get _canManagePlans => widget.role == 'owner' && widget.deviceRole != 'sub';
 
   @override
   void initState() {
@@ -71,6 +83,8 @@ class _LicenseStatusScreenState extends State<LicenseStatusScreen> {
     } catch (_) {
       // بنكمل بالخطة اللي جاية من حالة الترخيص المحفوظة.
     }
+    // الخطط وكود الاشتراك للمالك على الرئيسي بس (بند ٥).
+    if (!_canManagePlans) return;
     try {
       final body = await api.raw('GET', '/api/local/license/plans');
       final parsed = LockPlan.parsePlans(body);
@@ -84,7 +98,7 @@ class _LicenseStatusScreenState extends State<LicenseStatusScreen> {
 
   Future<void> _loadCode(String planCode) async {
     final api = widget.api;
-    if (api == null) return;
+    if (api == null || !_canManagePlans) return;
     setState(() {
       _codeError = null;
       _codeBusy = true;
@@ -312,20 +326,39 @@ class _LicenseStatusScreenState extends State<LicenseStatusScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          PharmCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(tr('مدة الاشتراك'),
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                const SizedBox(height: 8),
-                for (final plan in _plans) _planTile(plan),
-                const SizedBox(height: 4),
-                _codeCard(),
-              ],
+          if (_canManagePlans)
+            PharmCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(tr('مدة الاشتراك'),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  const SizedBox(height: 8),
+                  for (final plan in _plans) _planTile(plan),
+                  const SizedBox(height: 4),
+                  _codeCard(),
+                ],
+              ),
+            )
+          else
+            // (بند ٥) الفرعي/غير المالك: مفيش خطط ولا أكواد — رسالة واضحة بس.
+            PharmCard(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lock_outline_rounded, size: 18, color: PharmColors.mutedOf(context)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      tr('الاشتراك بيتفعّل من جهاز السيرفر (الرئيسي) — الخطط وكود الاشتراك عند المالك. الجهاز ده بياخد الترخيص من السيرفر.'),
+                      style: TextStyle(fontSize: 12, height: 1.6, color: PharmColors.mutedOf(context)),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
           const SizedBox(height: 12),
           Text(
             tr('الجهاز مربوط بالصيدلية بمفتاح التفعيل. لتغيير الجهاز أو الصيدلية، سجّل خروج وابدأ التفعيل من جديد.'),

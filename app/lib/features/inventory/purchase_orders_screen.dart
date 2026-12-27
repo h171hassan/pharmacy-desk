@@ -256,6 +256,9 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
     final created = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      // (بند ٣) مفيش قفل بالسحب ولا بالضغط برة — الخروج بيسأل لو فيه مسودة.
+      isDismissible: false,
+      enableDrag: false,
       builder: (ctx) => _PurchaseOrderForm(
         suppliers: suppliers,
         products: products.map((r) => r.product).where((p) => (p.serverId ?? 0) > 0).toList(),
@@ -320,18 +323,38 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
                 p.activeIngredient.contains(query))
             .take(8)
             .toList();
-    return Padding(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _confirmClose();
+      },
+      child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: DraggableScrollableSheet(
         expand: false,
-        initialChildSize: 0.85,
+        initialChildSize: 0.9,
         maxChildSize: 0.95,
-        builder: (ctx, controller) => ListView(
-          controller: controller,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        builder: (ctx, controller) => Column(
           children: [
-            Text(tr('أمر شراء جديد'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            Expanded(
+              child: ListView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(tr('أمر شراء جديد'),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                ),
+                IconButton(
+                  tooltip: tr('إلغاء'),
+                  onPressed: _confirmClose,
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             DropdownButtonFormField<Supplier>(
               initialValue: _supplier,
@@ -378,26 +401,74 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
               controller: _note,
               decoration: InputDecoration(labelText: tr('ملاحظة (اختياري)')),
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text('${tr('الإجمالي')}: ${_total.toStringAsFixed(2)}',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                const Spacer(),
-                FilledButton(
-                  onPressed: _saving || _lines.isEmpty || _supplier == null ? null : _save,
-                  child: Text(_saving ? tr('جاري الحفظ…') : tr('حفظ الأمر')),
-                ),
-              ],
+          ],
+              ),
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(_error!, style: TextStyle(color: PharmColors.dangerOf(context), fontSize: 12)),
-            ],
+            // (بند ٣) الإجمالي وزرار الحفظ ثابتين تحت الشاشة — كانوا في آخر
+            // القايمة فما كانوش بيوصلهم حد على 1272×686 ولا على الموبايل.
+            _footer(),
           ],
         ),
       ),
+      ),
     );
+  }
+
+  /// شريط الحفظ الثابت.
+  Widget _footer() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: PharmColors.mutedOf(context).withValues(alpha: 0.2))),
+      ),
+      padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.of(context).padding.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_error != null) ...[
+            Text(_error!, style: TextStyle(color: PharmColors.dangerOf(context), fontSize: 12)),
+            const SizedBox(height: 6),
+          ],
+          Row(
+            children: [
+              Text('${tr('الإجمالي')}: ${_total.toStringAsFixed(2)}',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              const Spacer(),
+              FilledButton.icon(
+                key: const ValueKey('po-save'),
+                onPressed: _saving || _lines.isEmpty || _supplier == null ? null : _save,
+                icon: const Icon(Icons.save_rounded, size: 18),
+                label: Text(_saving ? tr('جاري الحفظ…') : tr('حفظ الأمر')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// مسودة مش محفوظة؟
+  bool get _dirty => _lines.isNotEmpty || _note.text.trim().isNotEmpty;
+
+  /// (بند ٣) الرجوع كان بيضيّع المسودة بصمت.
+  Future<void> _confirmClose() async {
+    if (!_dirty) {
+      if (mounted) Navigator.of(context).pop(false);
+      return;
+    }
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('تسييب أمر الشراء؟')),
+        content: Text(tr('فيه أصناف في الأمر ما اتحفظتش — لو رجعت هتضيع.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع للمسودة'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('سيّب الأمر'))),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop(false);
   }
 
   Widget _lineTile(int index) {

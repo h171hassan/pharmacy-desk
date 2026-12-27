@@ -160,7 +160,35 @@ class ReturnRepository {
   Future<List<Map<String, Object?>>> itemsOf(int saleId) async {
     final db = await _db;
     if (db == null) return const [];
-    return db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+    final rows = await db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId]);
+    // (بند ٢) الفاتورة كانت بتعرض البند مرتين (×0.00 و×12.00) لما المزامنة
+    // تسيب سطر مكرر أو سطر كميته صفر. بنلم المكرر في سطر واحد للعرض.
+    final out = <Map<String, Object?>>[];
+    final index = <int, int>{};
+    for (final row in rows) {
+      final productId = (row['product_id'] as num?)?.toInt() ?? 0;
+      final strips = (row['qty_strips'] as num?)?.toDouble() ?? 0;
+      if (strips <= 0) continue; // سطر كميته صفر مايتعرضش أصلًا
+      final at = index[productId];
+      if (at == null) {
+        index[productId] = out.length;
+        out.add(Map<String, Object?>.from(row));
+        continue;
+      }
+      final prev = out[at];
+      final total = ((prev['total'] as num?)?.toDouble() ?? 0) + ((row['total'] as num?)?.toDouble() ?? 0);
+      final qty = ((prev['qty'] as num?)?.toDouble() ?? 0) + ((row['qty'] as num?)?.toDouble() ?? 0);
+      final discount = ((prev['discount'] as num?)?.toDouble() ?? 0) + ((row['discount'] as num?)?.toDouble() ?? 0);
+      final mergedStrips = ((prev['qty_strips'] as num?)?.toDouble() ?? 0) + strips;
+      out[at] = {
+        ...prev,
+        'qty_strips': mergedStrips,
+        'qty': qty,
+        'discount': discount,
+        'total': total,
+      };
+    }
+    return out;
   }
 
   /// الكميات القابلة للمرتجع لكل سطر (بعد خصم اللي اترجع قبل كده).
@@ -212,7 +240,9 @@ class ReturnRepository {
         unitKind: u?.kind ?? '',
       ));
     }
-    return result;
+    // (بند ٢) سطر واحد لكل صنف: السطور المكرّرة كانت بتعمل حقلين كمية مربوطين
+    // وإجمالي مضاعف، وسطر كميته صفر كان بيظهر «×0.00» ويمنع التأكيد.
+    return mergeReturnableLines(result);
   }
 
   /// تنفيذ مرتجع: إرجاع الكميات للتشغيلات + حفظ المرتجع + سطر مزامنة.

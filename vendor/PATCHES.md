@@ -32,3 +32,8 @@
 - devices owner-only
 - rx-requests unblocked locally
 - limit rejection not permanent
+
+## 18 - band 11/9 (v1.2.1)
+- GET /api/attendance (was 404)
+- default settings currency EGP
+- PIN texts -> al-raqm al-sirri

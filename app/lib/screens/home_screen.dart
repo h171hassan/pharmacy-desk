@@ -739,6 +739,9 @@ class HomeScreen extends StatelessWidget {
                 license: license,
                 version: versionLabel,
                 api: api,
+                // (بند ٥) الخطط والأكواد للمالك على الرئيسي بس.
+                role: user.role,
+                deviceRole: settings.deviceRole,
               ),
             ),
           );

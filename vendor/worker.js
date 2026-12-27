@@ -1054,7 +1054,7 @@ var SETTINGS_DEFAULTS = {
   tax_number: "",
   pharmacy_logo: "",
   license_number: "",
-  currency: "\u062C.\u0645",
+  currency: "EGP",
   delivery_fee: "30",
   receipt_footer: "\u0634\u0643\u0631\u064B\u0627 \u0644\u0632\u064A\u0627\u0631\u062A\u0643\u0645 \u2014 \u0628\u0627\u0644\u0634\u0641\u0627\u0621 \u0627\u0644\u0639\u0627\u062C\u0644",
   cashier_pin_enabled: "1",
@@ -5558,6 +5558,20 @@ async function _handlerFetch(req, env) {
       await audit(env, user, "absence_update", "absences", a.id, from + ".." + to);
       return json2({ ok: true, days });
     }
+    if (path === "/api/attendance" && req.method === "GET") {
+      // (بند ١١) GET /api/attendance كان 404 — قراءة سجل الحضور للشهر/اليوم/الموظف.
+      const month = url.searchParams.get("month") || "";
+      const date = url.searchParams.get("date") || "";
+      const uid = Number(url.searchParams.get("user_id") || 0);
+      const where = [];
+      const args = [];
+      if (/^\d{4}-\d{2}$/.test(month)) { where.push("substr(a.work_date,1,7)=?"); args.push(month); }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) { where.push("a.work_date=?"); args.push(date); }
+      if (uid > 0) { where.push("a.user_id=?"); args.push(uid); }
+      const w = where.length ? " WHERE " + where.join(" AND ") : "";
+      const rows = await all(env, `SELECT a.id,a.user_id,u.name user_name,a.branch_id,br.name branch_name,a.work_date,a.clock_in,a.clock_out FROM attendance a JOIN users u ON u.id=a.user_id LEFT JOIN branches br ON br.id=a.branch_id${w} ORDER BY a.work_date DESC,a.id DESC LIMIT 500`, ...args);
+      return json2({ ok: true, rows });
+    }
     if (path === "/api/attendance/clock" && req.method === "POST") {
       const bid = await allowedBranch(env, user, b.branch_id);
       if (!bid) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629 \u0644\u0647\u0630\u0627 \u0627\u0644\u0641\u0631\u0639", 403);
@@ -5857,7 +5871,7 @@ async function _handlerFetch(req, env) {
         }
       }
       await run(rawEnv, `INSERT OR IGNORE INTO user_branches(tenant_id,user_id,branch_id) VALUES(?,?,?)`, tid, ou.meta.last_row_id, br.meta.last_row_id);
-      const defs = { pharmacy_name: name, phone: b.owner_phone || "", address: "", currency: "\u062C.\u0645", delivery_fee: "30", loyalty_earn_per: "10", loyalty_point_value: "0.5", store_tagline: "\u062F\u0648\u0627\u0643 \u064A\u0648\u0635\u0644\u0643 \u0644\u062D\u062F \u0627\u0644\u0628\u064A\u062A \u2014 \u062F\u0641\u0639 \u0639\u0646\u062F \u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645", receipt_footer: "\u0634\u0643\u0631\u064B\u0627 \u0644\u0632\u064A\u0627\u0631\u062A\u0643\u0645 \u2014 \u0628\u0627\u0644\u0634\u0641\u0627\u0621 \u0627\u0644\u0639\u0627\u062C\u0644" };
+      const defs = { pharmacy_name: name, phone: b.owner_phone || "", address: "", currency: "EGP", delivery_fee: "30", loyalty_earn_per: "10", loyalty_point_value: "0.5", store_tagline: "\u062F\u0648\u0627\u0643 \u064A\u0648\u0635\u0644\u0643 \u0644\u062D\u062F \u0627\u0644\u0628\u064A\u062A \u2014 \u062F\u0641\u0639 \u0639\u0646\u062F \u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645", receipt_footer: "\u0634\u0643\u0631\u064B\u0627 \u0644\u0632\u064A\u0627\u0631\u062A\u0643\u0645 \u2014 \u0628\u0627\u0644\u0634\u0641\u0627\u0621 \u0627\u0644\u0639\u0627\u062C\u0644" };
       for (const [k, v] of Object.entries(defs)) await run(rawEnv, `INSERT OR IGNORE INTO settings(tenant_id,key,value) VALUES(?,?,?)`, tid, k, v);
       const accts = DEFAULT_ACCOUNTS;
       ;

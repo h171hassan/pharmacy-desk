@@ -8,7 +8,7 @@ import '../data/api_client.dart';
 import '../data/models.dart';
 import '../widgets/common.dart';
 
-/// شاشة الدخول — نفس بيانات دخول النظام (بريد + كلمة مرور، أو PIN سريع).
+/// شاشة الدخول — نفس بيانات دخول النظام (بريد + كلمة مرور، أو الرقم السري سريع).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,

@@ -39,11 +39,11 @@ const req = async (path, { device, name, cookie, method = 'GET', body } = {}) =>
 
 await req('/api/local/setup', {
   method: 'POST',
-  body: { pharmacy_name: 'صيدلية الأجهزة', branch_name: 'الفرع الرئيسي', owner_name: 'حسن', email: 'owner@dev.local', password: 'secret123', phone: '01000000000' },
+  body: { pharmacy_name: 'صيدلية الأجهزة', branch_name: 'الفرع الرئيسي', owner_name: 'حسن', email: 'owner@dev.local', password: 'secret1234', phone: '01000000000' },
 });
-const login = await req('/api/login', { method: 'POST', body: { email: 'owner@dev.local', password: 'secret123' } });
+const login = await req('/api/login', { method: 'POST', body: { email: 'owner@dev.local', password: 'secret1234' } });
 const cookie = (login.json ? '' : '') || '';
-const loginRes = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'owner@dev.local', password: 'secret123' }) });
+const loginRes = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'owner@dev.local', password: 'secret1234' }) });
 const sessionCookie = (loginRes.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
 ok('دخول المالك', loginRes.status === 200, String(loginRes.status));
 

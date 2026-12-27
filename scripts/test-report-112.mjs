@@ -44,8 +44,8 @@ try {
     return { status: res.status, json, text };
   };
 
-  await j('/api/local/setup', { method: 'POST', body: JSON.stringify({ pharmacy_name: 'صيدلية', branch_name: 'الفرع', owner_name: 'حسن', email: 'o@p.local', password: 'secret123', phone: '01000000000' }) });
-  const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'o@p.local', password: 'secret123' }) });
+  await j('/api/local/setup', { method: 'POST', body: JSON.stringify({ pharmacy_name: 'صيدلية', branch_name: 'الفرع', owner_name: 'حسن', email: 'o@p.local', password: 'secret1234', phone: '01000000000' }) });
+  const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'o@p.local', password: 'secret1234' }) });
   const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
   ok('دخول المالك', login.status === 200, String(login.status));
 
