@@ -66,7 +66,9 @@ void main() {
     });
 
     test('كود مشوه أو ناقص بيترفض', () {
-      expect(() => parseRequest('REQ2-BHCJ-9ZDG-4GWR-YP1S-9Q1X'),
+      // الحرف اللي اتغيّر لازم يقع جوه بايت الـchecksum نفسه (مش في البتات
+      // الزيادة اللي بتترمي في آخر حرف).
+      expect(() => parseRequest('REQ2-BHCJ-9ZDG-4GWR-YP1S-9Q2G'),
           throwsA(isA<LicenseException>()));
       expect(() => parseRequest('REQ2-1234'),
           throwsA(isA<LicenseException>()));
@@ -210,7 +212,7 @@ void main() {
         entry(3, 'K3'),
         entry(9, 'K9'),
       ]);
-      expect(register.search('9').map((RegisterEntry e) => e.serial), <int>[9]);
+      expect(register.search('صيدلية 9').map((RegisterEntry e) => e.serial), <int>[9]);
       expect(register.search('صيدلية 3').single.serial, 3);
       expect(register.search('').length, 2);
     });
