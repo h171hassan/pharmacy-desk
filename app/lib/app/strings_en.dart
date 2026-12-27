@@ -62,6 +62,24 @@ const Map<String, String> kEnglishStrings = {
   'عنوان السيرفر غير صحيح. اكتبه زي 192.168.1.10:8787':
       'Invalid server address. Type it like 192.168.1.10:8787',
   'اكتب عنوان السيرفر الأول': 'Type the server address first',
+  // ===== وضع الجهاز (رئيسي/فرعي) =====
+  'الجهاز ده إيه؟': 'What is this device?',
+  'السؤال ده مرة واحدة بس. تقدر تغيّره بعدين من الإعدادات.':
+      'Asked once only. You can change it later from settings.',
+  'جهاز رئيسي (السيرفر)': 'Main device (server)',
+  'عليه بيانات الصيدلية، وهو اللي بيتفعّل بكود الاشتراك والمفتاح. الأجهزة التانية بتتصل بيه.':
+      'Holds the pharmacy data and is the one activated with the subscription code and key. Other devices connect to it.',
+  'جهاز فرعي': 'Secondary device',
+  'بيتصل بالسيرفر على نفس الشبكة وبياخد الترخيص منه. مفيش عليه كود اشتراك ولا مفتاح.':
+      'Connects to the server on the same network and takes its license from it. No subscription code or key on it.',
+  'مش متأكد؟ الجهاز اللي عليه قاعدة البيانات والنسخ الاحتياطي هو الرئيسي.':
+      'Not sure? The device that holds the database and backups is the main one.',
+  'السيرفر محتاج تفعيل': 'The server needs activation',
+  'جهاز السيرفر محتاج مفتاح تفعيل أو تجديد. التفعيل بيتعمل على جهاز السيرفر نفسه — كلم مالك السيرفر.':
+      'The server device needs an activation or renewal key. Activation happens on the server device itself — contact the server owner.',
+  'الدعم: 01206705729': 'Support: 01206705729',
+  'الجهاز ده هو جهاز السيرفر — غيّر الوضع': 'This device is the server — switch mode',
+  'حاول تاني': 'Try again',
   // ===== الترخيص: كود الطلب وخطط المدة =====
   'كود الاشتراك': 'Subscription code',
   'نسخ كود الاشتراك': 'Copy subscription code',

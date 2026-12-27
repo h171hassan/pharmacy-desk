@@ -26,6 +26,7 @@ import '../data/models.dart';
 import '../data/storage.dart';
 import '../data/sync_engine.dart';
 import '../screens/activation_screen.dart'; // ignore: unused_import
+import '../screens/device_role_screen.dart';
 import '../screens/local_connect_screen.dart';
 import '../screens/local_lock_screen.dart';
 import '../screens/local_setup_screen.dart';
@@ -33,7 +34,7 @@ import '../screens/login_screen.dart';
 import '../widgets/common.dart';
 import 'theme.dart';
 
-enum _Stage { boot, bootError, setup, connect, localLock, login, home }
+enum _Stage { roleChoice, boot, bootError, setup, connect, localLock, subLocked, login, home }
 
 /// بيتحكم في مسار التطبيق: فحص الترخيص ← التفعيل ← الدخول ← الرئيسية.
 class RootGate extends StatefulWidget {
@@ -175,12 +176,27 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     await _checkLicense();
   }
 
+  /// الجهاز فرعي؟ (بياخد الترخيص من السيرفر، مفيش عليه كود اشتراك ولا شاشة قفل)
+  bool get _isSub => _settings.deviceRole == 'sub';
+
+  /// أول تشغيل: بنسأل «الجهاز ده إيه؟» قبل أي حاجة تانية.
+  Future<void> _chooseRole(String role) async {
+    await _settings.saveDeviceRole(role);
+    await _checkLicense();
+  }
+
   Future<void> _checkLicense() async {
     setState(() {
       _stage = _Stage.boot;
       _bootError = null;
       _offlineNote = null;
     });
+    // وضع الجهاز (رئيسي/فرعي) قبل أي حاجة — القرار بيتحفظ وميتسألش تاني.
+    if (_settings.deviceRole.isEmpty) {
+      if (!mounted) return;
+      setState(() => _stage = _Stage.roleChoice);
+      return;
+    }
     if (await _needsLocalSetup()) {
       if (!mounted) return;
       setState(() {
@@ -206,7 +222,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         setState(() {
           _gateMessage = lic.gateReason;
           _offlineNote = null;
-          _stage = lic.trialEnded ? _Stage.localLock : _Stage.login;
+          _stage = lic.trialEnded
+              ? (_isSub ? _Stage.subLocked : _Stage.localLock)
+              : _Stage.login;
         });
       } catch (_) {
         if (!mounted) return;
@@ -214,7 +232,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           _gateMessage = null;
           _offlineNote = null;
           _bootError = tr('مش لاقي سيرفر الصيدلية على الشبكة. اتأكد إن جهاز الكاشير شغال وإن الجهازين على نفس الشبكة.');
-          _stage = _Stage.bootError;
+          _stage = _isSub ? _Stage.connect : _Stage.bootError;
         });
       }
       return;
@@ -233,7 +251,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         // الجهاز وزرار النسخ، مش شاشة التفعيل السحابية.
         setState(() {
           _gateMessage = lic.gateReason;
-          _stage = lic.trialEnded ? _Stage.localLock : _Stage.connect;
+          _stage = lic.trialEnded
+              ? (_isSub ? _Stage.subLocked : _Stage.localLock)
+              : _Stage.connect;
         });
         return;
       }
@@ -352,7 +372,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       }
       setState(() {
         _bootError = e.message;
-        _stage = _Stage.bootError;
+        // الفرعي مالوش شاشة خطأ: بيروح لشاشة الاتصال (بحث + عنوان يدوي).
+        _stage = _isSub ? _Stage.connect : _Stage.bootError;
       });
     } catch (e) {
       if (StartupRouter.decideOnError(hasLocalActivation: hasLocalActivation) ==
@@ -365,7 +386,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       }
       setState(() {
         _bootError = trf('حصل خطأ غير متوقع: {error}', {'error': e});
-        _stage = _Stage.bootError;
+        _stage = _isSub ? _Stage.connect : _Stage.bootError;
       });
     }
   }
@@ -651,6 +672,17 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       );
     }
     switch (_stage) {
+      case _Stage.roleChoice:
+        return DeviceRoleScreen(onPick: _chooseRole);
+      case _Stage.subLocked:
+        return _SubLockedNotice(
+          message: _gateMessage,
+          onRetry: _checkLicense,
+          onChangeRole: () async {
+            await _settings.saveDeviceRole('main');
+            await _checkLicense();
+          },
+        );
       case _Stage.boot:
         return const _BootScreen();
       case _Stage.bootError:
@@ -865,6 +897,80 @@ class _BootErrorScreenState extends State<_BootErrorScreen> {
                 child: Text(tr('حاول تاني')),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// الجهاز الفرعي لما السيرفر نفسه يبقى محتاج تفعيل/تجديد.
+///
+/// **مفيش كود اشتراك ولا مفتاح هنا** — التفعيل على جهاز السيرفر بس، والفرعي
+/// بيقول للمستخدم يكلّم مالك السيرفر.
+class _SubLockedNotice extends StatelessWidget {
+  const _SubLockedNotice({
+    required this.message,
+    required this.onRetry,
+    required this.onChangeRole,
+  });
+
+  final String? message;
+  final Future<void> Function() onRetry;
+  final Future<void> Function() onChangeRole;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: PharmColors.bg,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(18),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Icon(Icons.dns_outlined, size: 40, color: PharmColors.warnOf(context)),
+                  const SizedBox(height: 10),
+                  Text(
+                    tr('السيرفر محتاج تفعيل'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: PharmColors.inkOf(context)),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    (message ?? '').trim().isEmpty
+                        ? tr('جهاز السيرفر محتاج مفتاح تفعيل أو تجديد. التفعيل بيتعمل على جهاز السيرفر نفسه — كلم مالك السيرفر.')
+                        : tr('جهاز السيرفر محتاج مفتاح تفعيل أو تجديد. التفعيل بيتعمل على جهاز السيرفر نفسه — كلم مالك السيرفر.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, height: 1.6, color: PharmColors.mutedOf(context)),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr('الدعم: 01206705729'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: PharmColors.inkOf(context)),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => onRetry(),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(tr('حاول تاني')),
+                  ),
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: () => onChangeRole(),
+                    child: Text(tr('الجهاز ده هو جهاز السيرفر — غيّر الوضع')),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

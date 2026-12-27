@@ -33,12 +33,18 @@ class AppSettings {
     this.telegramPromptDismissedOn = '',
     this.telegramLinkPending = false,
     this.lastActivationAttempt = '',
+    this.deviceRole = '',
   });
 
   String installId;
   String serverUrl;
   String tenantSlug;
   String deviceName;
+
+  /// وضع الجهاز: 'main' = جهاز السيرفر (اللي بيفعّل النسخة)، 'sub' = جهاز فرعي
+  /// بيتصل بالسيرفر وبياخد الترخيص منه، '' = لسه ما اتحددش (أول تشغيل).
+  /// القرار بيتحفظ وميتسألش كل مرة، وبيتغيّر من الإعدادات.
+  String deviceRole;
   String? sessionCookie;
 
   /// آخر بريد دخل بيه — بيملا شاشة الدخول لو الجلسة انتهت.
@@ -103,6 +109,7 @@ class AppSettings {
   static const _kBarcodePort = 'pharm_barcode_port';
   static const _kBarcodeName = 'pharm_barcode_name';
   static const _kBarcodeEnter = 'pharm_barcode_enter';
+  static const _kDeviceRole = 'pharm_device_role';
   static const _kTgPromptDismissed = 'pharm_tg_prompt_dismissed';
   static const _kTgLinkPending = 'pharm_tg_link_pending';
 
@@ -132,6 +139,7 @@ class AppSettings {
       serverUrl: serverUrl,
       tenantSlug: p.getString(_kTenant) ?? '',
       deviceName: p.getString(_kDeviceName) ?? '',
+      deviceRole: p.getString(_kDeviceRole) ?? '',
       sessionCookie: p.getString(_kSession),
       lastEmail: p.getString(_kLastEmail) ?? '',
       lastActivationAttempt: p.getString(_kLastAttempt) ?? '',
@@ -152,6 +160,13 @@ class AppSettings {
       telegramPromptDismissedOn: p.getString(_kTgPromptDismissed) ?? '',
       telegramLinkPending: p.getBool(_kTgLinkPending) ?? false,
     );
+  }
+
+  /// بيحفظ وضع الجهاز (رئيسي/فرعي). القيمة الفاضية = لسه ما اتحددش.
+  Future<void> saveDeviceRole(String role) async {
+    deviceRole = role.trim();
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kDeviceRole, deviceRole);
   }
 
   Future<void> saveServer({String? url, String? tenant, String? device}) async {
