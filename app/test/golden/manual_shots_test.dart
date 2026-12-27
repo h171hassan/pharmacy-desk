@@ -106,6 +106,19 @@ ApiClient _api({bool setupNeeded = false, bool locked = true}) => ApiClient(
             'device_code': 'DC1-ZYJ6-PN07-R9Z3-N9XQ',
             'trial': {'days_left': 14, 'days_total': 14, 'expired': false},
           };
+        } else if (path == '/api/local/license/plans') {
+          body = {
+            'ok': true,
+            'plans': [
+              {'code': 'M', 'label': 'شهري', 'price': 500, 'days': 30},
+              {'code': 'Q', 'label': 'ربع سنوي', 'price': 1500, 'days': 90},
+              {'code': 'H', 'label': 'نصف سنوي', 'price': 3000, 'days': 180},
+              {'code': 'Y', 'label': 'سنوي', 'price': 6000, 'days': 365},
+              {'code': 'P', 'label': 'دائم', 'price': 15000, 'days': 0},
+            ],
+          };
+        } else if (path == '/api/local/license/request') {
+          body = {'ok': true, 'request_code': 'REQ1-ZYJ6-PN07-R9Z3-N9XQ-A7E0-AF0'};
         } else if (path == '/api/reports') {
           body = {
             'ok': true,
@@ -717,6 +730,26 @@ void main() {
         await tester.ensureVisible(find.byKey(const ValueKey('local-lock-activate')));
         await tester.tap(find.byKey(const ValueKey('local-lock-activate')));
         await tester.pump(const Duration(milliseconds: 400));
+      },
+    );
+  });
+
+  testWidgets('٢٢ — القفل: خطة مختارة وكود الطلب جاهز للنسخ', (tester) async {
+    await shoot(
+      tester,
+      LocalLockScreen(
+        api: _api(locked: true),
+        onUnlocked: () {},
+        reason: 'انتهت الفترة التجريبية. اختار المدة وابعت كود الطلب للمالك عشان يطلعلك مفتاح التفعيل.',
+      ),
+      '22_lock_request_code',
+      interact: (tester) async {
+        final plan = find.byKey(const ValueKey('lock-plan-Y'));
+        await tester.ensureVisible(plan);
+        await tester.tap(plan);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.ensureVisible(find.byKey(const ValueKey('lock-request-code')));
+        await tester.pump(const Duration(milliseconds: 200));
       },
     );
   });
