@@ -15,7 +15,7 @@ void main() {
     test('التحقق من العنوان بيعتبر loopback مش مفيد على الموبايل', () {
       // نفس القاعدة اللي في شاشة الاتصال: 127.0.0.1 على التليفون = التليفون.
       bool looksUseful(String url, {required bool mobile}) {
-        final host = Uri.tryParse(url).host;
+        final host = Uri.tryParse(url)?.host ?? '';
         if (host.isEmpty) return false;
         if (mobile) return !(host == '127.0.0.1' || host == 'localhost' || host == '::1');
         return true;
