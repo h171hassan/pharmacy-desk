@@ -64,5 +64,35 @@ flutter drive \
   --dart-define=SERVER_URL="$SERVER" \
   --dart-define=E2E_PASSWORD="$PASSWORD"
 
-echo "== ٦) اللقطات"
+echo "== ٦) أوفلاين: السيرفر مقفول والتطبيق يكمل"
+curl -sf "http://127.0.0.1:8788/offline" | head -c 200
+echo
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/offline_test.dart \
+  -d "$DEVICE" \
+  --dart-define=SERVER_URL="$SERVER" \
+  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "أوفلاين: الاختبار فشل (شوف اللوج)"
+
+echo "== ٧) رجوع ساعة الجهاز ١٠ أيام لورا + السيرفر لسه مقفول"
+adb -s "$DEVICE" root > /dev/null 2>&1 || true
+sleep 2
+NOW_EPOCH=$(date +%s)
+BACK_EPOCH=$((NOW_EPOCH - 10*24*3600))
+adb -s "$DEVICE" shell "date @$BACK_EPOCH" 2>&1 | head -2 || true
+adb -s "$DEVICE" shell date 2>&1 | head -1
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/clock_rollback_test.dart \
+  -d "$DEVICE" \
+  --dart-define=SERVER_URL="$SERVER" \
+  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "الساعة: الاختبار فشل (شوف اللوج)"
+
+echo "== ٨) رجوع الوقت والشبكة"
+adb -s "$DEVICE" shell "date @$NOW_EPOCH" > /dev/null 2>&1 || true
+adb -s "$DEVICE" shell settings put global auto_time 1 > /dev/null 2>&1 || true
+curl -sf "http://127.0.0.1:8788/online" | head -c 200
+echo
+
+echo "== ٩) اللقطات"
 ls -la screenshots || true

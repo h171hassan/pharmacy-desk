@@ -157,6 +157,16 @@ const helper = createServer(async (req, res) => {
       const text = await r.text();
       return send(200, { status: r.status, body: text.slice(0, 400) });
     }
+    if (url.pathname === '/offline') {
+      // قطع الاتصال: بنقفل السيرفر فعليًا — التطبيق بيشوف رفض اتصال حقيقي.
+      await new Promise((r) => server.close(r));
+      try { discovery.close(); } catch {}
+      return send(200, { ok: true, state: 'offline' });
+    }
+    if (url.pathname === '/online') {
+      await startServer();
+      return send(200, { ok: true, state: 'online' });
+    }
     if (url.pathname === '/restart') {
       await new Promise((r) => server.close(r));
       try { discovery.close(); } catch {}
