@@ -21,7 +21,7 @@
 | الإصدار | الحالة |
 |---|---|
 | v1.0.6 → v1.0.7 → v1.0.8 | صدرت كـGitHub Releases. **حسن بيختبر v1.0.7 — متلمسهاش.** |
-| **v1.1.0** | الكود خلص ومتجرّب؛ البناء شغّال على CI وقت كتابة الملف (شوف §٧). |
+| **v1.1.0** | ✅ صدر: `v1.1.0-trial` — https://github.com/h171hassan/pharmacy-desk/releases/tag/v1.1.0-trial (٥ أصول، كلها بتتحمّل HTTP 206). versionName 1.1.0 · versionCode 2009. |
 
 ### v1.1.0 — اللي اتعمل بالتفصيل
 
@@ -127,7 +127,7 @@ node scripts/make-license.mjs --export licenses/licenses.csv
 
 ---
 
-## ٧) حالة البناء وقت كتابة الملف
+## ٧) حالة البناء — v1.1.0 صدرت خلاص
 
 - Workflow: `.github/workflows/build-android.yml` (`build-android`) — analyze + اختبارات + goldens + لقطات + ٣ APK لكل ABI. **manual dispatch بس.**
 - Workflow: `.github/workflows/release-trial.yml` (`release-trial`) — تطبيق ويندوز + `node.exe` + مثبّت Inno Setup + zip محمول. **manual dispatch بس.**
@@ -137,8 +137,12 @@ TOKEN=$(cat /home/sandbox/.vault/github-fine-grained-pat-h171hassan-ef398b/passw
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
   https://api.github.com/repos/h171hassan/pharmacy-desk/actions/workflows/build-android.yml/dispatches -d '{"ref":"main"}'
 ```
-- آخر تشغيل ناجح لـ`release-trial` (v1.1.0) أصوله: `PharmaDesk-Setup-1.1.0.exe` (٣٥ ميجا) + `pharmadesk-windows-portable.zip` (٥٠ ميجا) — اتحمّلوا في `/downloads/v110/win/` في بيئة الوكيل السابق (لو البيئة اتمسحت، نزّلهم تاني من artifact الـrun).
-- لو الـAPK لسه بيتبني: استنى الـrun، نزّل artifact `pharmadesk-apk-1.1.0` و`manual-screenshots`، وبعدين اعمل الـRelease.
+### الإصدار الحالي (مرجع)
+
+- Release: **`v1.1.0-trial`** (id 499452930) على commit `bfb8df9` من `main`، prerelease.
+- الأصول: ٣ APK (`app-arm64-v8a` ٢٦.٤ ميجا · `app-armeabi-v7a` ٢٤.٩ · `app-x86_64` ٢٧.٨) + `PharmaDesk-Setup-1.1.0.exe` (٣٥.٩) + `pharmadesk-windows-portable.zip` (٥٢.٠).
+- التشغيلات الناجحة: build-android `52097124626` · release-trial `52097925961`.
+- اللقطات النهائية: `19_lock_expired` (كروت الخطط) · `22_lock_request_code` (خطة مختارة + كود الطلب) · `23_license_monthly` (شاشة الترخيص بمفتاح شهري).
 
 ---
 
