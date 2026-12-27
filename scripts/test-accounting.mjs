@@ -207,6 +207,23 @@ ok('paid batch adds no supplier debt', Math.abs(sup2Bal) < 0.01, `supplier balan
 ok('paid batch is not on account 2010', Math.abs(ap2 - 800) < 0.01, `2010=${ap2} (expected the earlier 800 only)`);
 ok('paid batch came out of cash', cashCredit < -100, `1010 credit-debit=${cashCredit}`);
 
+// ١٥) D4: حالات كانت بترجع 500 بقت 400/409 برسائل عربية
+const badRole = await post('/api/users', { name: 'مستخدم', email: 'u' + Date.now() + '@x.com', password: 'secret12345', role: 'superadmin' });
+ok('superadmin role rejected 400', badRole.status === 400, `status=${badRole.status} ${JSON.stringify(badRole.body).slice(0, 120)}`);
+const dupEmail = await post('/api/users', { name: 'مستخدم تاني', email: 'dup' + Date.now() + '@x.com', password: 'secret12345', role: 'cashier' });
+ok('creating a cashier user works', dupEmail.status === 200, `status=${dupEmail.status} ${JSON.stringify(dupEmail.body).slice(0, 120)}`);
+const dupEmail2 = await post('/api/users', { name: 'مستخدم مكرر', email: 'dup' + Date.now() + '@x.com', password: 'secret12345', role: 'cashier' });
+const sameEmail = await fetch(base + '/api/users', {
+  method: 'POST', headers: { 'content-type': 'application/json', cookie },
+  body: JSON.stringify({ name: 'نفس الإيميل', email: (await (async () => {
+    const rows = await (await fetch(base + '/api/users', { headers: { cookie } })).json();
+    return rows.rows[0].email;
+  })()), password: 'secret12345', role: 'cashier' }),
+});
+ok('duplicate email is 409 (not 500)', sameEmail.status === 409, `status=${sameEmail.status}`);
+const missingSupplierPay = await post('/api/supplier-payment', { supplier_id: 99999, amount: 50, method: 'cash' });
+ok('supplier payment for a missing supplier is 400/404', [400, 404].includes(missingSupplierPay.status), `status=${missingSupplierPay.status}`);
+
 server.close();
 discovery.close();
 console.log(process.exitCode ? '\nFAILED' : '\nall good');

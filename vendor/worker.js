@@ -4598,7 +4598,13 @@ async function _handlerFetch(req, env) {
       const limU = await checkLicenseLimits(env, "user");
       if (limU) return limU;
       if (user.role !== "owner" && !(user.role === "manager" && ["pharmacist", "cashier"].includes(b.role))) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
-      if ((b.password || "").length < 10) return err("\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 10 \u0623\u062D\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644");
+      // أدوار النسخة المحلية بس: مفيش superadmin ولا أدوار من المنصة.
+      if (!["owner", "manager", "pharmacist", "cashier"].includes(String(b.role || ""))) {
+        return err("\u0627\u0644\u062f\u0648\u0631 \u063a\u064a\u0631 \u0645\u0633\u0645\u0648\u062d \u2014 \u0627\u0644\u0623\u062f\u0648\u0627\u0631 \u0627\u0644\u0645\u062a\u0627\u062d\u0629: \u0645\u0627\u0644\u0643\u060c \u0645\u062f\u064a\u0631\u060c \u0635\u064a\u062f\u0644\u064a\u060c \u0643\u0627\u0634\u064a\u0631", 400);
+      }
+      if (!String(b.name || "").trim()) return err("\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0645\u0637\u0644\u0648\u0628", 400);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(b.email || "").trim())) return err("\u0627\u0644\u0628\u0631\u064a\u062f \u0627\u0644\u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a \u063a\u064a\u0631 \u0635\u0627\u0644\u062d", 400);
+      if ((b.password || "").length < 10) return err("\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 10 \u0623\u062D\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644", 400);
       const r = await run(env, `INSERT INTO users(name,email,password_hash,role,phone,branch_id,job_title,salary,commission_percent,hire_date) VALUES(?,?,?,?,?,?,?,?,?,?)`, b.name, (b.email || "").trim().toLowerCase(), await hashPw(b.password), b.role, b.phone || "", b.branch_id || user.branch_id || 1, b.job_title || "", num(b.salary), num(b.commission_percent), b.hire_date || "");
       for (const bid of b.branch_ids?.length ? b.branch_ids : [b.branch_id || 1]) await run(env, `INSERT OR IGNORE INTO user_branches(user_id,branch_id) VALUES(?,?)`, r.meta.last_row_id, bid);
       if (b.pin) {
