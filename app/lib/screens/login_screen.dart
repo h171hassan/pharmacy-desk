@@ -192,6 +192,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                   FieldLabel(tr('البريد')),
                   TextField(
+                    key: const ValueKey('login-email'),
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                     textDirection: TextDirection.ltr,
@@ -234,6 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (_error != null) ErrorBanner(_error!),
                   const SizedBox(height: 18),
                   PrimaryButton(
+                    key: const ValueKey('login-submit'),
                     label: _ownerMode ? tr('دخول المالك') : tr('تسجيل الدخول'),
                     icon: Icons.login_rounded,
                     busy: _busy,

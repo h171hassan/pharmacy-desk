@@ -50,6 +50,11 @@ class AppSidebar extends StatelessWidget {
   final SessionUser user;
   final AppSettings settings;
   final bool isSuper;
+
+  /// هل الدور ده يشوف أرقام المبيعات والربح والإعدادات؟
+  /// الكاشير لأ — تقاريره ولوحة المؤشرات والإعدادات للمدير والمالك (بند ٩).
+  bool get canSeeSales =>
+      isSuper || const {'manager', 'owner'}.contains(user.role);
   final Future<void> Function() onLogout;
   final PlatformOwnerRepository? ownerRepository;
   final AccountRepository? accountRepository;
@@ -198,12 +203,15 @@ class AppSidebar extends StatelessWidget {
                   // المالك العام واجهته منصة بحتة ومفيش أي طريق لمحتوى صيدلية.
                   if (!isSuper) ...[
                     _sectionTitle(context, tr('الصيدلية')),
-                    _tile(
-                      context,
-                      icon: Icons.dashboard_outlined,
-                      label: tr('لوحة المؤشرات'),
-                      onTap: () => _push(context, DashboardScreen(repository: DashboardRepository(api: api))),
-                    ),
+                    // لوحة المؤشرات فيها أرقام مبيعات وربح — للمدير والمالك بس،
+                    // والكاشير مايشوفش أرقام مش بتاعته (بند ٩).
+                    if (canSeeSales)
+                      _tile(
+                        context,
+                        icon: Icons.dashboard_outlined,
+                        label: tr('لوحة المؤشرات'),
+                        onTap: () => _push(context, DashboardScreen(repository: DashboardRepository(api: api))),
+                      ),
                     _tile(
                       context,
                       icon: Icons.warning_amber_rounded,
@@ -222,12 +230,14 @@ class AppSidebar extends StatelessWidget {
                   ),
                   const Divider(height: 18),
                   _sectionTitle(context, tr('الحساب')),
-                  _tile(
-                    context,
-                    icon: Icons.settings_outlined,
-                    label: tr('الإعدادات العامة'),
-                    onTap: () => _openGeneralSettings(context),
-                  ),
+                  // الإعدادات العامة للمدير والمالك بس (بند ٩).
+                  if (canSeeSales)
+                    _tile(
+                      context,
+                      icon: Icons.settings_outlined,
+                      label: tr('الإعدادات العامة'),
+                      onTap: () => _openGeneralSettings(context),
+                    ),
                   _tile(
                     context,
                     icon: Icons.person_outline_rounded,
@@ -309,7 +319,7 @@ class AppSidebar extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              isSuper ? tr('مالك عام') : tr('مستخدم صيدلية'),
+              user.roleLabel,
               style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
             ),
           ),

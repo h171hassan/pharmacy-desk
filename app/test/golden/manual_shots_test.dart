@@ -87,7 +87,7 @@ Widget _app(Widget child) => MaterialApp(
     );
 
 /// سيرفر وهمي بيرد على مسارات النسخة المحلية + التقارير + الإعدادات.
-ApiClient _api({bool setupNeeded = false, bool locked = true}) => ApiClient(
+ApiClient _api({bool setupNeeded = false, bool locked = true, String plan = 'M'}) => ApiClient(
       baseUrl: 'http://127.0.0.1:8787',
       deviceId: 'desk-1',
       tenantSlug: 'main',
@@ -105,6 +105,9 @@ ApiClient _api({bool setupNeeded = false, bool locked = true}) => ApiClient(
             'locked': locked,
             'device_code': 'DC1-ZYJ6-PN07-R9Z3-N9XQ',
             'trial': {'days_left': 14, 'days_total': 14, 'expired': false},
+            'license': plan.isEmpty
+                ? null
+                : {'plan': 'monthly', 'planCode': plan, 'planLabel': 'شهري'},
           };
         } else if (path == '/api/local/license/plans') {
           body = {
@@ -610,9 +613,8 @@ void main() {
           expiresAt: '2027-01-09',
           activations: 1,
         ),
-        version: '1.1.0 (9)',
-        installId: 'INS-7F3C-2026-9A21-4E8B-0D6C',
-        deviceCode: 'DC1-ZYJ6-PN07-R9Z3-N9XQ',
+        version: '1.1.1 (10)',
+        api: _api(locked: false, plan: ''),
       ),
       '15_license_trial',
     );
@@ -640,9 +642,8 @@ void main() {
           expiresAt: '2027-01-26',
           activations: 1,
         ),
-        version: '1.1.0 (9)',
-        installId: 'INS-7F3C-2026-9A21-4E8B-0D6C',
-        deviceCode: 'DC1-ZYJ6-PN07-R9Z3-N9XQ',
+        version: '1.1.1 (10)',
+        api: _api(locked: false, plan: 'M'),
       ),
       '23_license_monthly',
     );

@@ -74,8 +74,26 @@ export async function validateRequest(method, pathname, body, db) {
     for (const it of items) {
       if (!isObj(it)) return ERR.field('بند');
       if (!(int(it.product_id) > 0)) return ERR.field('الصنف في البند');
-      const q = num(it.qty_strips ?? it.qty);
+      // الشاشة بتبعت الكمية بالعلب (qty_boxes) زي عقد الحزمة — والواجهة القديمة
+      // كانت بتبعت qty_strips/qty. أي واحد فيهم مقبول، بس لازم يبقى رقم موجب.
+      const q = num(it.qty_strips ?? it.qty ?? it.qty_boxes);
       if (!Number.isFinite(q) || q <= 0) return ERR.positive('الكمية في البند');
+      for (const k of ['bonus_boxes', 'cost_box', 'bonus_strips']) {
+        if (it[k] === undefined || it[k] === null || it[k] === '') continue;
+        const v = num(it[k]);
+        if (!Number.isFinite(v)) return ERR.number(k === 'cost_box' ? 'سعر العلبة' : 'علب البونص');
+        if (v < 0) return ERR.number(k === 'cost_box' ? 'سعر العلبة' : 'علب البونص');
+      }
+    }
+    return null;
+  }
+
+  if (pathname === '/api/offers') {
+    if (!isObj(body)) return 'البيانات لازم تكون كائن JSON';
+    if (body.discount_percent !== undefined && body.discount_percent !== '') {
+      const d = num(body.discount_percent);
+      if (!Number.isFinite(d)) return ERR.number('نسبة الخصم');
+      if (d < 0 || d > 100) return ERR.range('نسبة الخصم', 0, 100);
     }
     return null;
   }
@@ -112,7 +130,11 @@ export async function validateRequest(method, pathname, body, db) {
       if (d < 0 || d > 100) return ERR.range('نسبة الخصم', 0, 100);
     }
     const method = String(body.payment_method || body.pay_method || '').toLowerCase();
-    const credit = ['credit', 'on_account', 'آجل', 'اجل'].includes(method) || body.on_account === true;
+    // الآجل ممكن ييجي كطريقة دفع أو كجزء مدفوع بالآجل (paid_credit) مع طريقة تانية.
+    const creditPart = num(body.paid_credit);
+    const credit = ['credit', 'on_account', 'paid_credit', 'آجل', 'اجل'].includes(method) ||
+      body.on_account === true ||
+      (Number.isFinite(creditPart) && creditPart > 0);
     if (credit) {
       const cid = int(body.customer_id);
       if (!(cid > 0)) return ERR.missing('العميل');

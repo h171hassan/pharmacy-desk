@@ -950,7 +950,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     [
                       if (u.branchName.isNotEmpty) u.branchName,
                       if (u.phone.isNotEmpty) u.phone,
-                      u.hasPin ? tr('PIN مضبوط') : tr('مفيش PIN'),
+                      u.hasPin ? tr('الرقم السري مضبوط') : tr('مفيش رقم سري'),
                       if (u.salary > 0)
                         trf('راتب {amount}', {'amount': u.salary.toStringAsFixed(0)}),
                       if (u.commissionPercent > 0)
@@ -1062,11 +1062,11 @@ class _UserSheetState extends State<_UserSheet> {
     }
     final isNew = widget.member == null;
     if (isNew && password.length < 10) {
-      setState(() => _error = tr('كلمة المرور لازم ١٠ حروف على الأقل'));
+      setState(() => _error = tr('كلمة المرور لازم ٦ حروف على الأقل'));
       return;
     }
     if (password.isNotEmpty && password.length < 10) {
-      setState(() => _error = tr('كلمة المرور لازم ١٠ حروف على الأقل'));
+      setState(() => _error = tr('كلمة المرور لازم ٦ حروف على الأقل'));
       return;
     }
     if (pin.isNotEmpty && (pin.length < 4 || pin.length > 8 || int.tryParse(pin) == null)) {
@@ -1136,7 +1136,7 @@ class _UserSheetState extends State<_UserSheet> {
                   Expanded(child: _field('commission_percent', tr('عمولة %'), keyboard: TextInputType.number)),
                 ],
               ),
-              _field('password', isNew ? tr('كلمة المرور (١٠+ حروف)') : tr('كلمة مرور جديدة (اختياري)'), obscure: true),
+              _field('password', isNew ? tr('كلمة المرور (٦+ حروف)') : tr('كلمة مرور جديدة (اختياري)'), obscure: true),
               _field('pin', tr('PIN سريع ٤-٨ أرقام (اختياري)'), keyboard: TextInputType.number),
               if (!isNew)
                 SwitchListTile(

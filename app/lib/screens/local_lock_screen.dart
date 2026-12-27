@@ -4,42 +4,17 @@ import 'package:flutter/services.dart';
 import '../app/i18n.dart';
 import '../app/theme.dart';
 import '../data/api_client.dart';
+import '../data/license_plans.dart';
 import '../data/local_license.dart';
 import '../widgets/common.dart';
-import '../widgets/device_code_card.dart';
-
-/// خطة ترخيص واحدة زي ما بتتعرض على شاشة القفل.
-class LockPlan {
-  const LockPlan({
-    required this.code,
-    required this.label,
-    required this.price,
-    required this.days,
-  });
-
-  final String code;
-  final String label;
-  final int price;
-  final int days;
-
-  bool get perpetual => days <= 0;
-
-  /// الخطط الافتراضية — بتتحدّث من السيرفر لو متاح، وبتفضل شغالة لو النت قطع.
-  /// بتتبني كل مرة عشان لو اللغة اتغيّرت الأسماء تتترجم من جديد.
-  static List<LockPlan> get defaults => [
-    LockPlan(code: 'M', label: tr('شهري'), price: 500, days: 30),
-    LockPlan(code: 'Q', label: tr('ربع سنوي'), price: 1500, days: 90),
-    LockPlan(code: 'H', label: tr('نصف سنوي'), price: 3000, days: 180),
-    LockPlan(code: 'Y', label: tr('سنوي'), price: 6000, days: 365),
-    LockPlan(code: 'P', label: tr('دائم'), price: 15000, days: 0),
-  ];
-}
 
 /// شاشة القفل/التفعيل في النسخة المحلية.
 ///
 /// بتظهر لما التجربة تخلص أو لما الجهاز يعدّي ٧ أيام من غير ما يشوف السيرفر.
-/// فيها كود الجهاز، وخطط المدة بأسعارها، وكود الطلب اللي بيتنسخ ويتقال للمالك،
-/// ومكان للمفتاح.
+///
+/// **كود واحد بس** (قرار حسن، ٢٧ ديسمبر): العميل بيختار المدة من الكروت الخمسة،
+/// والكود اللي بيتعرض بيبقى شايل الجهاز + المدة المختارة، وهو اللي بيبعته للمالك.
+/// مفيش كود جهاز منفصل ولا معرّف تثبيت على الشاشة — الاتنين داخليين للسجل بس.
 class LocalLockScreen extends StatefulWidget {
   const LocalLockScreen({
     super.key,
@@ -60,7 +35,6 @@ class LocalLockScreen extends StatefulWidget {
 
 class _LocalLockScreenState extends State<LocalLockScreen> {
   final _key = TextEditingController();
-  String _code = '';
   int _trialLeft = 0;
   bool _locked = true;
   bool _offline = false;
@@ -70,9 +44,14 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
 
   List<LockPlan> _plans = LockPlan.defaults;
   String? _selectedPlan;
-  String _requestCode = '';
+
+  /// كود الاشتراك لكل مدة: بيتجاب من السيرفر، وبيتحفظ على الجهاز كمان عشان
+  /// لو الشبكة قطعت في لحظة العرض الكود يفضل ظاهر (الكود ثابت لكل جهاز+مدة).
+  Map<String, String> _codes = const {};
   bool _requestBusy = false;
   String? _requestError;
+
+  String get _code => _codes[_selectedPlan ?? ''] ?? '';
 
   @override
   void initState() {
@@ -91,6 +70,11 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
       _loading = true;
       _error = null;
     });
+    // الأكواد المحفوظة على الجهاز بتظهر على طول، والسيرفر بيحدّثها بعد كده.
+    final cached = await LocalLicenseCache.read();
+    if (cached != null && mounted) {
+      setState(() => _codes = cached.requestCodes);
+    }
     try {
       final body = await widget.api.raw('GET', '/api/local/license');
       if (!mounted) return;
@@ -100,21 +84,18 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
       }
       final trial = (body['trial'] as Map?)?.cast<String, dynamic>();
       setState(() {
-        _code = (body['device_code'] ?? '').toString();
         _trialLeft = (trial?['days_left'] as num?)?.toInt() ?? 0;
         _locked = body['locked'] == true;
         _offline = false;
         _loading = false;
       });
       _loadPlans();
+      // لو العميل كان مختار مدة قبل كده، بنجيب كودها فورًا.
+      final selected = _selectedPlan;
+      if (selected != null) _pickPlan(_plans.firstWhere((p) => p.code == selected, orElse: () => _plans.first));
     } catch (_) {
-      // السيرفر مش راد: بنعرض آخر كود محفوظ على الجهاز عشان المالك يقدر
-      // يبعت المفتاح من مكانه من غير ما يستنى الشبكة.
-      final cached = await LocalLicenseCache.read();
       if (!mounted) return;
       setState(() {
-        _code = cached?.deviceCode ?? '';
-        _trialLeft = cached?.trialDaysLeft ?? 0;
         _locked = true;
         _offline = true;
         _loading = false;
@@ -126,32 +107,18 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
   Future<void> _loadPlans() async {
     try {
       final body = await widget.api.raw('GET', '/api/local/license/plans');
-      final list = (body['plans'] as List?) ?? const [];
-      final parsed = <LockPlan>[];
-      for (final item in list) {
-        final m = (item as Map).cast<String, dynamic>();
-        final code = (m['code'] ?? '').toString();
-        final label = (m['label'] ?? '').toString();
-        if (code.isEmpty || label.isEmpty) continue;
-        parsed.add(LockPlan(
-          code: code,
-          label: label,
-          price: (m['price'] as num?)?.toInt() ?? 0,
-          days: (m['days'] as num?)?.toInt() ?? 0,
-        ));
-      }
-      if (!mounted || parsed.isEmpty) return;
+      final parsed = LockPlan.parsePlans(body);
+      if (!mounted || parsed == null) return;
       setState(() => _plans = parsed);
     } catch (_) {
       // الافتراضي شغال.
     }
   }
 
-  /// بيطلب من السيرفر كود طلب للخطة المختارة (هاش الجهاز + الخطة جواه).
+  /// بيطلب من السيرفر كود الاشتراك للمدة المختارة (هاش الجهاز + الخطة جواه).
   Future<void> _pickPlan(LockPlan plan) async {
     setState(() {
       _selectedPlan = plan.code;
-      _requestCode = '';
       _requestError = null;
       _requestBusy = true;
     });
@@ -160,23 +127,24 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
       if (!mounted) return;
       final code = (body['request_code'] ?? '').toString();
       setState(() {
-        _requestCode = code;
-        _requestError = code.isEmpty ? tr('مش قادر أجهّز كود الطلب — جرّب تحديث حالة الترخيص.') : null;
+        if (code.isNotEmpty) _codes = {..._codes, plan.code: code};
+        _requestError = code.isEmpty ? tr('مش قادر أجهّز كود الاشتراك — جرّب تحديث حالة الترخيص.') : null;
       });
+      if (code.isNotEmpty) await LocalLicenseCache.rememberRequestCode(plan.code, code);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _requestError = tr('مش قادر أجهّز كود الطلب — جرّب تحديث حالة الترخيص.'));
+      setState(() => _requestError = tr('مش قادر أجهّز كود الاشتراك — جرّب تحديث حالة الترخيص.'));
     } finally {
       if (mounted) setState(() => _requestBusy = false);
     }
   }
 
-  Future<void> _copyRequest() async {
-    if (_requestCode.isEmpty) return;
-    await Clipboard.setData(ClipboardData(text: _requestCode));
+  Future<void> _copyCode() async {
+    if (_code.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: _code));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr('اتنسخ كود الطلب')), duration: const Duration(seconds: 2)),
+      SnackBar(content: Text(tr('اتنسخ كود الاشتراك')), duration: const Duration(seconds: 2)),
     );
   }
 
@@ -255,9 +223,14 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
     );
   }
 
-  Widget _requestCard() {
+  /// كارت الكود الوحيد: بيظهر دايمًا، وجواه كود الاشتراك للمدة المختارة.
+  Widget _codeCard() {
     final muted = PharmColors.mutedOf(context);
     final primary = PharmColors.primaryOf(context);
+    final code = _code;
+    final hint = _selectedPlan == null
+        ? tr('اختار مدة الاشتراك من الكروت اللي فوق، والكود هيظهر هنا.')
+        : tr('ابعت الكود ده للمالك، وهو يبعتلك مفتاح التفعيل بنفس المدة اللي اخترتها.');
     return Container(
       key: const ValueKey('lock-request-card'),
       width: double.infinity,
@@ -273,13 +246,13 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(tr('كود الطلب'),
+                child: Text(tr('كود الاشتراك'),
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: PharmColors.inkOf(context))),
               ),
               IconButton(
                 key: const ValueKey('lock-copy-request'),
-                tooltip: tr('نسخ كود الطلب'),
-                onPressed: _requestCode.isEmpty ? null : _copyRequest,
+                tooltip: tr('نسخ كود الاشتراك'),
+                onPressed: code.isEmpty ? null : _copyCode,
                 icon: const Icon(Icons.copy_rounded, size: 18),
               ),
             ],
@@ -291,11 +264,11 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
             )
           else
             SelectableText(
-              _requestCode.isEmpty ? '—' : _requestCode,
+              code.isEmpty ? '—' : code,
               key: const ValueKey('lock-request-code'),
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.5),
             ),
           if (_requestError != null) ...[
             const SizedBox(height: 4),
@@ -303,7 +276,7 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
           ],
           const SizedBox(height: 6),
           Text(
-            tr('ابعت الكود ده للمالك، وهو يبعتلك مفتاح التفعيل بنفس المدة اللي اخترتها.'),
+            hint,
             style: TextStyle(fontSize: 11.5, height: 1.5, color: muted),
           ),
         ],
@@ -350,19 +323,11 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else ...[
-                    DeviceCodeCard(
-                      key: const ValueKey('local-lock-device-code'),
-                      code: _code.isEmpty ? '—' : _code,
-                      hint: tr('ابعت الكود ده للمالك عشان يطلعلك مفتاح التفعيل.'),
-                    ),
-                    const SizedBox(height: 12),
-                    FieldLabel(tr('اختار مدة الترخيص')),
+                    FieldLabel(tr('اختار مدة الاشتراك')),
                     const SizedBox(height: 6),
                     for (final plan in _plans) _planTile(plan),
-                    if (_selectedPlan != null && !_offline) ...[
-                      const SizedBox(height: 4),
-                      _requestCard(),
-                    ],
+                    const SizedBox(height: 4),
+                    _codeCard(),
                   ],
                   const SizedBox(height: 10),
                   if (!_locked && _trialLeft > 0)

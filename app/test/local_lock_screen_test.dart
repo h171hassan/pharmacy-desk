@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:pharmacy_native/app/app_prefs.dart';
 import 'package:pharmacy_native/app/theme.dart';
 import 'package:pharmacy_native/data/api_client.dart';
 import 'package:pharmacy_native/screens/local_lock_screen.dart';
@@ -45,7 +44,7 @@ Widget _wrap(Widget child) => MaterialApp(
     );
 
 void main() {
-  testWidgets('شاشة القفل بتعرض كود الجهاز في مربع بزرار نسخ', (tester) async {
+  testWidgets('شاشة القفل فيها كود واحد بس — مفيش كود جهاز', (tester) async {
     var unlocked = 0;
     await tester.pumpWidget(_wrap(LocalLockScreen(
       api: _api(_server()),
@@ -53,13 +52,16 @@ void main() {
     )));
     await tester.pumpAndSettle();
 
-    expect(find.text('DC1-ZYJ6-PN07-R9Z3-N9XQ'), findsOneWidget);
-    expect(find.text('نسخ'), findsOneWidget);
+    // كود الجهاز القديم (DC1) اختفى من الشاشة (قرار حسن، ٢٧ ديسمبر).
+    expect(find.textContaining('DC1'), findsNothing);
+    // كارت الكود الوحيد موجود، وبيدي التلميح قبل ما تختار مدة.
+    expect(find.byKey(const ValueKey('lock-request-card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('lock-request-code')), findsOneWidget);
     expect(find.byKey(const ValueKey('local-lock-key')), findsOneWidget);
     expect(unlocked, 0);
   });
 
-  testWidgets('خطط المدة وكود الطلب بيظهروا ويتنسخوا', (tester) async {
+  testWidgets('خطط المدة وكود الاشتراك بيظهروا ويتنسخوا', (tester) async {
     final api = _api(MockClient((req) async {
       Map<String, dynamic> body;
       if (req.url.path == '/api/local/license') {
@@ -82,7 +84,9 @@ void main() {
           ],
         };
       } else if (req.url.path == '/api/local/license/request') {
-        body = {'ok': true, 'request_code': 'REQ1-ZYJ6-PN07-R9Z3-N9XQ-ABCD-123'};
+        // الكود ثابت لنفس (الجهاز + المدة) — نفس الكود كل مرة.
+        final plan = req.url.queryParameters['plan'] ?? 'M';
+        body = {'ok': true, 'request_code': 'REQ2-ZYJ6-PN07-R9Z3-N9XQ-$plan$plan$plan$plan'};
       } else {
         body = {'ok': true};
       }
@@ -99,12 +103,19 @@ void main() {
     }
     expect(find.text('6000 جنيه'), findsOneWidget);
 
-    // اختيار خطة بيجيب كود الطلب من السيرفر
-    expect(find.byKey(const ValueKey('lock-request-code')), findsNothing);
+    // اختيار خطة بيجيب كود الاشتراك من السيرفر
     await tester.tap(find.byKey(const ValueKey('lock-plan-Y')));
     await tester.pumpAndSettle();
-    expect(find.text('REQ1-ZYJ6-PN07-R9Z3-N9XQ-ABCD-123'), findsOneWidget);
+    expect(find.text('REQ2-ZYJ6-PN07-R9Z3-N9XQ-YYYY'), findsOneWidget);
     expect(find.byKey(const ValueKey('lock-copy-request')), findsOneWidget);
+
+    // نفس المدة تاني = نفس الكود (مش كود جديد كل مرة)
+    await tester.tap(find.byKey(const ValueKey('lock-plan-M')));
+    await tester.pumpAndSettle();
+    expect(find.text('REQ2-ZYJ6-PN07-R9Z3-N9XQ-MMMM'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lock-plan-Y')));
+    await tester.pumpAndSettle();
+    expect(find.text('REQ2-ZYJ6-PN07-R9Z3-N9XQ-YYYY'), findsOneWidget);
   });
 
   testWidgets('المفتاح الصح بيفتح، والغلط بيطلع رسالة', (tester) async {

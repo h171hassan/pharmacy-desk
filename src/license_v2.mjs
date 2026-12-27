@@ -59,45 +59,55 @@ export const V2_MESSAGE = {
 const dayIndex = (ms) => Math.floor((ms - EPOCH_MS) / DAY);
 const dayToIso = (idx) => new Date(EPOCH_MS + idx * DAY).toISOString().slice(0, 10);
 
-/// كود الطلب: REQ1 + 10 بايت هاش الجهاز + خطة (1) + nonce (2) + checksum (1)
-/// = 14 بايت = 112 بت = 23 حرف.
-export const REQ_PREFIX = 'REQ1';
-export const REQ_BYTES = 14;
+/// كود الاشتراك (REQ2): هاش الجهاز (١٠ بايت) + كود الخطة (١) + checksum (١)
+/// = ١٢ بايت = ٩٦ بت = ٢٠ حرف.
+///
+/// مفيش nonce ولا تاريخ جواه: الكود **ثابت** لنفس (الجهاز + الخطة)، فلو العميل
+/// قفل الشاشة وفتحها بعد ساعة بيلاقي نفس الكود. منع التكرار في الأداة بقى على
+/// المسلسل والسجل، مش على الكود.
+export const REQ_PREFIX = 'REQ2';
+export const REQ_BYTES = 12;
 
-function reqChecksum(bytes) {
-  const h = createHash('sha256').update(bytes.subarray(0, REQ_BYTES - 1)).digest();
+/// كود الطلب القديم (REQ1) — كان فيه nonce عشوائي ٢ بايت (١٤ بايت / ٢٣ حرف).
+/// لسه مقبول في الأداة عشان أي كود قديم اتبعت قبل التحديث يفضل يشتغل.
+export const LEGACY_REQ_PREFIX = 'REQ1';
+export const LEGACY_REQ_BYTES = 14;
+
+function reqChecksum(bytes, length = REQ_BYTES) {
+  const h = createHash('sha256').update(bytes.subarray(0, length - 1)).digest();
   return h[0];
 }
 
-export function buildRequest(deviceHashBytes, planCode, nonce = null) {
+export function buildRequest(deviceHashBytes, planCode) {
   const plan = PLANS[planCode];
   if (!plan) throw new Error('خطة غير معروفة: ' + planCode);
-  const n = nonce ?? randomBytes(2);
   const raw = Buffer.alloc(REQ_BYTES);
   deviceHashBytes.copy(raw, 0, 0, 10);
   raw[10] = planCode.charCodeAt(0);
-  raw[11] = n[0];
-  raw[12] = n[1];
-  raw[13] = reqChecksum(raw);
+  raw[11] = reqChecksum(raw);
   const text = crockfordEncode(raw);
   return REQ_PREFIX + '-' + (text.match(/.{1,4}/g) || []).join('-');
 }
 
 export function parseRequest(text) {
-  const body = String(text || '').toUpperCase().replace(/^REQ1-?/, '').replace(/[-\s]/g, '');
+  const source = String(text || '').toUpperCase().trim();
+  const legacy = /^REQ1/.test(source);
+  const length = legacy ? LEGACY_REQ_BYTES : REQ_BYTES;
+  const body = source.replace(/^REQ[12]-?/, '').replace(/[-\s]/g, '');
   const raw = crockfordDecode(body);
-  if (!raw || raw.length < REQ_BYTES) return { ok: false, error: 'كود الطلب مش مكتمل' };
-  const bytes = raw.subarray(0, REQ_BYTES);
-  if (reqChecksum(bytes) !== bytes[REQ_BYTES - 1]) return { ok: false, error: 'كود الطلب فيه غلط (checksum)' };
+  if (!raw || raw.length < length) return { ok: false, error: 'كود الاشتراك مش مكتمل' };
+  const bytes = raw.subarray(0, length);
+  if (reqChecksum(bytes, length) !== bytes[length - 1]) return { ok: false, error: 'كود الاشتراك فيه غلط (checksum)' };
   const planCode = String.fromCharCode(bytes[10]);
   const plan = PLANS[planCode];
-  if (!plan) return { ok: false, error: 'خطة غير معروفة في كود الطلب' };
+  if (!plan) return { ok: false, error: 'خطة غير معروفة في كود الاشتراك' };
   return {
     ok: true,
     deviceHash: Buffer.from(bytes.subarray(0, 10)),
     plan,
-    nonce: Buffer.from([bytes[11], bytes[12]]),
-    code: text,
+    legacy,
+    nonce: legacy ? Buffer.from([bytes[11], bytes[12]]) : null,
+    code: source,
   };
 }
 

@@ -1,0 +1,41 @@
+// زوج مفاتيح **اختبار** للـCI فقط.
+//
+// بيولّد Ed25519 جديد، بيحفظ المفتاح الخاص في /tmp (بره الريبو)، وبيبدّل
+// المفتاح العام المدموج في `src/license.mjs` **في نسخة العمل بس** عشان السيرفر
+// اللي بيشتغل في الاختبار يثق في مفاتيح الاختبار.
+//
+// ⚠️ ممنوع يتشغّل على نسخة بتتسلّم: لازم PHARMADESK_ALLOW_TEST_KEY=1، وبعد
+// التعديل ده نسخة العمل مش صالحة للتوزيع — أي بناء للتسليم لازم يطلع من main
+// من غير التعديل ده.
+import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+if (process.env.PHARMADESK_ALLOW_TEST_KEY !== '1') {
+  console.error('مرفوض: ده زوج مفاتيح اختبار. شغّله بـPHARMADESK_ALLOW_TEST_KEY=1 وفي CI بس.');
+  process.exit(2);
+}
+
+const dir = process.env.E2E_KEY_DIR || '/tmp/pharmadesk-testkey';
+mkdirSync(dir, { recursive: true });
+const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+const pub = Buffer.from(publicKey.export({ format: 'jwk' }).x, 'base64url').toString('base64');
+const seed = Buffer.from(privateKey.export({ format: 'jwk' }).d, 'base64url').toString('base64');
+writeFileSync(`${dir}/public.b64`, pub + '\n', { mode: 0o600 });
+writeFileSync(`${dir}/private.b64`, seed + '\n', { mode: 0o600 });
+
+const target = 'src/license.mjs';
+const before = readFileSync(target, 'utf8');
+const after = before.replace(/export const PUBLIC_KEY_B64 = '[^']+';/, `export const PUBLIC_KEY_B64 = '${pub}';`);
+if (after === before) {
+  console.error('ما قدرتش أبدّل المفتاح العام في', target);
+  process.exit(3);
+}
+writeFileSync(target, after);
+// فحص: المفتاح الخاص بيطابق اللي اتحط.
+const derived = createPublicKey(createPrivateKey({ key: { kty: 'OKP', crv: 'Ed25519', d: Buffer.from(seed, 'base64').toString('base64url'), x: '' }, format: 'jwk' }))
+  .export({ format: 'jwk' }).x;
+if (Buffer.from(derived, 'base64url').toString('base64') !== pub) {
+  console.error('المفتاح الخاص ما بيطابقش العام');
+  process.exit(3);
+}
+console.log(JSON.stringify({ ok: true, public_key: pub, key_dir: dir, warning: 'TEST KEY ONLY — do not ship this tree' }));

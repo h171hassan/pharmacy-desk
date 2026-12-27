@@ -141,12 +141,9 @@ class HomeScreen extends StatelessWidget {
     ),
     // التقارير فيها أرقام ربح ومصروفات المدير — الكاشير مايشوفهاش.
     _Module(tr('التقارير والجرد'), Icons.insights_outlined, 9, done: true, minRank: 3),
-    _Module(
-      tr('الإعدادات'),
-      Icons.settings_outlined,
-      10,
-      done: true,
-    ),
+    // الإعدادات فيها بيانات الصيدلية والطباعة والفريق — للمدير والمالك بس
+    // (بند ٩ في تقرير حسن: الكاشير مايشوفش الإعدادات).
+    _Module(tr('الإعدادات'), Icons.settings_outlined, 10, done: true, minRank: 3),
     _Module(tr('العروض والولاء'), Icons.local_offer_outlined, 13, done: true),
     // النسخة المحلية فرع واحد: مفيش فروع مركزية ولا تحويلات.
     _Module(tr('الأدوات والمساعدة'), Icons.build_outlined, 16, done: true),
@@ -635,7 +632,50 @@ class HomeScreen extends StatelessWidget {
             tr('اسم الجهاز'),
             settings.deviceName.isEmpty ? tr('غير محدد') : settings.deviceName,
           ),
-          _row(tr('معرّف التثبيت'), settings.installId, mono: true),
+          _rowWidget(
+            tr('معرّف التثبيت'),
+            // معرّف التثبيت بيتولد عند أول تحميل للإعدادات. على ويندوز كان
+            // بيطلع فاضي في الشاشة دي لو الكائن اللي في الإيد اتكوّن قبل
+            // التوليد، فبنقراه من التخزين لو فاضي (بند ١١ في تقرير حسن).
+            FutureBuilder<AppSettings>(
+              future: settings.installId.isEmpty ? AppSettings.load() : null,
+              builder: (context, snapshot) {
+                final id = settings.installId.isNotEmpty
+                    ? settings.installId
+                    : (snapshot.data?.installId ?? '');
+                return Text(
+                  id.isEmpty ? '—' : id,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: 'monospace',
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// نفس [_row] بس القيمة widget (لما القيمة بتيجي من قراءة غير متزامنة).
+  Widget _rowWidget(String label, Widget value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 96,
+            child: Text(
+              label,
+              style: const TextStyle(color: PharmColors.muted, fontSize: 13),
+            ),
+          ),
+          Expanded(child: value),
         ],
       ),
     );
@@ -690,21 +730,16 @@ class HomeScreen extends StatelessWidget {
           return;
         }
         if (m.phase == 1) {
-          // معرّف التثبيت بيتقري من التخزين لو الكائن اللي في الإيد فاضي —
-          // الشاشة كانت بتفتح من غير معرّف في بعض المسارات.
-          var installId = settings.installId;
-          if (installId.isEmpty) {
-            installId = (await AppSettings.load()).installId;
-          }
           if (!context.mounted) return;
+          // الشاشة بتجيب كود الاشتراك بنفسها من السيرفر (لكل مدة)، فبنسلّمها
+          // عميل الـAPI. مفيش كود جهاز ولا معرّف تثبيت بيتعرضوا (قرار حسن).
           Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => LicenseStatusScreen(
                 user: user,
                 license: license,
                 version: versionLabel,
-                installId: installId,
-                deviceCode: license?.raw['device_code']?.toString() ?? '',
+                api: api,
               ),
             ),
           );
@@ -872,6 +907,7 @@ class HomeScreen extends StatelessWidget {
 
   Widget _moduleTile(BuildContext context, _Module m) {
     return InkWell(
+      key: ValueKey('module-${m.phase}'),
       borderRadius: BorderRadius.circular(16),
       onTap: () => _openModule(context, m),
       child: Container(

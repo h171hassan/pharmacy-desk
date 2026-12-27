@@ -59,7 +59,24 @@ const Map<String, String> kEnglishStrings = {
   'الدخول بكلمة المرور بدل الـPIN': 'Use password instead of PIN',
   'الدخول بـPIN سريع': 'Use quick PIN',
 
+  'عنوان السيرفر غير صحيح. اكتبه زي 192.168.1.10:8787':
+      'Invalid server address. Type it like 192.168.1.10:8787',
+  'اكتب عنوان السيرفر الأول': 'Type the server address first',
   // ===== الترخيص: كود الطلب وخطط المدة =====
+  'كود الاشتراك': 'Subscription code',
+  'نسخ كود الاشتراك': 'Copy subscription code',
+  'اتنسخ كود الاشتراك': 'Subscription code copied',
+  'مدة الاشتراك': 'Subscription term',
+  'الحالية': 'Current',
+  'اختار مدة الاشتراك': 'Pick a subscription term',
+  'اختار مدة الاشتراك من الكروت اللي فوق، والكود هيظهر هنا.':
+      'Pick a term from the cards above and the code shows up here.',
+  'مش قادر أجهّز كود الاشتراك — جرّب تحديث حالة الترخيص.':
+      'Could not prepare the subscription code — try refreshing the license status.',
+  'ده كود الاشتراك للمدة اللي شغال عليها. ابعت الكود ده للمالك للتجديد بنفس المدة.':
+      'This is the subscription code for the term you are running. Send it to the owner to renew the same term.',
+  'الكود ده للمدة اللي اخترتها. ابعت الكود ده للمالك وهو يبعتلك مفتاح بنفس المدة.':
+      'This code is for the term you picked. Send it to the owner and he sends back a key for the same term.',
   'كود الطلب': 'Request code',
   'نسخ كود الطلب': 'Copy request code',
   'اتنسخ كود الطلب': 'Request code copied',
@@ -2255,5 +2272,11 @@ const Map<String, String> kEnglishStrings = {
   'اسم الصيدلية مطلوب': 'Pharmacy name is required',
   'بريد المالك غير صحيح': 'Owner email is not valid',
   'كلمة المرور لازم ٦ حروف أو أكثر': 'Password must be 6 characters or more',
+  'كلمة المرور لازم ٦ حروف على الأقل': 'Password must be at least 6 characters',
+  'كلمة المرور (٦+ حروف)': 'Password (6+ characters)',
+  'الرقم السري مضبوط': 'Passcode set',
+  'مفيش رقم سري': 'No passcode',
+  'الرقم السري أو كلمة سر المدير': 'Passcode or manager password',
+  'اكتب الرقم السري أو كلمة سر المدير': 'Enter the passcode or manager password',
   'الإعداد ماقبلش': 'Setup was not accepted',
 };

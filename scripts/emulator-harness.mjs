@@ -1,0 +1,152 @@
+// اختبار المحاكي (CI فقط): بيجهّز سيرفر محلي + مساعد اختبار على المنفذ 8788.
+//
+// ليه مساعد؟ عشان الاختبار اللي بيدوس على الشاشة على المحاكي يحتاج يطلّع مفتاح
+// من كود الاشتراك اللي ظهر في التطبيق. الأداة الحقيقية (`make-license.mjs`)
+// بتشتغل على جهاز المالك، فالاختبار بينادي المساعد ده (شغال على الرانر) اللي
+// بيشغّل نفس الأداة بمفتاح **اختبار** (مش مفتاح الإنتاج) ويرجّع المفتاح.
+//
+// مفيش أي حاجة هنا بتتبني أو بتتبعت للعميل — ده هارنس اختبار بس.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { start } from '../src/server.mjs';
+import { loadConfig } from '../src/env.mjs';
+import { D1 } from '../src/d1.mjs';
+
+const ROOT = process.env.E2E_ROOT || '/tmp/pd-e2e';
+const PORT = Number(process.env.E2E_PORT || 8787);
+const HELPER_PORT = Number(process.env.E2E_HELPER_PORT || 8788);
+const KEY_FILE = process.env.E2E_KEY_FILE || '/tmp/pharmadesk-testkey/private.b64';
+const REGISTER_DIR = join(ROOT, 'licenses');
+const OWNER_EMAIL = 'owner@e2e.local';
+const OWNER_PASSWORD = 'e2e-secret-123';
+
+rmSync(ROOT, { recursive: true, force: true });
+mkdirSync(join(ROOT, 'data'), { recursive: true });
+const cfgFile = join(ROOT, 'config.json');
+writeFileSync(cfgFile, JSON.stringify({ dataDir: join(ROOT, 'data'), port: PORT, host: '0.0.0.0' }));
+process.env.PHARMADESK_CONFIG = cfgFile;
+execFileSync('node', ['scripts/init-db.mjs'], { env: process.env, stdio: 'inherit' });
+
+let server = null;
+let discovery = null;
+async function startServer() {
+  const cfg = { ...loadConfig(), port: PORT, host: '0.0.0.0' };
+  const out = await start(cfg);
+  server = out.server;
+  discovery = out.discovery;
+  return out;
+}
+await startServer();
+
+const base = `http://127.0.0.1:${PORT}`;
+
+// --- أول تشغيل: إعداد الصيدلية (زي ما التطبيق بيعمل أول مرة) ---
+const setup = await fetch(`${base}/api/local/setup`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({
+    pharmacy_name: 'صيدلية الاختبار',
+    branch_name: 'الفرع الرئيسي',
+    owner_name: 'حسن',
+    email: OWNER_EMAIL,
+    password: OWNER_PASSWORD,
+    phone: '01000000000',
+  }),
+});
+console.log('setup', setup.status, (await setup.text()).slice(0, 120));
+
+// --- التجربة منتهية: تاريخ بداية قديم في القاعدة وفي الملف ---
+const cfg = loadConfig();
+const db = new D1(cfg.dbFile);
+const old = new Date(Date.now() - 20 * 86400000).toISOString();
+await db.prepare(`INSERT INTO settings(tenant_id,key,value) VALUES(1,'trial_started_at',?)
+  ON CONFLICT(tenant_id,key) DO UPDATE SET value=excluded.value`).bind(old).run();
+writeFileSync(join(cfg.dataDir, 'trial.json'), JSON.stringify({ trial_started_at: old }, null, 1));
+
+// --- صنف وتشغيلة عشان /api/products يرجّع بيانات بعد التفعيل ---
+await db.prepare(`INSERT INTO products(name,active,strips_per_box,price_box,price_strip) VALUES('أوجمنتين ١ جم',1,30,300,12)`).run();
+const prod = await db.prepare(`SELECT id FROM products LIMIT 1`).first();
+await db.prepare(`INSERT INTO batches(product_id,batch_no,expiry_date,qty_strips,cost_strip,branch_id) VALUES(?,'E2E-1','2028-01-01',120,8,1)`).bind(prod.id).run();
+
+const status = async () => {
+  const res = await fetch(`${base}/api/local/license`);
+  return { status: res.status, body: await res.json().catch(() => null) };
+};
+console.log('license state', JSON.stringify(await status()).slice(0, 200));
+
+// --- تشغيل الأداة الحقيقية بمفتاح الاختبار ---
+function issueKey(requestCode, extra = []) {
+  const out = execFileSync('node', [
+    'scripts/make-license.mjs',
+    '--request', requestCode,
+    '--pharmacy', 'صيدلية الاختبار',
+    '--key-file', KEY_FILE,
+    '--register-dir', REGISTER_DIR,
+    ...extra,
+  ], { env: process.env, encoding: 'utf8' });
+  const m = out.match(/المفتاح\s+:\s*([A-Z0-9]+)/);
+  if (!m) throw new Error('الأداة ما طلّعتش مفتاح: ' + out.slice(-400));
+  return { key: m[1], raw: out };
+}
+
+const helper = createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://127.0.0.1');
+  const send = (code, obj) => {
+    res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(obj));
+  };
+  try {
+    if (url.pathname === '/ping') return send(200, { ok: true });
+    if (url.pathname === '/status') return send(200, await status());
+    if (url.pathname === '/issue') {
+      const code = url.searchParams.get('request') || '';
+      const extra = url.searchParams.get('issued') ? ['--issued', url.searchParams.get('issued')] : [];
+      const out = issueKey(code, extra);
+      return send(200, { ok: true, key: out.key });
+    }
+    if (url.pathname === '/duplicate') {
+      // بيحاول يطلّع مفتاح بنفس المسلسل — لازم الأداة ترفض.
+      const code = url.searchParams.get('request') || '';
+      const serial = url.searchParams.get('serial') || '1';
+      try {
+        issueKey(code, ['--serial', serial]);
+        return send(200, { ok: false, rejected: false, error: 'المسلسل المكرر اتقبل!' });
+      } catch (e) {
+        const text = String(e.stdout || e.message || '');
+        return send(200, { ok: true, rejected: /مستخدم بالفعل|مكرر/.test(text), error: text.slice(-300) });
+      }
+    }
+    if (url.pathname === '/api') {
+      // بروكسي بسيط لمسارات السيرفر (عشان الاختبار يتأكد إن /api/products بيرد 200/423).
+      const path = url.searchParams.get('path') || '/api/products';
+      const r = await fetch(base + path, { headers: { cookie: String(url.searchParams.get('cookie') || '') } });
+      const text = await r.text();
+      return send(200, { status: r.status, body: text.slice(0, 400) });
+    }
+    if (url.pathname === '/restart') {
+      await new Promise((r) => server.close(r));
+      try { discovery.close(); } catch {}
+      await startServer();
+      return send(200, { ok: true, state: await status() });
+    }
+    if (url.pathname === '/expire') {
+      // مفتاح منتهي: نفس كود الاشتراك لكن بتاريخ إصدار قديم جدًا.
+      const code = url.searchParams.get('request') || '';
+      const out = issueKey(code, ['--issued', new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)]);
+      const act = await fetch(`${base}/api/local/license/activate`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ key: out.key }),
+      });
+      return send(200, { ok: true, key: out.key, activate: act.status, state: await status() });
+    }
+    return send(404, { ok: false, error: 'مسار غير معروف' });
+  } catch (e) {
+    return send(500, { ok: false, error: String(e && e.stack || e) });
+  }
+});
+helper.listen(HELPER_PORT, '0.0.0.0', () => {
+  console.log('helper on', HELPER_PORT, 'key file exists:', existsSync(KEY_FILE));
+});

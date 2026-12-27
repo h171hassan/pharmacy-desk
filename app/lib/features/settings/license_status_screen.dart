@@ -1,35 +1,253 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../app/bidi.dart';
+
 import '../../app/i18n.dart';
 
 import '../../app/theme.dart';
+import '../../data/api_client.dart';
+import '../../data/license_plans.dart';
 import '../../data/models.dart';
 import '../../widgets/common.dart';
 
-/// حالة التفعيل والدخول: الترخيص، الجهاز، والمستخدم الحالي.
-class LicenseStatusScreen extends StatelessWidget {
+/// حالة التفعيل والدخول: الترخيص، والجهاز، والمستخدم الحالي، وكود الاشتراك.
+///
+/// **كود واحد بس** (قرار حسن، ٢٧ ديسمبر): الشاشة بتعرض كود الاشتراك للمدة اللي
+/// البرنامج شغال عليها، عشان العميل يجدّد بنفس المدة من غير ما يختار من الأول.
+/// ولو عايز يغيّر المدة، بيختار من الكروت الخمسة والكود بيتحدّث مع اختياره.
+/// مفيش كود جهاز (DC1) ولا معرّف تثبيت (INS) معروضين — الاتنين داخليين للسجل.
+class LicenseStatusScreen extends StatefulWidget {
   const LicenseStatusScreen({
     super.key,
     required this.user,
     required this.license,
     required this.version,
-    this.installId = '',
-    this.deviceCode = '',
+    this.api,
   });
 
   final SessionUser user;
   final LicenseStatus? license;
   final String version;
 
-  /// معرّف التثبيت على الجهاز ده — بيتقال للمالك لو احتاج يدعمه.
-  final String installId;
+  /// عميل السيرفر — منه بنجيب الخطط وكود الاشتراك. لو مش موجود (شاشة قديمة أو
+  /// عرض بدون شبكة) الشاشة بتعرض باقي البيانات بس.
+  final ApiClient? api;
 
-  /// كود الجهاز (DC1-…) اللي أداة توليد المفاتيح بتاخده — ده اللي يتبعت للمالك.
-  final String deviceCode;
+  @override
+  State<LicenseStatusScreen> createState() => _LicenseStatusScreenState();
+}
+
+class _LicenseStatusScreenState extends State<LicenseStatusScreen> {
+  List<LockPlan> _plans = LockPlan.defaults;
+  String _planCode = '';
+  String? _selected;
+  Map<String, String> _codes = const {};
+  bool _codeBusy = false;
+  String? _codeError;
+
+  String get _code => _codes[_selected ?? ''] ?? '';
+
+  @override
+  void initState() {
+    super.initState();
+    _planCode = LockPlan.codeForKey(widget.license?.plan ?? '');
+    _selected = _planCode.isEmpty ? null : _planCode;
+    _load();
+  }
+
+  Future<void> _load() async {
+    final api = widget.api;
+    if (api == null) return;
+    // الخطة الحقيقية من السيرفر (المفتاح مصدرها) + كروت الأسعار.
+    try {
+      final body = await api.raw('GET', '/api/local/license');
+      final lic = (body['license'] as Map?)?.cast<String, dynamic>();
+      final fromServer = (lic?['planCode'] ?? '').toString();
+      if (fromServer.isNotEmpty && mounted) {
+        setState(() {
+          _planCode = fromServer;
+          _selected ??= fromServer;
+        });
+      }
+    } catch (_) {
+      // بنكمل بالخطة اللي جاية من حالة الترخيص المحفوظة.
+    }
+    try {
+      final body = await api.raw('GET', '/api/local/license/plans');
+      final parsed = LockPlan.parsePlans(body);
+      if (parsed != null && mounted) setState(() => _plans = parsed);
+    } catch (_) {
+      // الافتراضي شغال.
+    }
+    final selected = _selected;
+    if (selected != null) await _loadCode(selected);
+  }
+
+  Future<void> _loadCode(String planCode) async {
+    final api = widget.api;
+    if (api == null) return;
+    setState(() {
+      _codeError = null;
+      _codeBusy = true;
+    });
+    try {
+      final body = await api.raw('GET', '/api/local/license/request?plan=$planCode');
+      final code = (body['request_code'] ?? '').toString();
+      if (!mounted) return;
+      setState(() {
+        if (code.isNotEmpty) _codes = {..._codes, planCode: code};
+        _codeError = code.isEmpty ? tr('مش قادر أجهّز كود الاشتراك — جرّب تحديث حالة الترخيص.') : null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _codeError = tr('مش قادر أجهّز كود الاشتراك — جرّب تحديث حالة الترخيص.'));
+    } finally {
+      if (mounted) setState(() => _codeBusy = false);
+    }
+  }
+
+  Future<void> _copyCode() async {
+    if (_code.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: _code));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('اتنسخ كود الاشتراك'))),
+    );
+  }
+
+  Widget _planTile(LockPlan plan) {
+    final selected = _selected == plan.code;
+    final current = _planCode == plan.code;
+    final primary = PharmColors.primaryOf(context);
+    final muted = PharmColors.mutedOf(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        key: ValueKey('license-plan-${plan.code}'),
+        onTap: _codeBusy
+            ? null
+            : () {
+                setState(() => _selected = plan.code);
+                _loadCode(plan.code);
+              },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? primary.withValues(alpha: 0.08) : PharmColors.surfaceOf(context),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? primary : primary.withValues(alpha: 0.22),
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  size: 18, color: selected ? primary : muted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(tr(plan.label),
+                          style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                              color: PharmColors.inkOf(context))),
+                    ),
+                    if (current) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(tr('الحالية'),
+                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: primary)),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Text(
+                plan.perpetual ? tr('دائم') : trf('{days} يوم', {'days': '${plan.days}'}),
+                style: TextStyle(fontSize: 11.5, color: muted),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                trf('{price} جنيه', {'price': '${plan.price}'}),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: primary),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _codeCard() {
+    final primary = PharmColors.primaryOf(context);
+    final muted = PharmColors.mutedOf(context);
+    final hint = _selected == null
+        ? tr('اختار مدة الاشتراك من الكروت اللي فوق، والكود هيظهر هنا.')
+        : _selected == _planCode
+            ? tr('ده كود الاشتراك للمدة اللي شغال عليها. ابعت الكود ده للمالك للتجديد بنفس المدة.')
+            : tr('الكود ده للمدة اللي اخترتها. ابعت الكود ده للمالك وهو يبعتلك مفتاح بنفس المدة.');
+    return Container(
+      key: const ValueKey('license-code-card'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: PharmColors.surfaceOf(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: primary.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(tr('كود الاشتراك'),
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: PharmColors.inkOf(context))),
+              ),
+              IconButton(
+                key: const ValueKey('license-copy-code'),
+                tooltip: tr('نسخ كود الاشتراك'),
+                onPressed: _code.isEmpty ? null : _copyCode,
+                icon: const Icon(Icons.copy_rounded, size: 18),
+              ),
+            ],
+          ),
+          if (_codeBusy)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+            )
+          else
+            SelectableText(
+              _code.isEmpty ? '—' : _code,
+              key: const ValueKey('license-code'),
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+            ),
+          if (_codeError != null) ...[
+            const SizedBox(height: 4),
+            Text(_codeError!, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.error)),
+          ],
+          const SizedBox(height: 6),
+          Text(hint, style: TextStyle(fontSize: 11.5, height: 1.5, color: muted)),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final license = widget.license;
+    final user = widget.user;
     final rows = <(String, String)>[
       (tr('الصيدلية'), user.pharmacyName.isEmpty ? '—' : user.pharmacyName),
       (tr('الخطة'), license?.planLabel ?? '—'),
@@ -44,7 +262,7 @@ class LicenseStatusScreen extends StatelessWidget {
       (tr('الفرع'), user.branchList.where((b) => b.id == user.branchId).map((b) => b.name).join().isEmpty
           ? '—'
           : user.branchList.where((b) => b.id == user.branchId).map((b) => b.name).join()),
-      (tr('إصدار التطبيق'), version),
+      (tr('إصدار التطبيق'), widget.version),
     ];
     return Scaffold(
       appBar: AppBar(title: Text(tr('التفعيل والدخول'))),
@@ -87,77 +305,21 @@ class LicenseStatusScreen extends StatelessWidget {
               ],
             ),
           ),
-          if (deviceCode.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            PharmCard(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(tr('كود الجهاز (ده اللي يتبعت للمالك)'),
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                      ),
-                      IconButton(
-                        tooltip: tr('نسخ كود الجهاز'),
-                        onPressed: () async {
-                          await Clipboard.setData(ClipboardData(text: deviceCode));
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(tr('اتنسخ كود الجهاز'))),
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.copy_rounded, size: 18),
-                      ),
-                    ],
-                  ),
-                  SelectableText(bidiLtr(deviceCode),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 1)),
-                  const SizedBox(height: 4),
-                  Text(tr('ابعت الكود ده للمالك عشان يولّد مفتاح التفعيل — معرّف التثبيت تحت للسجل بس.'),
-                      style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
-                ],
-              ),
+          const SizedBox(height: 10),
+          PharmCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(tr('مدة الاشتراك'),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                const SizedBox(height: 8),
+                for (final plan in _plans) _planTile(plan),
+                const SizedBox(height: 4),
+                _codeCard(),
+              ],
             ),
-          ],
-          if (installId.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            PharmCard(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(tr('معرّف التثبيت على الجهاز'),
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                      ),
-                      IconButton(
-                        tooltip: tr('نسخ'),
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: installId));
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(SnackBar(content: Text(tr('اتنسخ معرّف التثبيت'))));
-                        },
-                        icon: const Icon(Icons.copy_rounded, size: 18),
-                      ),
-                    ],
-                  ),
-                  // معرّف كامل، مش مقصوص، وباتجاه LTR عشان الأرقام والحروف تبان صح.
-                  SelectableText(
-                    installId,
-                    textDirection: TextDirection.ltr,
-                    style: const TextStyle(fontSize: 12.5, letterSpacing: 0.3),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
           const SizedBox(height: 12),
           Text(
             tr('الجهاز مربوط بالصيدلية بمفتاح التفعيل. لتغيير الجهاز أو الصيدلية، سجّل خروج وابدأ التفعيل من جديد.'),

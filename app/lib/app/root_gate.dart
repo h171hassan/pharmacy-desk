@@ -161,8 +161,16 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   }
 
   /// بعد ما نتأكد إن السيرفر بيرد: بنحفظ عنوانه ونكمل من أول.
+  ///
+  /// العنوان بيتصلّح الأول: «127.0.0.1:8787» من غير `http://` كانت بتتحفظ زي ما
+  /// هي وكل الطلبات تفشل في صمت (بند ٨ في تقرير حسن). دلوقتي بتتحوّل لعنوان
+  /// كامل، ولو مش صالح بنرمي رسالة واضحة للشاشة.
   Future<void> _connectToServer(String url) async {
-    await _settings.saveServer(url: url);
+    final normalized = LocalConnectScreen.normalize(url);
+    if (normalized.isEmpty) {
+      throw ApiException(tr('عنوان السيرفر غير صحيح. اكتبه زي 192.168.1.10:8787'), code: 'bad_server_url');
+    }
+    await _settings.saveServer(url: normalized);
     _rebuildApi();
     await _checkLicense();
   }
@@ -586,7 +594,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     required String email,
     required String password,
   }) async {
-    final url = serverUrl.trim();
+    final url = LocalConnectScreen.normalize(serverUrl);
     if (url.isEmpty) {
       throw ApiException(tr('أدخل عنوان السيرفر'), code: 'server_url_required');
     }
@@ -762,6 +770,7 @@ class _BootErrorScreen extends StatefulWidget {
 class _BootErrorScreenState extends State<_BootErrorScreen> {
   late final _url = TextEditingController(text: widget.initialUrl);
   bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -770,11 +779,27 @@ class _BootErrorScreenState extends State<_BootErrorScreen> {
   }
 
   Future<void> _connect() async {
-    final url = _url.text.trim();
-    if (url.isEmpty) return;
-    setState(() => _busy = true);
+    final raw = _url.text.trim();
+    if (raw.isEmpty) {
+      setState(() => _error = tr('اكتب عنوان السيرفر الأول'));
+      return;
+    }
+    // «192.168.1.10:8787» من غير http:// لازم تشتغل زيها زي العنوان الكامل.
+    final url = LocalConnectScreen.normalize(raw);
+    if (url.isEmpty) {
+      setState(() => _error = tr('عنوان السيرفر غير صحيح. اكتبه زي 192.168.1.10:8787'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await widget.onManualUrl(url);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = trf('حصل خطأ غير متوقع: {error}', {'error': e}));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -819,6 +844,14 @@ class _BootErrorScreenState extends State<_BootErrorScreen> {
                 keyboardType: TextInputType.url,
                 decoration: const InputDecoration(hintText: '192.168.1.10:8787'),
               ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.error),
+                ),
+              ],
               const SizedBox(height: 12),
               PrimaryButton(
                 label: tr('اتصال'),

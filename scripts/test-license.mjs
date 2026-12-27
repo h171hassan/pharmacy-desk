@@ -1,6 +1,8 @@
 // PHL1 conformance against the license team's vectors + trial/lock behaviour.
 import { readFileSync } from 'node:fs';
-import { deviceCodeFromFingerprint, verifyLicense, RESULT, LicenseStore } from '../src/license.mjs';
+import { createHash } from 'node:crypto';
+import { deviceCodeFromFingerprint, verifyLicense, deviceHash, crockfordEncode, RESULT, LicenseStore } from '../src/license.mjs';
+import { buildRequest, parseRequest } from '../src/license_v2.mjs';
 import { D1 } from '../src/d1.mjs';
 import { loadConfig } from '../src/env.mjs';
 
@@ -29,6 +31,35 @@ for (const v of vectors.vectors) {
 const good = vectors.vectors[0];
 const tampered = good.license.slice(0, 20) + (good.license[20] === 'A' ? 'B' : 'A') + good.license.slice(21);
 ok('tampered key rejected', verifyLicense(tampered, good.fingerprint_string).code !== RESULT.OK, 'accepted a tampered key');
+
+// --- كود الاشتراك REQ2: كود واحد ثابت لكل (جهاز + مدة) ----------------------
+const reqFp = 'WINDOWS|MG=11111111-2222-3333-4444-555555555555|local';
+const reqHash = deviceHash(reqFp);
+const reqM1 = buildRequest(reqHash, 'M');
+const reqM2 = buildRequest(reqHash, 'M');
+ok('REQ2 بادئة وطول ٢٠ حرف', /^REQ2-([0-9A-Z]{4}-){4}[0-9A-Z]{4}$/.test(reqM1), reqM1);
+ok('REQ2 ثابت لنفس (الجهاز + المدة)', reqM1 === reqM2, `${reqM1} != ${reqM2}`);
+ok('REQ2 بيختلف مع المدة', reqM1 !== buildRequest(reqHash, 'Y'));
+ok('REQ2 بيختلف مع الجهاز', reqM1 !== buildRequest(deviceHash(reqFp + 'x'), 'M'));
+const parsedReq = parseRequest(reqM1);
+ok('REQ2 بيتقرا والخطة جواه', parsedReq.ok === true && parsedReq.plan.code === 'M', JSON.stringify(parsedReq).slice(0, 120));
+ok('REQ2 بيرجّع نفس هاش الجهاز', parsedReq.ok && parsedReq.deviceHash.equals(reqHash));
+// نعدّل حرف في وسط الكود (مش آخر حرف — آخر حرف فيه بتات حشو).
+const flipAt = 8;
+const badReq = reqM1.slice(0, flipAt) + (reqM1[flipAt] === 'A' ? 'B' : 'A') + reqM1.slice(flipAt + 1);
+ok('REQ2 متلاعب فيه مرفوض', parseRequest(badReq).ok === false, badReq);
+
+// كود قديم REQ1 (فيه nonce) لازم يفضل مقبول في الأداة.
+const legacy = Buffer.alloc(14);
+reqHash.copy(legacy, 0, 0, 10);
+legacy[10] = 'Q'.charCodeAt(0);
+legacy[11] = 0x12;
+legacy[12] = 0x34;
+const legacySum = createHash('sha256').update(legacy.subarray(0, 13)).digest()[0];
+legacy[13] = legacySum;
+const legacyCode = 'REQ1-' + (crockfordEncode(legacy).match(/.{1,4}/g) || []).join('-');
+const legacyParsed = parseRequest(legacyCode);
+ok('كود REQ1 القديم لسه مقبول', legacyParsed.ok === true && legacyParsed.plan.code === 'Q' && legacyParsed.legacy === true, JSON.stringify(legacyParsed).slice(0, 120));
 
 // trial + lock
 const cfg = loadConfig();

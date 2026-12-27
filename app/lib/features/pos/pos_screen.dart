@@ -1754,7 +1754,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 textDirection: TextDirection.ltr,
                 keyboardType: TextInputType.number,
                 autofocus: true,
-                decoration: InputDecoration(labelText: tr('PIN أو كلمة سر المدير')),
+                decoration: InputDecoration(labelText: tr('الرقم السري أو كلمة سر المدير')),
               ),
               if (error != null)
                 Padding(
@@ -1770,7 +1770,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             onPressed: () {
               final value = pin.text.trim();
               if (value.isEmpty) {
-                error = tr('اكتب PIN أو كلمة سر المدير');
+                error = tr('اكتب الرقم السري أو كلمة سر المدير');
                 return;
               }
               Navigator.pop(ctx, true);

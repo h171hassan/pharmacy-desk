@@ -70,7 +70,7 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.1.1';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -414,33 +414,10 @@ export async function start(cfg = loadConfig()) {
         return json({ ok: true, install_id: ins, device_code: row.device_code });
       }
       // --- مسارات محلية بسيطة مش موجودة في حزمة السحابة -------------------
-      // الحضور: تسجيل دخول/خروج الموظف وقائمة اليوم.
-      if (url.pathname === '/api/attendance/clock' && req.method === 'POST') {
-        if (!(await requireAuth(req, res))) return;
-        const chunksA = [];
-        for await (const c of req) chunksA.push(c);
-        let bA = {};
-        try { bA = JSON.parse(Buffer.concat(chunksA).toString('utf8') || '{}'); } catch {}
-        const kind = String(bA.type || bA.kind || 'in').toLowerCase();
-        const me = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(String(bA.email || '')).first().catch(() => null);
-        const uid = Number(bA.user_id || me?.id || 0);
-        if (!(uid > 0)) return json({ ok: false, error: 'محتاج المستخدم' }, 400);
-        const today = new Date().toISOString().slice(0, 10);
-        const now = new Date().toISOString();
-        if (kind === 'out') {
-          await env.DB.prepare(`UPDATE attendance SET clock_out=? WHERE user_id=? AND work_date=?`).bind(now, uid, today).run();
-        } else {
-          await env.DB.prepare(`INSERT INTO attendance(user_id,branch_id,work_date,clock_in)
-            VALUES(?,?,?,?) ON CONFLICT(user_id,work_date) DO NOTHING`).bind(uid, bA.branch_id || 1, today, now).run();
-        }
-        const row = await env.DB.prepare('SELECT * FROM attendance WHERE user_id=? AND work_date=?').bind(uid, today).first().catch(() => null);
-        return json({ ok: true, row });
-      }
-      if (url.pathname === '/api/attendance' && req.method === 'GET') {
-        if (!(await requireAuth(req, res))) return;
-        const rows = (await env.DB.prepare(`SELECT a.*,u.name FROM attendance a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.work_date DESC, a.id DESC LIMIT 200`).all()).results || [];
-        return json({ ok: true, rows });
-      }
+      // الحضور والانصراف: **مش** بنعمل شيم محلي هنا. الحزمة عندها المسار الصح
+      // (/api/attendance/clock) اللي بيسجل للمستخدم اللي داخل بجلسته وبيتحقق من
+      // الـPIN بتاعه. الشيم القديم كان بيقبل user_id/email من الجسم، فكان أي حد
+      // يسجل حضور غيره، والكاشير (اللي داخل بالـPIN في جلسة مؤقتة) كان ياخد 400.
       // الإشعارات: النسخة المحلية مفيهاش إشعارات دفع، بس الجدول موجود —
       // بنرجّع اللي فيه بدل 404 عشان الشاشة ما تقعش على طريق مسدود.
       if (url.pathname === '/api/notifications' && req.method === 'GET') {
@@ -466,16 +443,13 @@ export async function start(cfg = loadConfig()) {
           : [];
         return json({ ok: true, alternatives: rows });
       }
-      // الجرد: قائمة وأحدث جرد مفتوح.
+      // الجرد: قائمة الجردات. بدء الجرد واعتماده في الحزمة (بيبني البنود من
+      // التشغيلات وبيسجل حركة المخزون بالفرق) — الشيم القديم كان بيعمل جرد فاضي
+      // للمالك بس، فالمدير كان ياخد 403 والبنود تفضل صفر.
       if (url.pathname === '/api/stocktakes' && req.method === 'GET') {
         if (!(await requireAuth(req, res))) return;
         const rows = (await env.DB.prepare(`SELECT * FROM stocktakes ORDER BY id DESC LIMIT 100`).all()).results || [];
         return json({ ok: true, rows });
-      }
-      if (url.pathname === '/api/stocktake/start' && req.method === 'POST') {
-        if (!(await requireOwner(req, res))) return;
-        const r = await env.DB.prepare(`INSERT INTO stocktakes(status,created_by,branch_id) VALUES('open',1,1)`).run();
-        return json({ ok: true, id: r.meta?.last_row_id || r.lastInsertRowid || 0 });
       }
       // قفل الترخيص على السيرفر: بعد ما التجربة تخلص (أو لو ساعة السيرفر رجعت
       // لورا) كل مسارات البيانات بترفض — على كل جهاز، حتى لو حد ندى الـAPI

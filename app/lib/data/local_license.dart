@@ -13,13 +13,20 @@ class LocalLicenseState {
     this.deviceCode = '',
     this.trialDaysLeft = 0,
     this.keyPrefix = '',
+    this.requestCodes = const {},
   });
 
   final bool licensed;
   final DateTime? verifiedAt;
+
+  /// كود الجهاز (DC1) — **داخلي**: مش بيتعرض في أي شاشة، بيتحفظ للسجل بس.
   final String deviceCode;
   final int trialDaysLeft;
   final String keyPrefix;
+
+  /// كود الاشتراك لكل مدة (`M`/`Q`/`H`/`Y`/`P` → REQ2-…).
+  /// الكود ثابت لنفس (الجهاز + المدة)، فبيتحفظ عشان يفضل ظاهر لو الشبكة قطعت.
+  final Map<String, String> requestCodes;
 
   static const int maxOfflineDays = 7;
 
@@ -47,6 +54,7 @@ class LocalLicenseState {
         'device_code': deviceCode,
         'trial_days_left': trialDaysLeft,
         'key_prefix': keyPrefix,
+        'request_codes': requestCodes,
       };
 
   static LocalLicenseState fromJson(Map<String, dynamic> json) => LocalLicenseState(
@@ -55,6 +63,10 @@ class LocalLicenseState {
         deviceCode: (json['device_code'] ?? '').toString(),
         trialDaysLeft: (json['trial_days_left'] as num?)?.toInt() ?? 0,
         keyPrefix: (json['key_prefix'] ?? '').toString(),
+        requestCodes: {
+          for (final e in ((json['request_codes'] as Map?) ?? const {}).entries)
+            e.key.toString(): e.value.toString(),
+        },
       );
 }
 
@@ -88,6 +100,8 @@ class LocalLicenseCache {
     final license = (body['license'] as Map?)?.cast<String, dynamic>();
     final trial = (body['trial'] as Map?)?.cast<String, dynamic>();
     final key = (license?['code'] ?? '').toString();
+    // أكواد الاشتراك المحفوظة بتفضل زي ما هي — الرد ده مش بيجيبها.
+    final previous = await read(prefs);
     await save(
       LocalLicenseState(
         licensed: body['licensed'] == true,
@@ -95,6 +109,30 @@ class LocalLicenseCache {
         deviceCode: (body['device_code'] ?? '').toString(),
         trialDaysLeft: (trial?['days_left'] as num?)?.toInt() ?? 0,
         keyPrefix: key.isEmpty ? '' : (key.length > 12 ? key.substring(0, 12) : key),
+        requestCodes: previous?.requestCodes ?? const {},
+      ),
+      prefs,
+    );
+  }
+
+  /// بيحفظ كود الاشتراك لمدة معيّنة عشان يفضل ظاهر من غير سيرفر.
+  static Future<void> rememberRequestCode(
+    String planCode,
+    String code, [
+    SharedPreferences? prefs,
+  ]) async {
+    if (planCode.isEmpty || code.isEmpty) return;
+    final current = await read(prefs);
+    final codes = <String, String>{...(current?.requestCodes ?? const {})};
+    codes[planCode] = code;
+    await save(
+      LocalLicenseState(
+        licensed: current?.licensed ?? false,
+        verifiedAt: current?.verifiedAt,
+        deviceCode: current?.deviceCode ?? '',
+        trialDaysLeft: current?.trialDaysLeft ?? 0,
+        keyPrefix: current?.keyPrefix ?? '',
+        requestCodes: codes,
       ),
       prefs,
     );

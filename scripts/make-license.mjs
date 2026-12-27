@@ -8,7 +8,7 @@
 //
 // الاستخدام:
 //   node scripts/make-license.mjs                       # وضع تفاعلي (بيسأل ويطلّع مفتاح)
-//   node scripts/make-license.mjs --request REQ1-XXXX-… --pharmacy "صيدلية النور"
+//   node scripts/make-license.mjs --request REQ2-XXXX-… --pharmacy "صيدلية النور"
 //   node scripts/make-license.mjs --device-code DC1-… --plan M --pharmacy "…"
 //   node scripts/make-license.mjs --install-id INS-… --server http://127.0.0.1:8787 --plan Y --pharmacy "…"
 //   node scripts/make-license.mjs --list                # كل المفاتيح اللي اتطلعت
@@ -98,7 +98,7 @@ function saveRegister(reg) {
 }
 
 const CSV_HEADERS = [
-  'المسلسل', 'الصيدلية', 'الخطة', 'السعر', 'كود الجهاز', 'معرّف التثبيت',
+  'المسلسل', 'الصيدلية', 'الخطة', 'السعر', 'كود الجهاز', 'كود الاشتراك', 'معرّف التثبيت',
   'تاريخ الإصدار', 'تاريخ الانتهاء', 'دائم', 'nonce', 'المفتاح',
 ];
 
@@ -111,7 +111,7 @@ function toCsv(entries) {
   const lines = [CSV_HEADERS.join(',')];
   for (const e of entries) {
     lines.push([
-      e.serial, e.pharmacy, e.planLabel, e.price, e.deviceCode, e.installId || '',
+      e.serial, e.pharmacy, e.planLabel, e.price, e.deviceCode, e.requestCode || '', e.installId || '',
       e.issuedAt, e.expiresAt || 'دائم', e.perpetual ? 'نعم' : 'لا', e.nonce, e.key,
     ].map(csvCell).join(','));
   }
@@ -121,7 +121,7 @@ function toCsv(entries) {
 const nextSerial = (reg) => reg.entries.reduce((max, e) => Math.max(max, Number(e.serial) || 0), 0) + 1;
 
 // ---------------------------------------------------------------- إصدار مفتاح
-function issue({ pharmacy, planCode, hashBytes, installId = null, note = '' }) {
+function issue({ pharmacy, planCode, hashBytes, installId = null, note = '', requestCode = '' }) {
   const plan = PLANS[planCode];
   if (!plan) {
     console.error('خطة غير معروفة. المتاح:', Object.keys(PLANS).join(' / '));
@@ -189,6 +189,7 @@ function issue({ pharmacy, planCode, hashBytes, installId = null, note = '' }) {
     price: plan.price,
     deviceCode: deviceCodeOf(hashBytes),
     deviceHash: hashBytes.toString('hex'),
+    requestCode: requestCode || buildRequest(hashBytes, planCode),
     installId,
     issuedAt: issuedAt.toISOString().slice(0, 10),
     expiresAt: expiresAt ? expiresAt.toISOString().slice(0, 10) : null,
@@ -217,7 +218,8 @@ function issue({ pharmacy, planCode, hashBytes, installId = null, note = '' }) {
   console.log('  الصيدلية    :', entry.pharmacy);
   console.log('  المسلسل     :', serial);
   console.log('  الخطة       :', plan.label, '—', plan.price, 'جنيه');
-  console.log('  كود الجهاز  :', entry.deviceCode);
+  console.log('  كود الاشتراك:', entry.requestCode);
+  console.log('  كود الجهاز  :', entry.deviceCode, '(داخلي للسجل)');
   if (installId) console.log('  معرّف التثبيت:', installId);
   console.log('  الإصدار     :', entry.issuedAt);
   console.log('  الانتهاء    :', entry.perpetual ? 'دائم' : entry.expiresAt + ' (آخر اليوم)');
@@ -238,10 +240,10 @@ function cmdList() {
     console.log('المكان:', REGISTER_JSON);
     return;
   }
-  console.log('المسلسل | الصيدلية | الخطة | السعر | الانتهاء | كود الجهاز');
+  console.log('المسلسل | الصيدلية | الخطة | السعر | الانتهاء | كود الاشتراك');
   console.log('-'.repeat(90));
   for (const e of reg.entries) {
-    console.log([e.serial, e.pharmacy, e.planLabel, e.price, e.perpetual ? 'دائم' : e.expiresAt, e.deviceCode].join(' | '));
+    console.log([e.serial, e.pharmacy, e.planLabel, e.price, e.perpetual ? 'دائم' : e.expiresAt, e.requestCode || e.deviceCode].join(' | '));
   }
   console.log('-'.repeat(90));
   console.log('الإجمالي:', reg.entries.length, 'مفتاح —', reg.entries.reduce((s, e) => s + (Number(e.price) || 0), 0), 'جنيه');
@@ -250,7 +252,7 @@ function cmdList() {
 function cmdFind(query) {
   const q = String(query || '').toLowerCase();
   const reg = loadRegister();
-  const hits = reg.entries.filter((e) => [e.pharmacy, e.deviceCode, e.serial, e.key, e.installId, e.expiresAt]
+  const hits = reg.entries.filter((e) => [e.pharmacy, e.deviceCode, e.requestCode, e.serial, e.key, e.installId, e.expiresAt]
     .filter(Boolean).some((v) => String(v).toLowerCase().includes(q)));
   if (!hits.length) {
     console.log('مفيش نتائج لـ:', query);
@@ -261,7 +263,8 @@ function cmdFind(query) {
     console.log('  المسلسل     :', e.serial);
     console.log('  الصيدلية    :', e.pharmacy);
     console.log('  الخطة       :', e.planLabel, '—', e.price, 'جنيه');
-    console.log('  كود الجهاز  :', e.deviceCode);
+    console.log('  كود الاشتراك:', e.requestCode || '—');
+    console.log('  كود الجهاز  :', e.deviceCode, '(داخلي)');
     console.log('  الإصدار     :', e.issuedAt, '→', e.perpetual ? 'دائم' : e.expiresAt);
     console.log('  المفتاح     :', e.key);
     if (e.note) console.log('  ملاحظة      :', e.note);
@@ -337,9 +340,10 @@ async function interactive() {
     let planCode = null;
     let hash = null;
     let deviceText = '';
+    let usedRequest = '';
     while (!hash) {
-      deviceText = (await ask('  كود الطلب (REQ1-…) أو كود الجهاز (DC1-…): ')).trim();
-      if (/^REQ1/i.test(deviceText)) {
+      deviceText = (await ask('  كود الاشتراك (REQ2-…) أو كود الجهاز (DC1-…): ')).trim();
+      if (/^REQ[12]/i.test(deviceText)) {
         const req = parseRequest(deviceText);
         if (!req.ok) {
           console.log('  ✗', req.error);
@@ -347,10 +351,11 @@ async function interactive() {
         }
         hash = req.deviceHash;
         planCode = req.plan.code;
-        console.log('  ✓ كود الطلب سليم — الخطة المطلوبة:', req.plan.label, '—', req.plan.price, 'جنيه');
+        usedRequest = req.code;
+        console.log('  ✓ كود الاشتراك سليم — الخطة المطلوبة:', req.plan.label, '—', req.plan.price, 'جنيه');
       } else {
         hash = hashFromDeviceCode(deviceText);
-        if (!hash) console.log('  ✗ الكود مش مظبوط. لازم يبدأ بـREQ1 أو DC1.');
+        if (!hash) console.log('  ✗ الكود مش مظبوط. لازم يبدأ بـREQ2 (أو REQ1 القديم) أو DC1.');
       }
     }
     if (!planCode) {
@@ -368,7 +373,7 @@ async function interactive() {
     }
     const note = (await ask('  ملاحظة (اختياري): ')).trim();
     rl?.close();
-    issue({ pharmacy, planCode, hashBytes: hash, installId: arg('install-id') || null, note });
+    issue({ pharmacy, planCode, hashBytes: hash, installId: arg('install-id') || null, note, requestCode: usedRequest });
   } finally {
     rl?.close();
   }
@@ -382,8 +387,8 @@ const fpArg = arg('fingerprint');
 
 if (has('help') || has('h')) {
   console.log('node scripts/make-license.mjs                # وضع تفاعلي');
-  console.log('  --request REQ1-…            إصدار مفتاح من كود طلب (الخطة جواه)');
-  console.log('  --device-code DC1-…         كود الجهاز من شاشة الترخيص');
+  console.log('  --request REQ2-…            إصدار مفتاح من كود الاشتراك (الخطة جواه)');
+  console.log('  --device-code DC1-…         كود الجهاز (للطوارئ — الكود الداخلي مش معروض للعميل)');
   console.log('  --install-id INS-… --server http://host:8787');
   console.log('  --fingerprint "WINDOWS|…"   البصمة الخام');
   console.log('  --plan M|Q|H|Y|P            الخطة (لو مفيش كود طلب)');
@@ -416,18 +421,20 @@ if (!anyAction || has('interactive')) {
 }
 
 let hashBytes = await resolveDevice({ deviceCodeArg, installIdArg, serverArg: arg('server'), fpArg });
+let usedRequestCli = '';
 let planCode = arg('plan') ? String(arg('plan')).toUpperCase() : null;
 
 if (requestArg) {
   const req = parseRequest(requestArg);
   if (!req.ok) {
-    console.error('كود الطلب مش مظبوط:', req.error);
+    console.error('كود الاشتراك مش مظبوط:', req.error);
     process.exit(2);
   }
   hashBytes = req.deviceHash;
   planCode = planCode || req.plan.code;
+  usedRequestCli = req.code;
 } else if (!hashBytes) {
-  console.error('محتاج --request REQ1-… أو --device-code DC1-XXXX-XXXX-XXXX-XXXX (اللي على شاشة القفل/الترخيص)،');
+  console.error('محتاج --request REQ2-… (كود الاشتراك اللي على شاشة القفل/الترخيص) أو --device-code DC1-… (طوارئ)،');
   console.error('أو --install-id INS-… مع --server، أو --fingerprint للنص الخام. أو شغّل الأداة بدون وسائط للوضع التفاعلي.');
   process.exit(2);
 }
@@ -443,4 +450,5 @@ issue({
   hashBytes,
   installId: installIdArg || null,
   note: arg('note') || '',
+  requestCode: usedRequestCli,
 });
