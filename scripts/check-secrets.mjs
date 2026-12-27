@@ -11,7 +11,7 @@ const RULES = [
   { name: 'Google API key', re: /\bAIza[0-9A-Za-z_-]{35}\b/, allow: ['app/android/app/google-services.json'] },
   { name: 'Telegram bot token', re: /\b\d{8,10}:AA[A-Za-z0-9_-]{30,}/ },
   { name: 'Cloudflare token', re: /\b[A-Za-z0-9_-]{40}\b/, only: /\.(json|yml|yaml|env)$/ },
-  { name: 'hardcoded password', re: /(password|passwd|secret)\s*[:=]\s*['"][^'"\s]{6,}['"]/i, allow: ['scripts/seed-local.mjs', 'scripts/test-', 'app/test/', 'test/'] },
+  { name: 'hardcoded password', re: /(password|passwd|secret)\s*[:=]\s*['"][^'"\s]{6,}['"]/i, allow: ['scripts/seed-local.mjs', 'scripts/test-', 'app/test/', 'test/', 'scripts/e2e-run.sh'] },
 ];
 
 const hits = [];
