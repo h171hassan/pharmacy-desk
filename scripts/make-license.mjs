@@ -40,16 +40,31 @@ function privateKey() {
   return createPrivateKey({ key: { kty: 'OKP', crv: 'Ed25519', d: seed.toString('base64url'), x: '' }, format: 'jwk' });
 }
 
-/// كود الجهاز (DC1-XXXX-…) → بصمة الجهاز. الكود مش كفاية عشان نبني منه
-/// الهاش (الهاش ١٠ بايت والكود منه)، فبنقبل البصمة نفسها كمان.
-function fingerprintFromArgs() {
-  const fp = arg('fingerprint');
-  if (fp) return fp;
-  console.error('محتاج --fingerprint (نص البصمة زي WINDOWS|MG=...|local) — كود الجهاز لوحده مش كفاية لتوليد المفتاح.');
-  process.exit(2);
+/// كود الجهاز (DC1-XXXX-XXXX-XXXX-XXXX) هو نفسه الهاش بتاع البصمة
+/// (١٦ حرف × ٥ بت = ٨٠ بت = ١٠ بايت)، فبنفكّه وبنبني بيه المفتاح من غير ما
+/// نطلب من العميل يبعت البصمة الخام.
+function hashFromDeviceCode(text) {
+  const body = String(text || '').toUpperCase().replace(/^DC1-?/, '').replace(/[-\s]/g, '');
+  const bytes = crockfordDecode(body);
+  if (!bytes || bytes.length !== 10) return null;
+  return bytes;
 }
 
-const fingerprint = fingerprintFromArgs();
+const deviceCodeArg = arg('device-code');
+const fpArg = arg('fingerprint');
+let devHash;
+if (deviceCodeArg) {
+  devHash = hashFromDeviceCode(deviceCodeArg);
+  if (!devHash) {
+    console.error('كود الجهاز مش مظبوط. الصيغة: DC1-XXXX-XXXX-XXXX-XXXX (١٦ حرف).');
+    process.exit(2);
+  }
+} else if (fpArg) {
+  devHash = deviceHash(fpArg);
+} else {
+  console.error('محتاج --device-code DC1-XXXX-XXXX-XXXX-XXXX (اللي على شاشة القفل) أو --fingerprint للنص الخام.');
+  process.exit(2);
+}
 const serial = Number(arg('serial') || 1);
 const issuedOn = new Date(arg('issued') || Date.now());
 const daysSinceEpoch = Math.floor((issuedOn.getTime() - Date.UTC(2020, 0, 1)) / 86400000);
@@ -61,7 +76,7 @@ payload[4] = FORMAT_VERSION;
 payload[5] = FLAG_PERPETUAL | FLAG_LOCAL;
 payload[6] = (daysSinceEpoch >> 8) & 0xff;
 payload[7] = daysSinceEpoch & 0xff;
-deviceHash(fingerprint).copy(payload, 8);
+devHash.copy(payload, 8);
 payload[18] = (serial >> 16) & 0xff;
 payload[19] = (serial >> 8) & 0xff;
 payload[20] = serial & 0xff;
@@ -79,7 +94,7 @@ if (derived !== embedded) {
 const sig = edSign(null, payload, key);
 const raw = Buffer.concat([payload, sig]);
 const text = crockfordEncode(raw);
-console.log('device_code :', 'DC1-' + (crockfordEncode(deviceHash(fingerprint)).match(/.{1,4}/g) || []).join('-'));
+console.log('device_code :', 'DC1-' + (crockfordEncode(devHash).match(/.{1,4}/g) || []).join('-'));
 console.log('serial      :', serial);
 console.log('license     :', text);
 console.log('pretty      :', (text.match(/.{1,8}/g) || []).join('-'));

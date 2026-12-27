@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 
-export const PUBLIC_KEY_B64 = '6BAoQuR50JTGhYS9EcLOlACmX9h+fzro9pZ2y4/Ewy0=';
+export const PUBLIC_KEY_B64 = 'Ok4GoB+BgK8k1IBA5A8G78cKP/X3PtzJ83rDp1gxuTA=';
 const PAYLOAD_LEN = 21;
 const SIG_LEN = 64;
 const TOTAL_LEN = 85;

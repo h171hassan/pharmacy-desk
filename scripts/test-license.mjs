@@ -17,9 +17,12 @@ for (const v of vectors.vectors) {
     const code = deviceCodeFromFingerprint(v.fingerprint_string);
     ok(`device code ${v.name}`, code === v.device_code, `${code} != ${v.device_code}`);
   }
-  const check = verifyLicense(v.license, v.fingerprint_string || 'WINDOWS|MG=somebody-else|local');
+  // مفتاح «جهاز تاني» لازم يتجرّب على بصمة مش بصمته، وإلا هيعدّي صح.
+  const refFp = vectors.vectors[0].fingerprint_string;
+  const fpToUse = v.expected_reason === 'DEVICE_MISMATCH' ? refFp : (v.fingerprint_string || refFp);
+  const check = verifyLicense(v.license, fpToUse);
   if (v.expected === 'VALID') ok(`verify ${v.name}`, check.code === RESULT.OK, check.code);
-  else ok(`reject ${v.name} (${v.expected_reason})`, check.code === RESULT.DEVICE_MISMATCH, check.code);
+  else ok(`reject ${v.name} (${v.expected_reason})`, check.code === (v.expected_reason || RESULT.DEVICE_MISMATCH), check.code);
 }
 
 // tampered key: flip one character
