@@ -655,6 +655,9 @@ const Map<String, String> kEnglishStrings = {
   'المخزون والتحويلات': 'Stock & transfers',
   'المخزون والنواقص': 'Stock & shortages',
   'سيرفر الصيدلية': 'Pharmacy server',
+  'معرّف التثبيت على الجهاز': 'Install ID on this device',
+  'نسخ': 'Copy',
+  'اتنسخ معرّف التثبيت': 'Install ID copied',
   'النسخة المحلية بتشتغل بحساب الصيدلية': 'The local edition runs on the pharmacy account',
   'مفيش واجهة منصة هنا. سجّل الخروج وادخل بحساب الصيدلية اللي اتعمل وقت الإعداد.':
       'There is no platform console here. Log out and sign in with the pharmacy account created during setup.',

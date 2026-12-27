@@ -290,7 +290,11 @@ export async function start(cfg = loadConfig()) {
             // اسم الصيدلية الحقيقي من الإعداد — مش اسم ثابت.
             client_name: (await env.DB.prepare('SELECT name FROM tenants WHERE id=1').first().catch(() => null))?.name || 'صيدلية محلية',
             plan: st.licensed ? 'local' : 'trial',
-            expires_at: '',
+            // تاريخ انتهاء التجربة الحقيقي — مش «دائم» مع خطة تجريبية.
+            expires_at: st.licensed
+              ? ''
+              : new Date(Date.now() + Math.max(0, Number(st.trial.days_left) || 0) * 86400000)
+                  .toISOString().slice(0, 10),
             days_left: st.trial.days_left,
             max_branches: 0,
             max_users: 0,

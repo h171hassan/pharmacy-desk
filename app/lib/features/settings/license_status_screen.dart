@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../app/i18n.dart';
 
 import '../../app/theme.dart';
@@ -7,11 +8,20 @@ import '../../widgets/common.dart';
 
 /// حالة التفعيل والدخول: الترخيص، الجهاز، والمستخدم الحالي.
 class LicenseStatusScreen extends StatelessWidget {
-  const LicenseStatusScreen({super.key, required this.user, required this.license, required this.version});
+  const LicenseStatusScreen({
+    super.key,
+    required this.user,
+    required this.license,
+    required this.version,
+    this.installId = '',
+  });
 
   final SessionUser user;
   final LicenseStatus? license;
   final String version;
+
+  /// معرّف التثبيت على الجهاز ده — بيتقال للمالك لو احتاج يدعمه.
+  final String installId;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +82,40 @@ class LicenseStatusScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (installId.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            PharmCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(tr('معرّف التثبيت على الجهاز'),
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                      ),
+                      IconButton(
+                        tooltip: tr('نسخ'),
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: installId));
+                          ScaffoldMessenger.of(context)
+                              .showSnackBar(SnackBar(content: Text(tr('اتنسخ معرّف التثبيت'))));
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                      ),
+                    ],
+                  ),
+                  // معرّف كامل، مش مقصوص، وباتجاه LTR عشان الأرقام والحروف تبان صح.
+                  SelectableText(
+                    installId,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontSize: 12.5, letterSpacing: 0.3),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Text(
             tr('الجهاز مربوط بالصيدلية بمفتاح التفعيل. لتغيير الجهاز أو الصيدلية، سجّل خروج وابدأ التفعيل من جديد.'),
