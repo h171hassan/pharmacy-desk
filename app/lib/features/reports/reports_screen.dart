@@ -331,7 +331,33 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
               accent: true),
   ];
 
+  /// بند ٦ من تقرير حسن: التلات أرقام (ربح البيع / مجمل الأستاذ / صافي
+  /// الأستاذ) بتطلع مختلفة وده صح — لازم التعريف بالعربي والفرق متفسر هنا،
+  /// مش في ملحوظة إنجليزي جوه رد السيرفر.
+  Widget _profitExplainer(ReportData d) {
+    final net = _ledgerNet ?? d.net;
+    return _section(tr('الربح — الفرق بين التلات أرقام'), [
+      _kv(
+          tr('ربح البيع: سعر البنود ناقص التكلفة، الضريبة جوه السعر، قبل أي مصروف'),
+          _money(d.grossProfit)),
+      _kv(
+          tr('مجمل الربح من دفتر الأستاذ: بعد خصومات الفواتير، وقبل المصروفات'),
+          _money(d.profitLedger ?? d.grossProfit)),
+      _kv(
+          tr('صافي الربح من دفتر الأستاذ: بعد كل المصروفات وتكلفة البضاعة'),
+          net == null ? tr('مش متاح') : _money(net),
+          bold: true),
+      const SizedBox(height: 6),
+      Text(
+        tr('الفرق بين ربح البيع ومجمل الربح هو خصومات الفواتير، والفرق بين مجمل الربح وصافي الربح هو المصروفات وتكلفة البضاعة المسجلة في دفتر الأستاذ. الأرقام مش المفروض تتساوى: ربح البيع لتقييم تسعير الأصناف، ومجمل الربح لمتابعة الربح التشغيلي، وصافي الربح للحساب المحاسبي.'),
+        style: TextStyle(fontSize: 12, height: 1.5, color: PharmColors.mutedOf(context)),
+      ),
+    ], empty: '');
+  }
+
   List<Widget> _reportSections(ReportData d) => [
+      const SizedBox(height: 10),
+      _profitExplainer(d),
       const SizedBox(height: 10),
       // الضريبة والتقريب وخصم العروض — نفس أرقام السيرفر بالظبط.
       _taxLine(d),

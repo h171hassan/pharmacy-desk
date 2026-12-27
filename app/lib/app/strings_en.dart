@@ -2412,4 +2412,10 @@ const Map<String, String> kEnglishStrings = {
   'الرقم السري أو كلمة سر المدير': 'Passcode or manager password',
   'اكتب الرقم السري أو كلمة سر المدير': 'Enter the passcode or manager password',
   'الإعداد ماقبلش': 'Setup was not accepted',
+  'الربح — الفرق بين التلات أرقام': 'Profit — the difference between the three figures',
+  'ربح البيع: سعر البنود ناقص التكلفة، الضريبة جوه السعر، قبل أي مصروف': 'Sales margin: item price minus cost, tax still inside the price, before any expense',
+  'مجمل الربح من دفتر الأستاذ: بعد خصومات الفواتير، وقبل المصروفات': 'Gross profit from the ledger: after invoice discounts, before expenses',
+  'صافي الربح من دفتر الأستاذ: بعد كل المصروفات وتكلفة البضاعة': 'Net profit from the ledger: after all expenses and cost of goods',
+  'الفرق بين ربح البيع ومجمل الربح هو خصومات الفواتير، والفرق بين مجمل الربح وصافي الربح هو المصروفات وتكلفة البضاعة المسجلة في دفتر الأستاذ. الأرقام مش المفروض تتساوى: ربح البيع لتقييم تسعير الأصناف، ومجمل الربح لمتابعة الربح التشغيلي، وصافي الربح للحساب المحاسبي.': 'The gap between the sales margin and gross profit is invoice discounts; the gap between gross profit and net profit is expenses and the cost of goods recorded in the ledger. The figures are not meant to match: the sales margin prices the items, gross profit tracks operating profit, net profit is the accounting figure.',
+  'مش متاح': 'Not available',
 };
