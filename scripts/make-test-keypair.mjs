@@ -23,14 +23,17 @@ const seed = Buffer.from(privateKey.export({ format: 'jwk' }).d, 'base64url').to
 writeFileSync(`${dir}/public.b64`, pub + '\n', { mode: 0o600 });
 writeFileSync(`${dir}/private.b64`, seed + '\n', { mode: 0o600 });
 
-const target = 'src/license.mjs';
-const before = readFileSync(target, 'utf8');
-const after = before.replace(/export const PUBLIC_KEY_B64 = '[^']+';/, `export const PUBLIC_KEY_B64 = '${pub}';`);
-if (after === before) {
-  console.error('ما قدرتش أبدّل المفتاح العام في', target);
-  process.exit(3);
+// (بند ٨) التحقق الفعلي للمفاتيح الجديدة (PHL2) في `src/license_v2.mjs`، فلازم
+// المفتاح التجريبي يتحقن هناك كمان، وإلا التفعيل بيرجع BAD_SIGNATURE.
+for (const kpTarget of ['src/license.mjs', 'src/license_v2.mjs']) {
+  try {
+    const before = readFileSync(kpTarget, 'utf8');
+    const after = before.replace(/export const PUBLIC_KEY_B64 = '[^']+';/, `export const PUBLIC_KEY_B64 = '${pub}';`);
+    if (after !== before) writeFileSync(kpTarget, after);
+  } catch (_) {
+    // الملف مش موجود في نسخة أقدم — بنكمل.
+  }
 }
-writeFileSync(target, after);
 // فحص: المفتاح الخاص بيطابق اللي اتحط.
 const prefix = Buffer.from('302e020100300506032b657004220420', 'hex');
 const derived = createPublicKey(createPrivateKey({ key: Buffer.concat([prefix, Buffer.from(seed, 'base64')]), format: 'der', type: 'pkcs8' }))

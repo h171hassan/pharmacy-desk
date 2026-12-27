@@ -311,7 +311,10 @@ export class LicenseStore {
       if (v2.code === V2_RESULT.EXPIRED) {
         return { ok: false, code: v2.code, error: V2_MESSAGE[v2.code] };
       }
-      return { ok: false, code: check.code, error: RESULT_MESSAGE[check.code] };
+      const v2IsKey = v2.code && v2.code !== V2_RESULT.BAD_MAGIC && v2.code !== V2_RESULT.BAD_LENGTH;
+      return v2IsKey
+        ? { ok: false, code: v2.code, error: V2_MESSAGE[v2.code] || RESULT_MESSAGE[check.code] }
+        : { ok: false, code: check.code, error: RESULT_MESSAGE[check.code] };
     }
     await this.saveLicenseKey(normalizeKey(text));
     return { ok: true, ...(await this.status(fingerprint)) };

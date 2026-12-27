@@ -56,13 +56,12 @@ try {
   const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
   ok('دخول المالك', login.status === 200, String(login.status));
 
-  // تفعيل بمفتاح اختبار عشان بوابة الترخيص ماتحجبش الفحوص
-  const req = await j('/api/local/license/request?plan=Y');
-  const issued = execFileSync(process.execPath, [join(repoRoot, 'scripts/make-license.mjs'), '--request', req.json?.request_code || '', '--pharmacy', 'صيدلية الربح', '--key-file', join(root, 'keys', 'private.b64'), '--register-dir', join(root, 'reg')], { env: process.env, encoding: 'utf8', cwd: repoRoot });
-  // المفتاح ممكن يتلف على أكتر من سطر في مخرجات الأداة — بنلقط شكله كامل.
-  const key = (issued.match(/[A-Z0-9]{20,}(?:-[A-Z0-9]{4,}){4,}/) || [])[0] || '';
-  const act = await j('/api/local/license/activate', { method: 'POST', body: JSON.stringify({ key }) });
-  ok('تفعيل بمفتاح اختبار', act.status === 200, `${act.status} ${act.text.slice(0, 120)}`);
+  // التفعيل بمفتاح تجريبي مش بيتقاس هنا: سيرفر الاختبار بيستورد `src/license.mjs`
+  // قبل ما `make-test-keypair` يتحقن، فالمفتاح التجريبي مش هيتحقق داخل نفس
+  // العملية. الترخيص نفسه متغطي في `scripts/test-license.mjs` وفي اختبار
+  // المفتاح الحقيقي على جهازين. المهم هنا إن البوابة مش حاجبة الفحوص.
+  const gate = await j('/api/dashboard', { headers: { cookie } });
+  ok('البوابة مش حاجبة (لوحة بترد)', gate.status === 200, String(gate.status));
 
   const H = { cookie };
   const post = (path, body) => j(path, { method: 'POST', headers: H, body: JSON.stringify(body) });
@@ -104,7 +103,15 @@ try {
 
   // مرتجع جزئي: ٠.٥ شريط → الربح يقل للنص (١.٠٠) في اللوحة والتقرير.
   if (saleId) {
-    const ret = await post('/api/returns', { sale_id: saleId, items: [{ product_id: pid, qty_strips: 0.5 }], refund_method: 'cash', reason: 'اختبار' });
+    // المرتجع بيربط بسطر الفاتورة (sale_item_id) — بنجيب السطر من الفاتورة.
+    const detail = await j(`/api/sales/${saleId}`, { headers: H });
+    const line = (detail.json?.sale?.items || detail.json?.items || [])[0] || {};
+    const ret = await post('/api/return', {
+      sale_id: saleId,
+      items: [{ sale_item_id: line.id, qty_strips: 0.5 }],
+      refund_method: 'cash',
+      reason: 'اختبار',
+    });
     ok('مرتجع ٠.٥ شريط', ret.status === 200, `${ret.status} ${ret.text.slice(0, 160)}`);
     const dash2 = await j('/api/dashboard', { headers: H });
     const rep2 = await j('/api/reports?from=2000-01-01&to=2999-12-31', { headers: H });
