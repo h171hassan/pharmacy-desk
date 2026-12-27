@@ -222,6 +222,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
+                        tooltip: tr('إغلاق'),
                         icon: Icon(Icons.close_rounded, color: PharmColors.mutedOf(context)),
                         onPressed: () {
                           _search.clear();

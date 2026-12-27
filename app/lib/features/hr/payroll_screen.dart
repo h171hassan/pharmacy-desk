@@ -317,13 +317,19 @@ class _PayrollScreenState extends State<PayrollScreen> {
                   ],
                   Row(
                     children: [
-                      IconButton(onPressed: () => _shiftMonth(-1), icon: const Icon(Icons.chevron_right)),
+                      IconButton(
+                          tooltip: tr('الشهر السابق'),
+                          onPressed: () => _shiftMonth(-1),
+                          icon: const Icon(Icons.chevron_right)),
                       Expanded(
                         child: Text(trf('شهر {period}', {'period': _period}),
                             textAlign: TextAlign.center,
                             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                       ),
-                      IconButton(onPressed: () => _shiftMonth(1), icon: const Icon(Icons.chevron_left)),
+                      IconButton(
+                          tooltip: tr('الشهر التالي'),
+                          onPressed: () => _shiftMonth(1),
+                          icon: const Icon(Icons.chevron_left)),
                     ],
                   ),
                   const SizedBox(height: 6),

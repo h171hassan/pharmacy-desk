@@ -118,7 +118,12 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
           indicatorColor: Colors.white,
           tabs: [Tab(text: tr('الوردية')), Tab(text: tr('المصروفات'))],
         ),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
+        actions: [
+          IconButton(
+              tooltip: tr('تحديث'),
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded))
+        ],
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: PharmColors.primaryOf(context)))

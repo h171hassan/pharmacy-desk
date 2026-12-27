@@ -158,6 +158,7 @@ class _OpeningBalancesScreenState extends State<OpeningBalancesScreen> {
           title: Text(tr('الأرصدة الافتتاحية')),
           actions: [
             IconButton(
+                tooltip: tr('تحديث'),
                 onPressed: _loading ? null : () => _load(),
                 icon: const Icon(Icons.refresh_rounded)),
           ],

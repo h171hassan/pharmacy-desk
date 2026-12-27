@@ -178,6 +178,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
             Text(item.amount.toStringAsFixed(2),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
             IconButton(
+              tooltip: tr('حذف'),
               onPressed: _busy ? null : () => _removeItem(item),
               icon: const Icon(Icons.delete_outline, size: 18),
             ),

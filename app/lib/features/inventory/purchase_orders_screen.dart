@@ -413,6 +413,7 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
               children: [
                 Expanded(child: Text(line.productName, style: const TextStyle(fontSize: 13))),
                 IconButton(
+                  tooltip: tr('حذف'),
                   onPressed: () => setState(() => _lines.removeAt(index)),
                   icon: Icon(Icons.delete_outline, size: 18, color: PharmColors.dangerOf(context)),
                 ),

@@ -551,6 +551,9 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                   labelText: tr('كلمة المرور الحالية لتغيير البريد'),
                   prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
+                    tooltip: _obscureCurrent
+                        ? tr('إظهار كلمة المرور')
+                        : tr('إخفاء كلمة المرور'),
                     onPressed: () =>
                         setState(() => _obscureCurrent = !_obscureCurrent),
                     icon: Icon(
@@ -631,6 +634,9 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
             labelText: tr('كلمة المرور الحالية'),
             prefixIcon: const Icon(Icons.lock_outline_rounded),
             suffixIcon: IconButton(
+              tooltip: _obscureCurrent
+                  ? tr('إظهار كلمة المرور')
+                  : tr('إخفاء كلمة المرور'),
               onPressed: () =>
                   setState(() => _obscureCurrent = !_obscureCurrent),
               icon: Icon(
@@ -649,6 +655,9 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
             labelText: tr('كلمة المرور الجديدة'),
             prefixIcon: const Icon(Icons.lock_reset_rounded),
             suffixIcon: IconButton(
+              tooltip: _obscureNew
+                  ? tr('إظهار كلمة المرور')
+                  : tr('إخفاء كلمة المرور'),
               onPressed: () => setState(() => _obscureNew = !_obscureNew),
               icon: Icon(
                 _obscureNew

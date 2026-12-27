@@ -91,7 +91,12 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('الفواتير والمرتجعات')),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
+        actions: [
+          IconButton(
+              tooltip: tr('تحديث'),
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded))
+        ],
       ),
       body: Column(
         children: [

@@ -252,7 +252,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
             Expanded(
                 child: Text(trf('حضور اليوم ({date})', {'date': today}),
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
-            IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+            IconButton(tooltip: tr('تحديث'), onPressed: _load, icon: const Icon(Icons.refresh)),
           ],
         ),
         const SizedBox(height: 6),
@@ -473,7 +473,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
                   }),
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
             ),
-            IconButton(onPressed: _absenceBusy ? null : _loadAbsences, icon: const Icon(Icons.refresh)),
+            IconButton(
+                tooltip: tr('تحديث'),
+                onPressed: _absenceBusy ? null : _loadAbsences,
+                icon: const Icon(Icons.refresh)),
           ],
         ),
         const SizedBox(height: 6),

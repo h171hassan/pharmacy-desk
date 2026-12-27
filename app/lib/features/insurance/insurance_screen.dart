@@ -82,7 +82,12 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
             Tab(text: tr('المراقبة')),
           ],
         ),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
+        actions: [
+          IconButton(
+              tooltip: tr('تحديث'),
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded))
+        ],
       ),
       // الإضافة من دور «صيدلي» وطالع.
       floatingActionButton: roleAtLeast(widget.role, 'pharmacist')

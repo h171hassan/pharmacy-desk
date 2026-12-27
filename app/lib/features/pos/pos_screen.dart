@@ -1262,6 +1262,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                       child: Text(tr('استكمال')),
                     ),
                     IconButton(
+                      tooltip: tr('حذف'),
                       icon: Icon(Icons.delete_outline, color: PharmColors.dangerOf(context)),
                       onPressed: () async {
                         await widget.sales.cancelHeld((row['id'] as num).toInt());
@@ -1433,6 +1434,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                               ),
                             ),
                             IconButton(
+                              tooltip: tr('تقليل الكمية'),
                               onPressed: () => setState(() =>
                                   _cart = _cart.updateQty(line.productId, line.unit, line.qty - 1)),
                               icon: Icon(Icons.remove_circle_outline, color: PharmColors.mutedOf(context)),
@@ -1446,6 +1448,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                               ),
                             ),
                             IconButton(
+                              tooltip: tr('زيادة الكمية'),
                               onPressed: () => setState(() =>
                                   _cart = _cart.updateQty(line.productId, line.unit, line.qty + 1)),
                               icon: Icon(Icons.add_circle_outline, color: PharmColors.primaryOf(context)),

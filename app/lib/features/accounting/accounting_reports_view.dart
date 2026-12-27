@@ -188,7 +188,10 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
                   child: Text('${tr('إلى')} ${_date(_to)}', style: const TextStyle(fontSize: 11.5)),
                 ),
                 const Spacer(),
-                IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded, size: 20)),
+                IconButton(
+                tooltip: tr('تحديث'),
+                onPressed: _load,
+                icon: const Icon(Icons.refresh_rounded, size: 20)),
               ],
             ),
           ),
@@ -204,6 +207,7 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
                       labelText: tr('كود الحساب'),
                       isDense: true,
                       suffixIcon: IconButton(
+                        tooltip: tr('بحث'),
                         onPressed: () {
                           setState(() => _accountCode = _codeCtrl.text.trim());
                           _load();

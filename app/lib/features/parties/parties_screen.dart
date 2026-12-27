@@ -63,7 +63,12 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
           indicatorColor: Colors.white,
           tabs: [Tab(text: tr('العملاء')), Tab(text: tr('الموردون'))],
         ),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
+        actions: [
+          IconButton(
+              tooltip: tr('تحديث'),
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded))
+        ],
       ),
       body: Column(
         children: [
@@ -247,11 +252,13 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
               Row(
                 children: [
                   IconButton(
+                    tooltip: tr('تعديل'),
                     visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.edit_outlined, size: 18, color: PharmColors.mutedOf(context)),
                     onPressed: onEdit,
                   ),
                   IconButton(
+                    tooltip: tr('الدفعات'),
                     visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.payments_outlined, size: 18, color: PharmColors.primaryOf(context)),
                     onPressed: onPay,

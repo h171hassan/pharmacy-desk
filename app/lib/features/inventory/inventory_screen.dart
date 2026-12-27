@@ -103,7 +103,12 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
             Tab(text: tr('النواقص')),
           ],
         ),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
+        actions: [
+          IconButton(
+              tooltip: tr('تحديث'),
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded))
+        ],
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: PharmColors.primaryOf(context)))

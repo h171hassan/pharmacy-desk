@@ -150,7 +150,12 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(tr('سجل التدقيق')),
-          actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
+          actions: [
+            IconButton(
+                tooltip: tr('تحديث'),
+                onPressed: _load,
+                icon: const Icon(Icons.refresh_rounded))
+          ],
         ),
         body: Column(
           children: [
