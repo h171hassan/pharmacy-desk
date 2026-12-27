@@ -117,7 +117,7 @@ ApiClient _api({bool setupNeeded = false, bool locked = true, String plan = 'M'}
         } else if (path == '/api/local/maintenance/overview') {
           body = {
             'ok': true,
-            'version': '1.2.0',
+            'version': '1.2.1',
             'edition': 'local',
             'pharmacy': 'صيدلية النور',
             'counts': {'products': 412, 'customers': 186, 'users': 4, 'sales_today': 27, 'sales_total': 5128},
@@ -396,7 +396,7 @@ MaintenanceApi _maint() => MaintenanceApi(
       httpClient: MockClient((req) async {
         final body = {
           'ok': true,
-          'version': '1.2.0',
+          'version': '1.2.1',
           'edition': 'local',
           'pharmacy': 'صيدلية النور',
           'counts': {'products': 412, 'customers': 186, 'users': 4, 'sales_today': 27, 'sales_total': 5128},
@@ -667,7 +667,7 @@ void main() {
           expiresAt: '2027-01-09',
           activations: 1,
         ),
-        version: '1.2.0 (12)',
+        version: '1.2.1 (13)',
         api: _api(locked: false, plan: ''),
       ),
       '15_license_trial',
@@ -696,7 +696,7 @@ void main() {
           expiresAt: '2027-01-26',
           activations: 1,
         ),
-        version: '1.2.0 (12)',
+        version: '1.2.1 (13)',
         api: _api(locked: false, plan: 'M'),
       ),
       '23_license_monthly',
