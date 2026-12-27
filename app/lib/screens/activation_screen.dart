@@ -490,12 +490,22 @@ class _ActivationScreenState extends State<ActivationScreen> {
   /// بحث على الشبكة المحلية عن سيرفر PharmaDesk (UDP 47801).
   Future<void> _discoverServer() async {
     setState(() => _discovering = true);
-    final found = await ServerDiscovery.find();
+    DiscoveredServer? found;
+    String? failure;
+    try {
+      found = await ServerDiscovery.find();
+    } catch (e) {
+      // أي خطأ في فتح منفذ البحث (مثل SocketException 10013 على ويندوز) لازم
+      // يفك الزرار ويقول للمستخدم يعمل إيه — مش يفضل لافف للأبد.
+      failure = e.toString();
+    }
     if (!mounted) return;
     setState(() => _discovering = false);
     if (found == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(tr('مفيش سيرفر رد على الشبكة. اتأكد إن جهاز الكاشير شغال على نفس الواي فاي.')),
+        content: Text(failure == null
+            ? tr('مفيش سيرفر رد على الشبكة. اتأكد إن جهاز الكاشير شغال على نفس الواي فاي، أو اكتب عنوانه تحت.')
+            : tr('مش قادر أدوّر على الشبكة على الجهاز ده. اكتب عنوان جهاز الكاشير تحت (زي 192.168.1.10:8787).')),
       ));
       return;
     }

@@ -67,8 +67,12 @@ class ServerDiscovery {
       return null;
     } finally {
       timer?.cancel();
-      await sub?.cancel();
-      socket?.close();
+      try {
+        await sub?.cancel();
+      } catch (_) {}
+      try {
+        socket?.close();
+      } catch (_) {}
     }
   }
 }
