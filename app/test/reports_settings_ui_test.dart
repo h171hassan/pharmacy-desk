@@ -186,6 +186,12 @@ void main() {
 
     expect(find.text('بيانات الصيدلية'), findsOneWidget);
     expect(find.text('الضرائب والفواتير'), findsOneWidget);
+    // الشاشة بقت أطول (اسم كل حقل فوقه) — بنمرّر للقسم قبل ما نتأكد منه.
+    await tester.scrollUntilVisible(
+      find.text('صلاحيات الأدوار (من الإعدادات)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('صلاحيات الأدوار (من الإعدادات)'), findsOneWidget);
     expect(find.text('Test: صيدلية اختبار'), findsOneWidget);
 

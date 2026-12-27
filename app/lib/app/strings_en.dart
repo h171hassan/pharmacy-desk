@@ -1035,7 +1035,7 @@ const Map<String, String> kEnglishStrings = {
   'اقفل': 'Close',
   'كمّل الإعداد': 'Continue setup',
   'البيانات اللي كتبتها هتضيع وترجع تبدأ من الأول.': 'What you typed will be lost and setup starts over.',
-'تقفل الإعداد؟': 'Close setup?',
+  'تقفل الإعداد؟': 'Close setup?',
   'الإيرادات ناقص المصروفات من قيود دفتر الأستاذ — مش رقم ربح البيع في لوحة المؤشرات': 'Revenue minus expenses from ledger entries, not the sales-profit figure on the dashboard',
   'الدفعات': 'Payments',
   'زيادة الكمية': 'Increase quantity',
