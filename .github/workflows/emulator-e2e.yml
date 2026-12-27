@@ -54,7 +54,7 @@ jobs:
         working-directory: app
         run: flutter pub get
 
-      - name: المحاكي: تفعيل + شاشة الترخيص + القفل عند الانتهاء
+      - name: "المحاكي — تفعيل + شاشة الترخيص + القفل عند الانتهاء"
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
