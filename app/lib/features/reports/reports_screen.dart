@@ -197,8 +197,18 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           ),
         ActionChip(
           avatar: const Icon(Icons.date_range, size: 18),
-          // اتجاه LTR مقصود: التواريخ والفاصل لازم يفضلوا بالترتيب ده في واجهة عربي.
-          label: Text(dateRange(_from, _to), textDirection: TextDirection.ltr),
+          // تاريخين منفصلين بكلمة «إلى» بدل سهم: السهم مش موجود في خط Tajawal،
+          // ولما التاريخين يبقوا في نص واحد مع كلمة عربي بيتقلب ترتيبهم.
+          // كل تاريخ في Text لوحده جوه صف باتجاه LTR = الترتيب مضمون.
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            textDirection: TextDirection.ltr,
+            children: [
+              Text(bidiLtr(_from)),
+              Text(' ${tr('إلى')} '),
+              Text(bidiLtr(_to)),
+            ],
+          ),
           onPressed: _pickRange,
         ),
       ],
