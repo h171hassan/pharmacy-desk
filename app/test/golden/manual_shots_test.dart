@@ -597,7 +597,7 @@ void main() {
           expiresAt: '2027-01-09',
           activations: 1,
         ),
-        version: '1.0.6 (6)',
+        version: '1.0.7 (7)',
         installId: 'INS-7F3C-2026-9A21-4E8B-0D6C',
       ),
       '15_license_trial',

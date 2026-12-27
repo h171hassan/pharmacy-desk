@@ -70,7 +70,7 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.0.6';
+export const VERSION = '1.0.7';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -369,6 +369,70 @@ export async function start(cfg = loadConfig()) {
       if (BLOCKED.some((re) => re.test(url.pathname))) {
         res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
         return res.end(JSON.stringify({ ok: false, code: 'not_in_local_edition', error: 'المسار ده مش موجود في النسخة المحلية' }));
+      }
+      // --- مسارات محلية بسيطة مش موجودة في حزمة السحابة -------------------
+      // الحضور: تسجيل دخول/خروج الموظف وقائمة اليوم.
+      if (url.pathname === '/api/attendance/clock' && req.method === 'POST') {
+        if (!(await requireAuth(req, res))) return;
+        const chunksA = [];
+        for await (const c of req) chunksA.push(c);
+        let bA = {};
+        try { bA = JSON.parse(Buffer.concat(chunksA).toString('utf8') || '{}'); } catch {}
+        const kind = String(bA.type || bA.kind || 'in').toLowerCase();
+        const me = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(String(bA.email || '')).first().catch(() => null);
+        const uid = Number(bA.user_id || me?.id || 0);
+        if (!(uid > 0)) return json({ ok: false, error: 'محتاج المستخدم' }, 400);
+        const today = new Date().toISOString().slice(0, 10);
+        const now = new Date().toISOString();
+        if (kind === 'out') {
+          await env.DB.prepare(`UPDATE attendance SET clock_out=? WHERE user_id=? AND work_date=?`).bind(now, uid, today).run();
+        } else {
+          await env.DB.prepare(`INSERT INTO attendance(user_id,branch_id,work_date,clock_in)
+            VALUES(?,?,?,?) ON CONFLICT(user_id,work_date) DO NOTHING`).bind(uid, bA.branch_id || 1, today, now).run();
+        }
+        const row = await env.DB.prepare('SELECT * FROM attendance WHERE user_id=? AND work_date=?').bind(uid, today).first().catch(() => null);
+        return json({ ok: true, row });
+      }
+      if (url.pathname === '/api/attendance' && req.method === 'GET') {
+        if (!(await requireAuth(req, res))) return;
+        const rows = (await env.DB.prepare(`SELECT a.*,u.name FROM attendance a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.work_date DESC, a.id DESC LIMIT 200`).all()).results || [];
+        return json({ ok: true, rows });
+      }
+      // الإشعارات: النسخة المحلية مفيهاش إشعارات دفع، بس الجدول موجود —
+      // بنرجّع اللي فيه بدل 404 عشان الشاشة ما تقعش على طريق مسدود.
+      if (url.pathname === '/api/notifications' && req.method === 'GET') {
+        if (!(await requireAuth(req, res))) return;
+        const rows = (await env.DB.prepare(`SELECT * FROM notifications ORDER BY id DESC LIMIT 100`).all()).results || [];
+        return json({ ok: true, rows, unread: rows.filter((r) => !r.is_read).length });
+      }
+      if (url.pathname === '/api/notifications/read' && req.method === 'POST') {
+        if (!(await requireAuth(req, res))) return;
+        await env.DB.prepare('UPDATE notifications SET is_read=1').run();
+        return json({ ok: true });
+      }
+      // البدائل: أصناف بنفس المادة الفعالة (كانت 404 على شاشة تفاصيل الصنف).
+      const altM = url.pathname.match(/^\/api\/products\/(\d+)\/alternatives$/);
+      if (altM && req.method === 'GET') {
+        if (!(await requireAuth(req, res))) return;
+        const pid = Number(altM[1]);
+        const prd = await env.DB.prepare('SELECT active_ingredient FROM products WHERE id=?').bind(pid).first().catch(() => null);
+        const ing = String(prd?.active_ingredient || '').trim();
+        const rows = ing
+          ? (await env.DB.prepare(`SELECT id,name,active_ingredient,price_box,price_strip,active FROM products
+              WHERE active_ingredient=? AND id<>? AND COALESCE(active,1)=1 ORDER BY name LIMIT 50`).bind(ing, pid).all()).results || []
+          : [];
+        return json({ ok: true, alternatives: rows });
+      }
+      // الجرد: قائمة وأحدث جرد مفتوح.
+      if (url.pathname === '/api/stocktakes' && req.method === 'GET') {
+        if (!(await requireAuth(req, res))) return;
+        const rows = (await env.DB.prepare(`SELECT * FROM stocktakes ORDER BY id DESC LIMIT 100`).all()).results || [];
+        return json({ ok: true, rows });
+      }
+      if (url.pathname === '/api/stocktake/start' && req.method === 'POST') {
+        if (!(await requireOwner(req, res))) return;
+        const r = await env.DB.prepare(`INSERT INTO stocktakes(status,created_by,branch_id) VALUES('open',1,1)`).run();
+        return json({ ok: true, id: r.meta?.last_row_id || r.lastInsertRowid || 0 });
       }
       // قفل الترخيص على السيرفر: بعد ما التجربة تخلص (أو لو ساعة السيرفر رجعت
       // لورا) كل مسارات البيانات بترفض — على كل جهاز، حتى لو حد ندى الـAPI

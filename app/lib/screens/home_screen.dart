@@ -33,7 +33,6 @@ import '../features/insurance/insurance_screen.dart';
 import '../data/party_repository.dart';
 import '../data/delivery_repository.dart';
 import '../features/delivery/online_orders_screen.dart';
-import '../features/delivery/rx_requests_screen.dart';
 import '../features/marketing/offers_screen.dart';
 import '../features/complaints/complaints_screen.dart';
 import '../features/central/central_branches_screen.dart';
@@ -140,7 +139,8 @@ class HomeScreen extends StatelessWidget {
       8,
       done: true,
     ),
-    _Module(tr('التقارير والجرد'), Icons.insights_outlined, 9, done: true),
+    // التقارير فيها أرقام ربح ومصروفات المدير — الكاشير مايشوفهاش.
+    _Module(tr('التقارير والجرد'), Icons.insights_outlined, 9, done: true, minRank: 3),
     _Module(
       tr('الإعدادات'),
       Icons.settings_outlined,
@@ -150,14 +150,8 @@ class HomeScreen extends StatelessWidget {
     _Module(tr('العروض والولاء'), Icons.local_offer_outlined, 13, done: true),
     // النسخة المحلية فرع واحد: مفيش فروع مركزية ولا تحويلات.
     _Module(tr('الأدوات والمساعدة'), Icons.build_outlined, 16, done: true),
-    // الروشتات: صيدلي ومدير ومالك بس — نفس شرط الموقع (`TABMIN.rx = 2`).
-    _Module(
-      tr('الروشتات'),
-      Icons.description_outlined,
-      12,
-      done: true,
-      minRank: 2,
-    ),
+    // الروشتات اتشالت من القائمة: مسارها سحابي ومقفول في النسخة المحلية،
+    // فكانت بتفتح على «مسار مش موجود» — مفيش زرار يوصل لطريق مسدود.
   ];
 
   /// رتب الأدوار زي الموقع: كاشير ١، صيدلي ٢، مدير ٣، مالك ٤.
@@ -677,7 +671,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  void _openModule(BuildContext context, _Module m) {
+  Future<void> _openModule(BuildContext context, _Module m) async {
         if (m.phase == 2) {
           Navigator.of(context).push(
             MaterialPageRoute(
@@ -696,13 +690,20 @@ class HomeScreen extends StatelessWidget {
           return;
         }
         if (m.phase == 1) {
+          // معرّف التثبيت بيتقري من التخزين لو الكائن اللي في الإيد فاضي —
+          // الشاشة كانت بتفتح من غير معرّف في بعض المسارات.
+          var installId = settings.installId;
+          if (installId.isEmpty) {
+            installId = (await AppSettings.load()).installId;
+          }
+          if (!context.mounted) return;
           Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => LicenseStatusScreen(
                 user: user,
                 license: license,
                 version: versionLabel,
-                installId: settings.installId,
+                installId: installId,
               ),
             ),
           );
@@ -730,19 +731,7 @@ class HomeScreen extends StatelessWidget {
           );
           return;
         }
-        if (m.phase == 12) {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => RxRequestsScreen(
-                repository: DeliveryRepository(api: api),
-                branches: user.branchList,
-                branchId: user.branchId,
-                role: user.role,
-              ),
-            ),
-          );
-          return;
-        }
+        // (phase 12 — الروشتات — اتشال: مسار سحابي مقفول في النسخة المحلية)
         if (m.phase == 13) {
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => OffersScreen()));
           return;
