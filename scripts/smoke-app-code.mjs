@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
 
@@ -39,7 +40,7 @@ const cfgFile = join(root, 'config.json');
 writeFileSync(cfgFile, JSON.stringify({ dataDir: join(root, 'data'), port: 8803 }));
 process.env.PHARMADESK_CONFIG = cfgFile;
 // المسار من مكان السكربت نفسه: الـCI بيشغّله من جوه app/ فالمسار النسبي بيفشل.
-const repoRoot = new URL('..', import.meta.url).pathname;
+const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 execFileSync(process.execPath, [join(repoRoot, 'scripts/init-db.mjs')], { env: process.env, stdio: 'ignore', cwd: repoRoot });
 const cfg = { ...loadConfig(), port: 8803, host: '127.0.0.1' };
 const { server } = await start(cfg);

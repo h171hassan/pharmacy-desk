@@ -6,10 +6,11 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
 
-const repoRoot = new URL('..', import.meta.url).pathname;
+const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const root = '/tmp/pd-report112';
 rmSync(root, { recursive: true, force: true });
 mkdirSync(root, { recursive: true });
