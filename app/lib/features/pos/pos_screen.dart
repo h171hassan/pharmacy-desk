@@ -364,8 +364,10 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
   /// قايمة الأصناف تحت البحث: اسم، سعر الوحدة، والمخزون — والضغط بيضيف للسلة.
   Widget _productPanel() {
     final rows = _browse;
+    // الارتفاع على قد المحتوى (بحد أقصى 240): قبل كده كان 240 ثابتة فقايمة
+    // فيها صنفين بتسيب مساحة بيضاء كبيرة.
     return Container(
-      height: 240,
+      constraints: const BoxConstraints(maxHeight: 240),
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -381,6 +383,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
             )
           : ListView.builder(
               controller: _browseScroll,
+              shrinkWrap: true,
               itemCount: rows.length + (_browseLoading || !_browseDone ? 1 : 0),
               itemBuilder: (context, index) {
                 if (index >= rows.length) {
@@ -392,8 +395,11 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                 final row = rows[index];
                 final p = row.product;
                 final branch = _priceFor(row);
-                final strip = (branch != null && branch.strip > 0) ? branch.strip : p.stripPrice;
+                var strip = (branch != null && branch.strip > 0) ? branch.strip : p.stripPrice;
                 final box = (branch != null && branch.box > 0) ? branch.box : p.boxPrice;
+                // صنف اتضاف من الـAPI بسعر علبة وبدون سعر شريط: نعرض سعر العلبة
+                // بدل «شريط 0.00» اللي كان بيبان كأن السعر ناقص.
+                final stripShown = strip > 0 || box <= 0;
                 final single = p.singleUnitPrice;
                 final out = row.sellable <= 0;
                 final otherList = out && p.id != null ? _otherBranches(p.id!) : const <({int branchId, double qty})>[];
@@ -402,7 +408,12 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                 final localElsewhere = otherList.isEmpty ? null : otherList.first;
                 final elsewhere = localElsewhere != null || serverList.isNotEmpty;
                 return InkWell(
-                  onTap: out ? null : () => _add(row, unit: SellUnit.box),
+                  onTap: out
+                      ? () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(trf('{name}: مفيش مخزون في فرعك — اسحب أصناف أو راجع التشغيلات',
+                                {'name': p.name})),
+                          ))
+                      : () => _add(row, unit: SellUnit.box),
                   child: Opacity(
                     opacity: out && !elsewhere ? 0.45 : 1,
                     child: Padding(
@@ -420,7 +431,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                           Text(
                             [
                               if (box > 0) trf('علبة {price}', {'price': box.toStringAsFixed(2)}),
-                              trf('شريط {price}', {'price': strip.toStringAsFixed(2)}),
+                              if (stripShown) trf('شريط {price}', {'price': strip.toStringAsFixed(2)}),
                               if (single > 0 && p.canSellUnit)
                                 trf('{unit} {price}', {
                                   'unit': p.unitKindLabel,

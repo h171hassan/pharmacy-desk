@@ -247,7 +247,7 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       child: _busy
                           ? const SizedBox(
                               width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Text(tr('تمهيد الصيدلية')),
+                          : Text(tr('تجهيز الصيدلية')),
                     ),
                     if (_offline)
                       TextButton(

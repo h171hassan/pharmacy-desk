@@ -655,6 +655,8 @@ const Map<String, String> kEnglishStrings = {
   'المخزون والتحويلات': 'Stock & transfers',
   'المخزون والنواقص': 'Stock & shortages',
   'سيرفر الصيدلية': 'Pharmacy server',
+  '{name}: مفيش مخزون في فرعك — اسحب أصناف أو راجع التشغيلات':
+      '{name}: no stock in your branch — pull products or check the batches',
   'مفيش سجل حضور النهاردة': 'No attendance recorded today',
   'معرّف التثبيت على الجهاز': 'Install ID on this device',
   'نسخ': 'Copy',
@@ -2210,7 +2212,7 @@ const Map<String, String> kEnglishStrings = {
   'اسم المالك': 'Owner name',
   'كلمة السر': 'Password',
   'تليفون الصيدلية (اختياري)': 'Pharmacy phone (optional)',
-  'تمهيد الصيدلية': 'Create the pharmacy',
+  'تجهيز الصيدلية': 'Set up the pharmacy',
   'اسم الصيدلية مطلوب': 'Pharmacy name is required',
   'بريد المالك غير صحيح': 'Owner email is not valid',
   'كلمة السر لازم ٦ حروف أو أكثر': 'Password must be 6 characters or more',

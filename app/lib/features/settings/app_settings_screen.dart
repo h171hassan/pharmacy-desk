@@ -144,7 +144,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             child: found.isEmpty
                 ? Text(
                     t(
-                      'مفيش نسخة نسخة احتياطية اتلاقت في Download أو Documents أو مجلد نسخ التطبيق. لو عندك ملف نسخة في مكان تاني (واتساب/درايف/فلاشة) اختاره بنفسك.',
+                      tr('مفيش نسخة احتياطية اتلاقت في Download أو Documents أو مجلد نسخ التطبيق. لو عندك ملف نسخة في مكان تاني (واتساب/درايف/فلاشة) اختاره بنفسك.'),
                       'No backup was found in Download, Documents or the app backup folder. If your backup file is somewhere else (WhatsApp, Drive, a USB stick), pick it yourself.',
                     ),
                     style: const TextStyle(fontSize: 12.5),
