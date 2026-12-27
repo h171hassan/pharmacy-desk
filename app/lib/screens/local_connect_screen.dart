@@ -41,6 +41,12 @@ class LocalConnectScreen extends StatefulWidget {
     if (!v.contains('://')) v = 'http://$v';
     final uri = Uri.tryParse(v);
     if (uri == null || uri.host.isEmpty) return '';
+    // «abc» مش عنوان: لازم IP (فيه نقط) أو اسم جهاز بنقطة (server.local)،
+    // أو localhost على سطح المكتب. من غير الشرط ده كان بيتحفظ ويقفل التطبيق
+    // على كل فتح (بند ٧ في تقرير حسن).
+    final host = uri.host;
+    final looksLikeHost = host == 'localhost' || host.contains('.') || host.contains(':');
+    if (!looksLikeHost) return '';
     final hasPort = uri.hasPort && uri.port > 0;
     final port = hasPort ? uri.port : defaultPort;
     return 'http://${uri.host}:$port';

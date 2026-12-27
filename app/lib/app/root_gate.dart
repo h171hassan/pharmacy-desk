@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../data/account_repository.dart';
@@ -191,6 +192,24 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     final normalized = LocalConnectScreen.normalize(url);
     if (normalized.isEmpty) {
       throw ApiException(tr('عنوان السيرفر غير صحيح. اكتبه زي 192.168.1.10:8787'), code: 'bad_server_url');
+    }
+    // **ممنوع نحفظ عنوان مش متأكدين إنه بيرد**: العنوان الغلط المحفوظ كان
+    // بيقفل التطبيق على كل فتح لحد ما المستخدم يمسح بياناته (بند ٧).
+    // الفحص بمهلة ٥ ثواني صلبة، وبعد النجاح بس بنحفظ.
+    try {
+      final res = await http
+          .get(Uri.parse('$normalized/health'))
+          .timeout(const Duration(seconds: 5));
+      if (res.statusCode != 200 || !res.body.contains('pharmadesk')) {
+        throw ApiException(tr('العنوان ده مش سيرفر PharmaDesk. راجع عنوان جهاز الكاشير.'), code: 'bad_server');
+      }
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(
+        tr('مفيش رد من العنوان ده في ٥ ثواني. اتأكد إن جهاز الكاشير شغال والجهازين على نفس الشبكة.'),
+        code: 'server_unreachable',
+      );
     }
     await _settings.saveServer(url: normalized);
     _rebuildApi();

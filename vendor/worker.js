@@ -4017,11 +4017,25 @@ async function _handlerFetch(req, env) {
         if (hasNum("active") && ![0, 1].includes(num(b.active))) return err("\u0642\u064a\u0645\u0629 \xab\u0646\u0634\u0637\xbb \u0644\u0627\u0632\u0645 \u062a\u0643\u0648\u0646 0 \u0623\u0648 1", 400);
       }
       if (table === "customers") {
+        // رقم تليفون مكرر بيلخبط الحسابات والآجل — مرفوض.
+        const phoneTxt = String(b.phone || "").trim();
+        if (phoneTxt) {
+          const dupC = await one(env, `SELECT id FROM customers WHERE phone=? AND active=1`, phoneTxt);
+          if (dupC && !(req.method === "PUT" && String(dupC.id) === String(id || ""))) {
+            return err("\u0641\u064a\u0647 \u0639\u0645\u064a\u0644 \u062a\u0627\u0646\u064a \u0628\u0646\u0641\u0633 \u0631\u0642\u0645 \u0627\u0644\u062a\u0644\u064a\u0641\u0648\u0646", 400);
+          }
+        }
         for (const f of ["balance", "credit_limit", "loyalty_points"]) {
           if (hasNum(f) && num(b[f]) < 0) return err("\u0642\u064a\u0645\u0629 \xab" + (NUM_LABELS[f] || f) + "\xbb \u0645\u0627 \u062a\u0646\u0641\u0639\u0634 \u062a\u0643\u0648\u0646 \u0633\u0627\u0644\u0628\u0629", 400);
         }
       }
       if (table === "batches") {
+        // تاريخ الصلاحية لازم يكون تاريخ حقيقي بصيغة YYYY-MM-DD.
+        const expTxt = String(b.expiry_date || "").trim();
+        if (expTxt) {
+          const okIso = /^\d{4}-\d{2}-\d{2}$/.test(expTxt) && !Number.isNaN(Date.parse(expTxt + "T00:00:00Z"));
+          if (!okIso) return err("\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0644\u0627\u0632\u0645 \u064a\u0643\u0648\u0646 \u0628\u0635\u064a\u063a\u0629 2027-05-31", 400);
+        }
         if (hasNum("qty_strips") && num(b.qty_strips) < 0) return err("\u0627\u0644\u0643\u0645\u064a\u0629 \u0645\u0627 \u062a\u0646\u0641\u0639\u0634 \u062a\u0643\u0648\u0646 \u0633\u0627\u0644\u0628\u0629", 400);
         if (hasNum("cost_strip") && (num(b.cost_strip) < 0 || num(b.cost_strip) > 1e7)) return err("\u0627\u0644\u062a\u0643\u0644\u0641\u0629 \u0631\u0642\u0645 \u063a\u064a\u0631 \u0645\u0646\u0637\u0642\u064a \u2014 \u0631\u0627\u062c\u0639\u0647\u0627", 400);
       }
@@ -4414,8 +4428,11 @@ async function _handlerFetch(req, env) {
     if (path === "/api/purchase-orders" && req.method === "POST") {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
       let total = 0, bonus = 0;
+      // حد أقصى للكمية والتكلفة: ٩٩٩,٩٩٩,٩٩٩ علبة كانت بتتقبل وتطلع إجمالي فلكي.
       for (const it of b.items || []) {
-        const qb = numIn(it.qty_boxes, "\u0639\u062F\u062F \u0627\u0644\u0639\u0644\u0628", { min: 1e-4 }), cb = numIn(it.cost_box, "\u0633\u0639\u0631 \u0627\u0644\u0639\u0644\u0628\u0629", { min: 0 }), bb = numIn(it.bonus_boxes, "\u0639\u0644\u0628 \u0627\u0644\u0628\u0648\u0646\u0635", { min: 0, def: 0 });
+        const qb = numIn(it.qty_boxes, "\u0639\u062F\u062F \u0627\u0644\u0639\u0644\u0628", { min: 1e-4, max: 1e6 }), cb = numIn(it.cost_box, "\u0633\u0639\u0631 \u0627\u0644\u0639\u0644\u0628\u0629", { min: 0, max: 1e7 }), bb = numIn(it.bonus_boxes, "\u0639\u0644\u0628 \u0627\u0644\u0628\u0648\u0646\u0635", { min: 0, max: 1e6, def: 0 });
+        const prdPo = await one(env, `SELECT id FROM products WHERE id=?`, Number(it.product_id));
+        if (!prdPo) return err("\u0627\u0644\u0635\u0646\u0641 \u0641\u064a \u0637\u0644\u0628 \u0627\u0644\u0634\u0631\u0627 \u0645\u0634 \u0645\u0648\u062c\u0648\u062f", 400);
         it.qty_boxes = qb;
         it.cost_box = cb;
         it.bonus_boxes = bb;
@@ -4693,6 +4710,12 @@ async function _handlerFetch(req, env) {
     }
     if (path === "/api/settings" && req.method === "POST") {
       if (!can(user, "manager")) return err("\u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0644\u0644\u0645\u062F\u064A\u0631 \u0623\u0648 \u0627\u0644\u0645\u0627\u0644\u0643 \u0641\u0642\u0637", 403);
+      // حد أقصى لطول أي قيمة إعداد — ٢٠٠ ألف حرف كانت بتتقبل وتقعد في القاعدة.
+      for (const [k, v] of Object.entries(b || {})) {
+        if (v !== null && v !== void 0 && String(v).length > 4000) {
+          return err("\u0642\u064a\u0645\u0629 \u0627\u0644\u0625\u0639\u062f\u0627\u062f \xab" + String(k).slice(0, 40) + "\xbb \u0637\u0648\u064a\u0644\u0629 \u0623\u0648\u064a \u2014 \u0627\u0644\u062d\u062f \u0627\u0644\u0623\u0642\u0635\u0649 4000 \u062d\u0631\u0641", 400);
+        }
+      }
       for (const k of Object.keys(b)) if (LEGACY_TELEGRAM_SETTINGS.has(k)) return err("\u0631\u0628\u0637 \u062A\u0644\u064A\u062C\u0631\u0627\u0645 \u0628\u0642\u0649 \u0644\u0643\u0644 \u0645\u0633\u062A\u062E\u062F\u0645 \u0645\u0646 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u062D\u0633\u0627\u0628\u0647.", 410);
       if (String(b.notify_telegram_bot_token || "") && b.notify_telegram_bot_token !== "\u2022\u2022\u2022\u2022") {
         const rl = await rateLimit(env, "tg_token_" + (env.tenant_id || 1) + "_" + user.id, 10, 900);
@@ -5102,6 +5125,11 @@ async function _handlerFetch(req, env) {
       if (!can(user, "pharmacist")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
       if (req.method === "GET") return json2({ ok: true, rows: await all(env, `SELECT r.*,p.name product_name,br.name branch_name,u.name user_name FROM controlled_register r JOIN products p ON p.id=r.product_id LEFT JOIN branches br ON br.id=r.branch_id LEFT JOIN users u ON u.id=r.created_by ORDER BY r.id DESC LIMIT 300`), products: await all(env, `SELECT p.*,COALESCE((SELECT SUM(qty_strips) FROM batches WHERE product_id=p.id AND qty_strips>0),0) stock FROM products p WHERE controlled=1`) });
       if (req.method === "POST") {
+        // كمية المراقبة لازم تكون رقم موجب، والصنف لازم يكون موجود فعلًا.
+        const ctlQty = Number(b.qty_strips);
+        if (!Number.isFinite(ctlQty) || ctlQty <= 0) return err("\u0643\u0645\u064a\u0629 \u0627\u0644\u0645\u0631\u0627\u0642\u0628\u0629 \u0644\u0627\u0632\u0645 \u062a\u0643\u0648\u0646 \u0631\u0642\u0645 \u0645\u0648\u062c\u0628", 400);
+        const ctlProd = await one(env, `SELECT id FROM products WHERE id=?`, Number(b.product_id));
+        if (!ctlProd) return err("\u0627\u0644\u0635\u0646\u0641 \u0645\u0634 \u0645\u0648\u062c\u0648\u062f", 400);
         const bal = await one(env, `SELECT COALESCE(SUM(qty_strips),0) q FROM batches WHERE product_id=?`, b.product_id);
         const r = await run(env, `INSERT INTO controlled_register(product_id,batch_id,branch_id,type,qty_strips,balance_after,patient_name,doctor_name,rx_no,note,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, b.product_id, b.batch_id || null, b.branch_id || user.branch_id || 1, b.type || "adjust", numIn(b.qty_strips, "\u0627\u0644\u0643\u0645\u064A\u0629"), bal.q, b.patient_name || "", b.doctor_name || "", b.rx_no || "", b.note || "", user.id);
         await audit(env, user, "controlled_entry", "controlled_register", r.meta.last_row_id, "");

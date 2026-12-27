@@ -97,6 +97,11 @@ const Map<String, String> kEnglishStrings = {
       'Device mode',
   'الجهاز ده رئيسي (السيرفر) ولا فرعي':
       'Whether this device is main (server) or secondary',
+  // ===== التحقق من عنوان السيرفر قبل الحفظ =====
+  'العنوان ده مش سيرفر PharmaDesk. راجع عنوان جهاز الكاشير.':
+      'That address is not a PharmaDesk server. Check the cashier machine address.',
+  'مفيش رد من العنوان ده في ٥ ثواني. اتأكد إن جهاز الكاشير شغال والجهازين على نفس الشبكة.':
+      'No reply from that address within 5 seconds. Check that the cashier machine is running and both devices are on the same network.',
   // ===== عنوان السيرفر على الموبايل =====
   'هتلاقي العنوان من ipconfig على جهاز الكاشير (IPv4).':
       'Find the address with ipconfig on the cashier machine (IPv4).',
