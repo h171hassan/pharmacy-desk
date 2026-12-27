@@ -38,18 +38,6 @@ jobs:
       - name: زوج مفاتيح اختبار (CI فقط)
         run: PHARMADESK_ALLOW_TEST_KEY=1 node scripts/make-test-keypair.mjs
 
-      - name: تشغيل السيرفر + الهارنس
-        run: |
-          nohup node scripts/emulator-harness.mjs > /tmp/harness.log 2>&1 &
-          for i in $(seq 1 60); do
-            if curl -sf http://127.0.0.1:8788/ping > /dev/null; then break; fi
-            sleep 1
-          done
-          curl -sf http://127.0.0.1:8788/ping
-          curl -sf http://127.0.0.1:8788/status | head -c 400
-          echo
-          cat /tmp/harness.log | tail -20
-
       - name: flutter pub get
         working-directory: app
         run: flutter pub get
@@ -65,6 +53,17 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             set -e
+            # السيرفر والهارنس بيشتغلوا جوه نفس الخطوة عشان يفضلوا عايشين
+            # طول ما الاختبار شغال (الـrunner بينضّف العمليات بين الخطوات).
+            nohup node scripts/emulator-harness.mjs > /tmp/harness.log 2>&1 &
+            for i in $(seq 1 60); do
+              if curl -sf http://127.0.0.1:8788/ping > /dev/null; then break; fi
+              sleep 1
+            done
+            curl -sf http://127.0.0.1:8788/ping
+            echo
+            curl -sf http://127.0.0.1:8788/status | head -c 300
+            echo
             cd app
             PASSWORD=$(cat /tmp/pd-e2e/owner-password.txt)
             flutter drive --driver=test_driver/integration_test.dart \

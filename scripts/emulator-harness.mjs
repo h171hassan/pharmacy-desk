@@ -20,6 +20,10 @@ const PORT = Number(process.env.E2E_PORT || 8787);
 const HELPER_PORT = Number(process.env.E2E_HELPER_PORT || 8788);
 const KEY_FILE = process.env.E2E_KEY_FILE || '/tmp/pharmadesk-testkey/private.b64';
 const REGISTER_DIR = join(ROOT, 'licenses');
+// مجلد التشغيل بيتفضّى الأول — وكل حاجة بتتكتب جواه بعد كده.
+rmSync(ROOT, { recursive: true, force: true });
+mkdirSync(join(ROOT, 'data'), { recursive: true });
+
 const OWNER_EMAIL = 'owner@e2e.local';
 // كلمة مرور عشوائية لكل تشغيل — بتتكتب في ملف عشان الـworkflow يبعتها للتطبيق
 // بـ--dart-define، ومفيش أي كلمة سر ثابتة في الريبو.
@@ -27,8 +31,6 @@ const OWNER_PASSWORD = process.env.E2E_OWNER_PASSWORD || randomBytes(9).toString
 writeFileSync(join(ROOT, 'owner-password.txt'), OWNER_PASSWORD + '\n', { mode: 0o600 });
 console.log('owner password written to', join(ROOT, 'owner-password.txt'));
 
-rmSync(ROOT, { recursive: true, force: true });
-mkdirSync(join(ROOT, 'data'), { recursive: true });
 const cfgFile = join(ROOT, 'config.json');
 writeFileSync(cfgFile, JSON.stringify({ dataDir: join(ROOT, 'data'), port: PORT, host: '0.0.0.0' }));
 process.env.PHARMADESK_CONFIG = cfgFile;
