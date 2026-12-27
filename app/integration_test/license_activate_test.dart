@@ -135,15 +135,3 @@ void main() {
     }
   });
 }
-
-/// بيستنى الكود يتملا في العنصر (بيبدأ بـ'—' لحد ما السيرفر يرد).
-Future<String> waitForCode(WidgetTester tester, Key key, {String? differentFrom}) async {
-  final end = DateTime.now().add(const Duration(seconds: 45));
-  var last = '';
-  while (DateTime.now().isBefore(end)) {
-    await tester.pump(const Duration(milliseconds: 250));
-    last = selectableText(tester, key);
-    if (last.startsWith('REQ2') && last != differentFrom) return last;
-  }
-  throw TestFailure('الكود ما ظهرش في $key (آخر قيمة: $last)');
-}

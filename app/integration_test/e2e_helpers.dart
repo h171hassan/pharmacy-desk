@@ -147,3 +147,17 @@ Future<bool> pickRoleIfAsked(
   }
   return false;
 }
+
+/// بيستنى الكود يتملا في العنصر (بيبدأ بـ'—' لحد ما السيرفر يرد).
+/// العنصر نفسه ممكن ميكونش موجود أول لحظة بعد الضغط، فبنستنى ظهوره الأول.
+Future<String> waitForCode(WidgetTester tester, Key key, {String? differentFrom}) async {
+  final end = DateTime.now().add(const Duration(seconds: 45));
+  var last = '';
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 250));
+    if (find.byKey(key).evaluate().isEmpty) continue;
+    last = selectableText(tester, key);
+    if (last.startsWith('REQ2') && last != differentFrom) return last;
+  }
+  throw TestFailure('الكود ما ظهرش في $key (آخر قيمة: $last)');
+}

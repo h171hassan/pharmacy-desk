@@ -33,13 +33,7 @@ void main() {
 
     // كود الاشتراك بيتولّد من جديد لنفس الجهاز + المدة.
     await tester.tap(find.byKey(const ValueKey('lock-plan-M')));
-    final end = DateTime.now().add(const Duration(seconds: 45));
-    var code = '';
-    while (DateTime.now().isBefore(end)) {
-      await tester.pump(const Duration(milliseconds: 250));
-      code = selectableText(tester, const ValueKey('lock-request-code'));
-      if (code.startsWith('REQ2')) break;
-    }
+    final code = await waitForCode(tester, const ValueKey('lock-request-code'));
     expectSubscriptionCode(code);
     await shot(binding, 'C8_expired_request_code');
 
