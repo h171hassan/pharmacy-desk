@@ -148,6 +148,14 @@ class LicenseStatus {
         return tr('شهري');
       case 'yearly':
         return tr('سنوي');
+      case 'quarterly':
+        return tr('ربع سنوي');
+      case 'half_yearly':
+        return tr('نصف سنوي');
+      case 'perpetual':
+        return tr('دائم');
+      case 'local':
+        return tr('محلي');
       default:
         return plan.isEmpty ? '—' : plan;
     }

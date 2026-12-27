@@ -59,6 +59,19 @@ const Map<String, String> kEnglishStrings = {
   'الدخول بكلمة المرور بدل الـPIN': 'Use password instead of PIN',
   'الدخول بـPIN سريع': 'Use quick PIN',
 
+  // ===== الترخيص: كود الطلب وخطط المدة =====
+  'كود الطلب': 'Request code',
+  'نسخ كود الطلب': 'Copy request code',
+  'اتنسخ كود الطلب': 'Request code copied',
+  'ابعت الكود ده للمالك، وهو يبعتلك مفتاح التفعيل بنفس المدة اللي اخترتها.':
+      'Send this code to the owner; you will get an activation key for the duration you picked.',
+  'مش قادر أجهّز كود الطلب — جرّب تحديث حالة الترخيص.':
+      'Could not prepare the request code — try refreshing the license status.',
+  'اختار مدة الترخيص': 'Pick a license duration',
+  '{days} يوم': '{days} days',
+  '{price} جنيه': 'EGP {price}',
+  'المفتاح ١٤٩ حرف — انسخه كامل زي ما وصل':
+      'The key is 149 characters — paste it in full',
   // ===== التفعيل =====
   'أدخل اسم الجهاز/المكان': 'Enter the device/place name',
   'اختار الصيدلية الأول': 'Choose the pharmacy first',

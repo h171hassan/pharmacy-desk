@@ -5,7 +5,7 @@ import { createHash, createPublicKey, verify as edVerify } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { verifyLicenseV2, V2_RESULT, V2_MESSAGE } from './license_v2.mjs';
+import { verifyLicenseV2, V2_RESULT, V2_MESSAGE, PLANS as V2_PLANS, buildRequest } from './license_v2.mjs';
 import { join } from 'node:path';
 
 export const PUBLIC_KEY_B64 = 'Ok4GoB+BgK8k1IBA5A8G78cKP/X3PtzJ83rDp1gxuTA=';
@@ -282,6 +282,21 @@ export class LicenseStore {
       support_phone: '01206705729',
       verified_at: new Date().toISOString(),
     };
+  }
+  /// كود الطلب اللي العميل بيبعته للمالك (REQ1-…): هاش الجهاز + الخطة + nonce.
+  /// المالك بيحطه في الأداة زي ما هو، فمش محتاج يقرأ كود الجهاز ولا يختار خطة.
+  requestCode(fingerprint, planCode) {
+    const plan = V2_PLANS[String(planCode || '').toUpperCase()];
+    if (!plan) return { ok: false, error: 'خطة غير معروفة' };
+    return {
+      ok: true,
+      request_code: buildRequest(deviceHash(fingerprint), plan.code),
+      plan: { code: plan.code, key: plan.key, label: plan.label, days: plan.days, price: plan.price },
+    };
+  }
+  /// خطط الأسعار اللي بتتعرض على شاشة القفل.
+  plans() {
+    return Object.values(V2_PLANS).map((p) => ({ code: p.code, key: p.key, label: p.label, days: p.days, price: p.price }));
   }
   async activate(text, fingerprint) {
     // PHL2 (بمدة) الأول، وبعده PHL1 (دائم).

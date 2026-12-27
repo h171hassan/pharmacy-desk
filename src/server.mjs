@@ -70,7 +70,7 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.0.8';
+export const VERSION = '1.1.0';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -309,6 +309,13 @@ export async function start(cfg = loadConfig()) {
       if (url.pathname === '/api/local/license' && req.method === 'GET') {
         return json(await license.status(fingerprint));
       }
+      if (url.pathname === '/api/local/license/plans' && req.method === 'GET') {
+        return json({ ok: true, plans: license.plans() });
+      }
+      if (url.pathname === '/api/local/license/request' && req.method === 'GET') {
+        const out = license.requestCode(fingerprint, url.searchParams.get('plan') || 'M');
+        return json(out, out.ok ? 200 : 400);
+      }
       if (url.pathname === '/api/local/license/device-code' && req.method === 'GET') {
         return json({ ok: true, device_code: deviceCodeFromFingerprint(fingerprint), fingerprint_source: fingerprint.split('|')[0] });
       }
@@ -342,7 +349,8 @@ export async function start(cfg = loadConfig()) {
           license: {
             activated: true,
             valid: !st.locked,
-            expired: false,
+            // مفتاح موجود بس منتهي: الترخيص يبان «منتهي» مش «غير مفعّل».
+            expired: !!(st.license && !st.licensed),
             trial_ended: st.locked,
             clock_tampered: !!st.clock_tampered,
             device_activation_required: false,
@@ -350,13 +358,15 @@ export async function start(cfg = loadConfig()) {
             grandfather: false,
             // اسم الصيدلية الحقيقي من الإعداد — مش اسم ثابت.
             client_name: (await env.DB.prepare('SELECT name FROM tenants WHERE id=1').first().catch(() => null))?.name || 'صيدلية محلية',
-            plan: st.licensed ? 'local' : 'trial',
+            // الخطة الحقيقية من المفتاح (شهري/ربع/نص/سنوي/دائم) — مش 'local'.
+            // المفتاح هو مصدر الخطة حتى لو انتهى (بتظهر «منتهي» مع خطته).
+            plan: st.license ? (st.license.plan || 'local') : 'trial',
             // تاريخ انتهاء التجربة الحقيقي — مش «دائم» مع خطة تجريبية.
-            expires_at: st.licensed
-              ? ''
+            expires_at: st.license
+              ? (st.license.expiresAt || '')
               : new Date(Date.now() + Math.max(0, Number(st.trial.days_left) || 0) * 86400000)
                   .toISOString().slice(0, 10),
-            days_left: st.trial.days_left,
+            days_left: st.license ? (st.license.daysLeft ?? 0) : st.trial.days_left,
             max_branches: 0,
             max_users: 0,
             tenant_id: 1,
@@ -371,7 +381,7 @@ export async function start(cfg = loadConfig()) {
             plan_code: st.license?.planCode || '',
             perpetual: st.license?.perpetual ?? false,
             license_expires_at: st.license?.expiresAt || '',
-            license_days_left: st.license?.daysLeft ?? null,
+            license_days_left: st.license?.daysLeft ?? (st.license ? 0 : null),
             local: st,
           },
         });

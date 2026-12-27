@@ -34,7 +34,7 @@ class LicenseStatusScreen extends StatelessWidget {
       (tr('الصيدلية'), user.pharmacyName.isEmpty ? '—' : user.pharmacyName),
       (tr('الخطة'), license?.planLabel ?? '—'),
       (tr('حالة الترخيص'), license?.statusLabel ?? '—'),
-      (tr('ينتهي في'), license?.expiresAt ?? '—'),
+      (tr('ينتهي في'), license?.expiryLabel ?? '—'),
       (tr('الجهاز'),
           license?.activations == null
               ? '—'
