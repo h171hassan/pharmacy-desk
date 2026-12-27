@@ -655,6 +655,8 @@ const Map<String, String> kEnglishStrings = {
   'المخزون والتحويلات': 'Stock & transfers',
   'المخزون والنواقص': 'Stock & shortages',
   'سيرفر الصيدلية': 'Pharmacy server',
+  'مفيش نسخة احتياطية اتلاقت في Download أو Documents أو مجلد نسخ التطبيق. لو عندك ملف نسخة في مكان تاني (واتساب/درايف/فلاشة) اختاره بنفسك.':
+      'No backup was found in Download, Documents or the app backup folder. If you have a backup file somewhere else (WhatsApp/Drive/USB), pick it yourself.',
   '{name}: مفيش مخزون في فرعك — اسحب أصناف أو راجع التشغيلات':
       '{name}: no stock in your branch — pull products or check the batches',
   'مفيش سجل حضور النهاردة': 'No attendance recorded today',
