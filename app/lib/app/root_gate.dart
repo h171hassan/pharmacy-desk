@@ -25,6 +25,7 @@ import '../data/login_guard.dart';
 import 'startup_router.dart';
 import '../data/models.dart';
 import '../data/storage.dart';
+import 'app_config.dart';
 import '../data/sync_engine.dart';
 import '../screens/activation_screen.dart'; // ignore: unused_import
 import '../screens/device_role_screen.dart';
@@ -227,7 +228,12 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     await _settings.saveDeviceRole(role);
     // التليفون مايشغّلش سيرفر: لو اختار «رئيسي» على الموبايل، بنوديه على شاشة
     // عنوان السيرفر على طول بدل ما يدوّر على سيرفر مش موجود.
-    if (role == 'main' && (Platform.isAndroid || Platform.isIOS)) {
+    // بس لو مفيش عنوان سيرفر معروف أصلًا (بناء عادي على التليفون). لو البناء
+    // جاي بعنوان (SERVER_URL) أو الجهاز عليه عنوان محفوظ، بنكمل عادي.
+    if (role == 'main' &&
+        (Platform.isAndroid || Platform.isIOS) &&
+        AppConfig.baseUrl.isEmpty &&
+        _settings.serverUrl.trim().isEmpty) {
       if (!mounted) return;
       setState(() => _stage = _Stage.connect);
       return;
