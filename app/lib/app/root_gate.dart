@@ -961,6 +961,7 @@ class _SubLockedNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: const ValueKey('sub-locked'),
       backgroundColor: PharmColors.bg,
       body: SafeArea(
         child: Center(

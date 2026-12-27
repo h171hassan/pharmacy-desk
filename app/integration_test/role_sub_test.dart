@@ -34,11 +34,15 @@ void main() {
     );
     expect(asked, isTrue, reason: 'شاشة وضع الجهاز لازم تظهر أول تشغيل');
 
-    // ---- ٢) الفرعي بيروح للاتصال بالسيرفر ----
-    await waitFor(
+    // ---- ٢) الفرعي مالوش ترخيص: يا شاشة اتصال بالسيرفر، يا «السيرفر محتاج
+    // تفعيل» لو السيرفر نفسه مقفول. الاتنين مقبولين، المهم مفيش كود اشتراك.
+    await waitForAny(
       tester,
-      find.byKey(const ValueKey('local-connect')),
-      label: 'شاشة الاتصال بالسيرفر على الجهاز الفرعي',
+      <Finder>[
+        find.byKey(const ValueKey('local-connect')),
+        find.byKey(const ValueKey('sub-locked')),
+      ],
+      label: 'شاشة الفرعي (اتصال أو السيرفر محتاج تفعيل)',
     );
     await tester.pump(const Duration(milliseconds: 600));
 

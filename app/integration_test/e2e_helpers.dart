@@ -161,3 +161,20 @@ Future<String> waitForCode(WidgetTester tester, Key key, {String? differentFrom}
   }
   throw TestFailure('الكود ما ظهرش في $key (آخر قيمة: $last)');
 }
+
+/// بيستنى أول عنصر يظهر من مجموعة (شاشتين محتملتين لنفس الحالة).
+Future<Finder> waitForAny(
+  WidgetTester tester,
+  List<Finder> finders, {
+  Duration timeout = const Duration(seconds: 90),
+  String label = '',
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 250));
+    for (final f in finders) {
+      if (f.evaluate().isNotEmpty) return f;
+    }
+  }
+  throw TestFailure('مفيش ظهور لأي من $label بعد $timeout');
+}
