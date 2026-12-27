@@ -81,6 +81,7 @@ const apkFile =
   apkFiles.find((f) => f === 'app-release.apk') ||
   apkFiles[0];
 const apk32File = apkFiles.find((f) => f.includes('armeabi-v7a'));
+const apk64x86File = apkFiles.find((f) => f.includes('x86_64'));
 // الآرتيفاكت بيحافظ على مجلد dist جوه الـzip.
 const setupIn = (dir) => readdirSync(dir, { withFileTypes: true })
   .flatMap((e) => (e.isDirectory() ? setupIn(join(dir, e.name)) : [join(dir, e.name)]))
@@ -110,8 +111,10 @@ const body = [
   '4. ثبّت `pharmadesk.apk`.',
   '5. في شاشة التفعيل اضغط «ابحث على الشبكة» واختار السيرفر اللي ظهر.',
   '',
-  'التجربة ١٤ يوم بتبدأ لوحدها. بعدها شاشة القفل بتعرض كود الجهاز — ابعته للمالك',
-  'ويرجّعلك مفتاح التفعيل الدائم.',
+  'التجربة ١٤ يوم بتبدأ لوحدها. بعدها شاشة القفل بتعرض خمس مدد اشتراك بأسعارها:',
+  'اختار المدة، وهتلاقي كود اشتراك واحد شايل جهازك والمدة اللي اخترتها — ابعته للمالك',
+  'وهو يرجّعلك مفتاح التفعيل بنفس المدة. الكود نفسه بيفضل ظاهر في شاشة «التفعيل والدخول»',
+  'جوه البرنامج للتجديد بنفس المدة.',
   '',
   'البيانات في `C:\\PharmaDeskData` (نسخ احتياطي يومي في `backups`، ولوج في `logs`).',
   'إلغاء التثبيت من «إضافة وإزالة البرامج» **مش** بيمسح البيانات.',
@@ -165,3 +168,9 @@ console.log('\nAPK:', apkUrl);
 console.log('SETUP:', setupUrl);
 if (portableUrl) console.log('PORTABLE:', portableUrl);
 if (apk32Url) console.log('APK32:', apk32Url);
+let apkX86Url = null;
+if (apk64x86File) {
+  apkX86Url = await upload(join(apkDir, apk64x86File), 'pharmadesk-x86_64.apk',
+    'application/vnd.android.package-archive');
+  console.log('APK_X86_64:', apkX86Url);
+}
