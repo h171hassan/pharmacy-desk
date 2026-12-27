@@ -49,6 +49,9 @@ jobs:
           } >> "$f"
           cat "$f"
 
+      - name: مفتاح الترخيص لازم يكون مفتاح الإنتاج (مش زوج اختبار)
+        run: node ../scripts/check-license-key.mjs
+
       - run: flutter pub get
 
       - name: analyze (fails on errors only)
