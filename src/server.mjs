@@ -287,7 +287,8 @@ export async function start(cfg = loadConfig()) {
             device_activation_required: false,
             device_activated: true,
             grandfather: false,
-            client_name: 'صيدلية محلية',
+            // اسم الصيدلية الحقيقي من الإعداد — مش اسم ثابت.
+            client_name: (await env.DB.prepare('SELECT name FROM tenants WHERE id=1').first().catch(() => null))?.name || 'صيدلية محلية',
             plan: st.licensed ? 'local' : 'trial',
             expires_at: '',
             days_left: st.trial.days_left,

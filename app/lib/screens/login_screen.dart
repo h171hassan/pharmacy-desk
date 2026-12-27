@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../app/app_config.dart';
 import '../app/i18n.dart';
 
 import '../app/theme.dart';
@@ -55,7 +57,9 @@ class _LoginScreenState extends State<LoginScreen> {
   late bool _ownerMode = widget.initialOwnerMode;
   late final _server = TextEditingController(text: _defaultServer);
 
-  String get _defaultServer => 'https://pharmacy-system.medicalstore-pharmacy-eg.workers.dev';
+  // النسخة المحلية: العنوان المحلي دايمًا. مفيش أي احتمال إن بيانات دخول
+  // تتبعت للسحابة من الشاشة دي.
+  String get _defaultServer => AppConfig.baseUrl;
 
   @override
   void dispose() {
@@ -237,19 +241,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     }),
                     child: Text(_usePin ? tr('الدخول بكلمة المرور بدل الـPIN') : tr('الدخول بـPIN سريع')),
                   ),
-                  // زرار صغير يحوّل الصفحة لدخول المالك — ومن غير تفعيل جهاز.
-                  TextButton.icon(
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() {
-                              _ownerMode = !_ownerMode;
-                              _usePin = false;
-                              _error = null;
-                            }),
-                    icon: Icon(_ownerMode ? Icons.local_pharmacy_outlined : Icons.admin_panel_settings_outlined,
-                        size: 18),
-                    label: Text(_ownerMode ? tr('رجوع لدخول الصيدلية') : tr('دخول المالك')),
-                  ),
+                  // النسخة المحلية: مفيش «دخول مالك عام» — مسار واحد للدخول.
                 ],
               ),
             ),

@@ -178,11 +178,27 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     // شاشة التفعيل على طول. (كان بيبعت /api/license/status من غير t=slug
     // ومن غير جلسة، فالسيرفر يرد 401 والتطبيق يقع على شاشة خطأ بدل التفعيل.)
     if (!hasLocalActivation && _settings.tenantSlug.isEmpty) {
-      setState(() {
-        _gateMessage = null;
-        _offlineNote = null;
-        _stage = _Stage.activation;
-      });
+      // النسخة المحلية: مفيش تفعيل سحابي ولا مفتاح PHARM2. التجربة ١٤ يوم
+      // شغالة على السيرفر المحلي نفسه، فبنسأله عن حالتها وبعدها على طول
+      // شاشة الدخول (أو شاشة القفل لو التجربة خلصت).
+      try {
+        final lic = await _api.licenseStatus();
+        _license = lic;
+        if (!mounted) return;
+        setState(() {
+          _gateMessage = lic.gateReason;
+          _offlineNote = null;
+          _stage = (lic.locked || lic.trialEnded) ? _Stage.localLock : _Stage.login;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _gateMessage = null;
+          _offlineNote = null;
+          _bootError = tr('مش لاقي سيرفر الصيدلية على الشبكة. اتأكد إن جهاز الكاشير شغال وإن الجهازين على نفس الشبكة.');
+          _stage = _Stage.bootError;
+        });
+      }
       return;
     }
     try {
