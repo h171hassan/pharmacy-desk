@@ -62,6 +62,75 @@ const Map<String, String> kEnglishStrings = {
   'عنوان السيرفر غير صحيح. اكتبه زي 192.168.1.10:8787':
       'Invalid server address. Type it like 192.168.1.10:8787',
   'اكتب عنوان السيرفر الأول': 'Type the server address first',
+  // ===== حساب الصيانة ولوحة الصيانة =====
+  'دخول الصيانة':
+      'Maintenance login',
+  'اسم المستخدم لازم ٣ حروف على الأقل':
+      'Username must be at least 3 characters',
+  'كلمة السر لازم ١٢ حرف على الأقل':
+      'Password must be at least 12 characters',
+  'كلمة السر والتأكيد مش زي بعض':
+      'Password and confirmation do not match',
+  'إنشاء حساب الصيانة':
+      'Create the maintenance account',
+  'الحساب ده للصيانة والدعم الفني على السيرفر. بيتعمل مرة واحدة، واسم المستخدم وكلمة السر من اختيارك — مفيش اسم أو كلمة سر جاهزة في البرنامج.':
+      'This account is for maintenance and support on the server. It is created once, with a username and password you choose — no built-in username or password exists in the app.',
+  'اسم المستخدم':
+      'Username',
+  'كلمة السر':
+      'Password',
+  '١٢ حرف على الأقل':
+      'At least 12 characters',
+  'تأكيد كلمة السر':
+      'Confirm password',
+  'بيتحفظ…':
+      'Saving…',
+  'نسيت كلمة السر بعد كده؟ مفيش استرجاع من التطبيق: الاسترجاع يدوي على جهاز السيرفر — استرجاع نسخة احتياطية، أو مسح الحساب وإعادة إنشائه من نفس الشاشة دي.':
+      'Forgot the password later? There is no in-app recovery: recovery is manual on the server machine — restore a backup, or delete the account and recreate it from this same screen.',
+  'استنى {s} ثانية':
+      'Wait {s} seconds',
+  'مفيش «نسيت كلمة السر» هنا. الاسترجاع يدوي على جهاز السيرفر: استرجاع نسخة احتياطية أو مسح الحساب وإعادة إنشائه.':
+      'There is no "forgot password" here. Recovery is manual on the server machine: restore a backup, or delete the account and recreate it.',
+  'سليمة':
+      'healthy',
+  'تمت':
+      'done',
+  'سجل عمليات الصيانة':
+      'Maintenance log',
+  'لوحة الصيانة':
+      'Maintenance dashboard',
+  'الإصدار':
+      'Version',
+  'مقفول':
+      'Locked',
+  'مفتوح':
+      'Open',
+  'البيانات':
+      'Data',
+  'مستخدمين':
+      'Users',
+  'فواتير اليوم':
+      'Invoices today',
+  'إجمالي الفواتير':
+      'Invoices total',
+  'حجم القاعدة':
+      'Database size',
+  'النسخ الاحتياطي':
+      'Backups',
+  'عدد النسخ':
+      'Backup count',
+  'آخر نسخة':
+      'Latest backup',
+  'مفيش':
+      'None',
+  'نسخة احتياطية':
+      'Backup',
+  'نسخة احتياطية الآن':
+      'Back up now',
+  'فحص القاعدة':
+      'Check database',
+  'السجل':
+      'Log',
   // ===== وضع الجهاز (رئيسي/فرعي) =====
   'الجهاز ده إيه؟': 'What is this device?',
   'السؤال ده مرة واحدة بس. تقدر تغيّره بعدين من الإعدادات.':

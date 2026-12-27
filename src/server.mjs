@@ -14,6 +14,7 @@ import { acquireLock } from './lock.mjs';
 import { installLogger, logDir, logFile, listLogs } from './log.mjs';
 import { ensureInvoiceSync, pullInvoices } from './invoice_pull.mjs';
 import { ensureAccounts } from './accounts.mjs';
+import { maintenanceState, createMaintenanceAccount, loginMaintenance, sessionValid, logoutMaintenance, recentLog, logAction } from './maintenance.mjs';
 import { validateRequest } from './validate.mjs';
 
 // --- Cloudflare globals the bundle may touch -------------------------------
@@ -316,6 +317,24 @@ export async function start(cfg = loadConfig()) {
         }
       }
 
+      // ---- حساب الصيانة: التوكن في الهيدر أو الكوكي ----------------------
+      const maintToken = String(req.headers['x-maintenance-token'] || '').trim();
+      const clientIp = () => String(req.socket?.remoteAddress || '');
+      const readJsonBody = async () => {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        try {
+          return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        } catch {
+          return {};
+        }
+      };
+      const requireMaintenance = async () => {
+        if (await sessionValid(env.DB, maintToken)) return true;
+        json({ ok: false, code: 'maintenance_auth', error: 'سجّل دخول الصيانة الأول' }, 401);
+        return false;
+      };
+
       if (url.pathname === '/api/local/setup' && req.method === 'GET') {
         return json(await setupState(env.DB));
       }
@@ -513,6 +532,84 @@ export async function start(cfg = loadConfig()) {
         deviceState.limit = limit;
         deviceState.loaded = true;
         return json({ ok: true, limit, active: deviceState.active.size });
+      }
+      // ---- حساب الصيانة ولوحة الصيانة -------------------------------------
+      // مفيش اسم مستخدم ثابت في الكود: الحساب بيتعمل أول تركيب، واللي بيتخزن
+      // بصمة كلمة السر بس. الاسترجاع يدوي على جهاز السيرفر (مفيش «نسيت كلمة السر»).
+      if (url.pathname === '/api/local/maintenance/status' && req.method === 'GET') {
+        return json({ ok: true, ...(await maintenanceState(env.DB)), min_password: 12 });
+      }
+      if (url.pathname === '/api/local/maintenance/setup' && req.method === 'POST') {
+        const body = await readJsonBody();
+        const out = await createMaintenanceAccount(env.DB, { username: body.username, password: body.password, ip: clientIp() });
+        return json(out, out.ok ? 200 : 400);
+      }
+      if (url.pathname === '/api/local/maintenance/login' && req.method === 'POST') {
+        const body = await readJsonBody();
+        const out = await loginMaintenance(env.DB, { username: body.username, password: body.password, ip: clientIp() });
+        return json(out, out.ok ? 200 : (out.code === 'too_many_attempts' ? 429 : 401));
+      }
+      if (url.pathname === '/api/local/maintenance/logout' && req.method === 'POST') {
+        const out = await logoutMaintenance(env.DB, maintToken);
+        return json(out);
+      }
+      if (url.pathname === '/api/local/maintenance/overview' && req.method === 'GET') {
+        if (!(await requireMaintenance())) return;
+        const q = async (sql) => { try { return await env.DB.prepare(sql).first(); } catch { return null; } };
+        const st = await license.status(fingerprint);
+        let dbBytes = 0;
+        try { dbBytes = statSync(cfg.dbFile).size; } catch {}
+        let backups = [];
+        try { backups = listBackups({ dataDir: cfg.dataDir, cfg }); } catch {}
+        return json({
+          ok: true,
+          version: VERSION,
+          edition: 'local',
+          pharmacy: (await q('SELECT name FROM tenants WHERE id=1'))?.name || '',
+          counts: {
+            products: (await q('SELECT count(*) AS n FROM products WHERE active=1'))?.n ?? 0,
+            customers: (await q('SELECT count(*) AS n FROM customers'))?.n ?? 0,
+            users: (await q('SELECT count(*) AS n FROM users WHERE active=1'))?.n ?? 0,
+            sales_today: (await q("SELECT count(*) AS n FROM sales WHERE date(created_at)=date('now')"))?.n ?? 0,
+            sales_total: (await q('SELECT count(*) AS n FROM sales'))?.n ?? 0,
+          },
+          license: { licensed: st.licensed, plan: st.planLabel || st.plan || '', locked: st.locked, trial_days_left: st.trial?.days_left ?? null, expires_at: st.expiresAt || '' },
+          devices: { limit: deviceState.limit, active: deviceState.active.size, blocked: deviceState.blocked.size },
+          backups: { count: backups.length, latest: backups[0]?.file || '', latest_bytes: backups[0]?.bytes || 0 },
+          db: { file: cfg.dbFile, bytes: dbBytes },
+          logs: { dir: logDir(cfg.dataDir), latest: logFile(cfg.dataDir), files: listLogs(cfg.dataDir).length },
+          server_time: new Date().toISOString(),
+          uptime_seconds: Math.round(process.uptime()),
+        });
+      }
+      if (url.pathname === '/api/local/maintenance/backup' && req.method === 'POST') {
+        if (!(await requireMaintenance())) return;
+        const out = makeBackup({ db: env.DB, filesDb: env.FILES, dataDir: cfg.dataDir, cfg, targets: cfg.backupTargets || [] });
+        await logAction(env.DB, 'backup', { ok: Boolean(out.ok), ip: clientIp(), note: out.file || '' });
+        return json(out, out.ok ? 200 : 500);
+      }
+      if (url.pathname === '/api/local/maintenance/check' && req.method === 'POST') {
+        if (!(await requireMaintenance())) return;
+        let integrity = 'unknown';
+        try {
+          const row = await env.DB.prepare('PRAGMA quick_check').first();
+          integrity = String(row?.quick_check || Object.values(row || {})[0] || '');
+        } catch (e) {
+          integrity = 'error';
+        }
+        await logAction(env.DB, 'check', { ok: integrity === 'ok', ip: clientIp(), note: integrity });
+        return json({ ok: true, integrity, healthy: integrity === 'ok' });
+      }
+      if (url.pathname === '/api/local/maintenance/log' && req.method === 'GET') {
+        if (!(await requireMaintenance())) return;
+        const limit = Number(url.searchParams.get('limit') || 100);
+        const rows = await recentLog(env.DB, limit);
+        let tail = [];
+        try {
+          const text = readFileSync(logFile(cfg.dataDir), 'utf8');
+          tail = text.trim().split('\n').slice(-Math.min(100, Math.max(1, limit)));
+        } catch {}
+        return json({ ok: true, actions: rows, tail });
       }
       if (url.pathname === '/api/local/devices/block' && req.method === 'POST') {
         if (!(await requireAuth(req, res))) return;

@@ -27,6 +27,8 @@ import '../data/storage.dart';
 import '../data/sync_engine.dart';
 import '../screens/activation_screen.dart'; // ignore: unused_import
 import '../screens/device_role_screen.dart';
+import '../screens/maintenance_screens.dart';
+import '../data/maintenance_api.dart';
 import '../screens/local_connect_screen.dart';
 import '../screens/local_lock_screen.dart';
 import '../screens/local_setup_screen.dart';
@@ -34,7 +36,7 @@ import '../screens/login_screen.dart';
 import '../widgets/common.dart';
 import 'theme.dart';
 
-enum _Stage { roleChoice, boot, bootError, setup, connect, localLock, subLocked, login, home }
+enum _Stage { roleChoice, boot, bootError, setup, maintenanceSetup, connect, localLock, subLocked, login, home }
 
 /// بيتحكم في مسار التطبيق: فحص الترخيص ← التفعيل ← الدخول ← الرئيسية.
 class RootGate extends StatefulWidget {
@@ -151,6 +153,25 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   }
 
   /// أول تشغيل: الصيدلية لسه مش متظبطة على السيرفر المحلي.
+  /// فتح لوحة الصيانة من شاشة الدخول (اسم مستخدم وكلمة سر، مفيش حاجة ثابتة).
+  Future<void> _openMaintenance() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => MaintenanceLoginScreen(api: MaintenanceApi(_api.baseUrl)),
+    ));
+    if (!mounted) return;
+    await _checkLicense();
+  }
+
+  /// هل السيرفر لسه من غير حساب صيانة؟ (بيترجع false لو السيرفر مش راد)
+  Future<bool> _maintenanceNeeded() async {
+    try {
+      final state = await _api.raw('GET', '/api/local/maintenance/status');
+      return state['exists'] == false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> _needsLocalSetup() async {
     try {
       final state = await _api.raw('GET', '/api/local/setup');
@@ -206,6 +227,16 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         _stage = _Stage.setup;
       });
       return;
+    }
+    // حساب الصيانة: بيتعمل مرة واحدة على السيرفر (الجهاز الرئيسي بس).
+    // الفرعي مابيسألش ومابيعملش حساب — الحساب واحد على السيرفر.
+    if (!_isSub) {
+      final maintenance = await _maintenanceNeeded();
+      if (maintenance) {
+        if (!mounted) return;
+        setState(() => _stage = _Stage.maintenanceSetup);
+        return;
+      }
     }
     // المالك العام مالوش tenant slug — الترخيص المحفوظ لوحده كفاية.
     final hasLocalActivation = _settings.licenseJson != null;
@@ -696,6 +727,11 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         );
       case _Stage.setup:
         return LocalSetupScreen(api: _api, onDone: _checkLicense);
+      case _Stage.maintenanceSetup:
+        return MaintenanceSetupScreen(
+          api: MaintenanceApi(_api.baseUrl),
+          onDone: _checkLicense,
+        );
       case _Stage.connect:
         // النسخة المحلية: مفيش شاشة تفعيل سحابية — بنوصل بسيرفر الصيدلية.
         return LocalConnectScreen(
@@ -720,6 +756,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           initialEmail: _settings.lastEmail,
           sessionExpired: _sessionExpired,
           onLogin: _login,
+          onMaintenance: _openMaintenance,
         );
       case _Stage.home:
         final user =

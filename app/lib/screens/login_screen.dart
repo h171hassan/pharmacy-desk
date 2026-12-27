@@ -19,6 +19,7 @@ class LoginScreen extends StatefulWidget {
     this.sessionExpired = false,
     this.onOwnerLogin,
     this.initialOwnerMode = false,
+    this.onMaintenance,
   });
 
   final LicenseStatus? license;
@@ -40,6 +41,9 @@ class LoginScreen extends StatefulWidget {
   })? onOwnerLogin;
 
   final bool initialOwnerMode;
+
+  /// دخول لوحة الصيانة (حساب الصيانة اللي بيتعمل أول تركيب على السيرفر).
+  final VoidCallback? onMaintenance;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -253,6 +257,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         : tr('الدخول بالرقم السري')),
                   ),
                   // النسخة المحلية: مفيش «دخول مالك عام» — مسار واحد للدخول.
+                  if (widget.onMaintenance != null)
+                    TextButton.icon(
+                      key: const ValueKey('login-maintenance'),
+                      onPressed: widget.onMaintenance,
+                      icon: const Icon(Icons.engineering_outlined, size: 16),
+                      label: Text(tr('دخول الصيانة')),
+                    ),
                 ],
               ),
             ),
