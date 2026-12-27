@@ -115,7 +115,9 @@ void main() {
     )));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const ValueKey('local-lock-key')));
     await tester.enterText(find.byKey(const ValueKey('local-lock-key')), 'PHL1-WRONG');
+    await tester.ensureVisible(find.byKey(const ValueKey('local-lock-activate')));
     await tester.tap(find.byKey(const ValueKey('local-lock-activate')));
     await tester.pumpAndSettle();
     expect(find.text('المفتاح مش مطابق للجهاز'), findsOneWidget);
@@ -126,7 +128,9 @@ void main() {
       onUnlocked: () => unlocked++,
     )));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('local-lock-key')));
     await tester.enterText(find.byKey(const ValueKey('local-lock-key')), 'PHL1-GOOD');
+    await tester.ensureVisible(find.byKey(const ValueKey('local-lock-activate')));
     await tester.tap(find.byKey(const ValueKey('local-lock-activate')));
     await tester.pumpAndSettle();
     expect(unlocked, 1);

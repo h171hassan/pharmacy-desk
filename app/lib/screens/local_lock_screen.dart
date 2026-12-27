@@ -25,12 +25,13 @@ class LockPlan {
   bool get perpetual => days <= 0;
 
   /// الخطط الافتراضية — بتتحدّث من السيرفر لو متاح، وبتفضل شغالة لو النت قطع.
-  static const List<LockPlan> defaults = [
-    LockPlan(code: 'M', label: 'شهري', price: 500, days: 30),
-    LockPlan(code: 'Q', label: 'ربع سنوي', price: 1500, days: 90),
-    LockPlan(code: 'H', label: 'نصف سنوي', price: 3000, days: 180),
-    LockPlan(code: 'Y', label: 'سنوي', price: 6000, days: 365),
-    LockPlan(code: 'P', label: 'دائم', price: 15000, days: 0),
+  /// بتتبني كل مرة عشان لو اللغة اتغيّرت الأسماء تتترجم من جديد.
+  static List<LockPlan> get defaults => [
+    LockPlan(code: 'M', label: tr('شهري'), price: 500, days: 30),
+    LockPlan(code: 'Q', label: tr('ربع سنوي'), price: 1500, days: 90),
+    LockPlan(code: 'H', label: tr('نصف سنوي'), price: 3000, days: 180),
+    LockPlan(code: 'Y', label: tr('سنوي'), price: 6000, days: 365),
+    LockPlan(code: 'P', label: tr('دائم'), price: 15000, days: 0),
   ];
 }
 

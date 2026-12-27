@@ -688,6 +688,7 @@ void main() {
       ),
       '20_lock_typed',
       interact: (tester) async {
+        await tester.ensureVisible(find.byKey(const ValueKey('local-lock-key')));
         await tester.enterText(
           find.byKey(const ValueKey('local-lock-key')),
           'A144R081-0C4ZH8XD-PJQWP81F-8CC0M0AZ-J62G3DZ2-AKE6M639',
@@ -707,11 +708,13 @@ void main() {
       ),
       '21_lock_rejected',
       interact: (tester) async {
+        await tester.ensureVisible(find.byKey(const ValueKey('local-lock-key')));
         await tester.enterText(
           find.byKey(const ValueKey('local-lock-key')),
           'A144R081-0C4ZH8XD-PJQWP81F-8CC0M0AZ-J62G3DZ2-AKE6M639',
         );
         await tester.pump(const Duration(milliseconds: 200));
+        await tester.ensureVisible(find.byKey(const ValueKey('local-lock-activate')));
         await tester.tap(find.byKey(const ValueKey('local-lock-activate')));
         await tester.pump(const Duration(milliseconds: 400));
       },
