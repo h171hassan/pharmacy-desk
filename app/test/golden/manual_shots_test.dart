@@ -26,6 +26,7 @@ import 'package:pharmacy_native/data/marketing_repository.dart';
 import 'package:pharmacy_native/data/report_repository.dart';
 import 'package:pharmacy_native/data/return_repository.dart';
 import 'package:pharmacy_native/data/sale_repository.dart';
+import 'package:pharmacy_native/data/models.dart';
 import 'package:pharmacy_native/data/storage.dart';
 import 'package:pharmacy_native/features/dashboard/dashboard_screen.dart';
 import 'package:pharmacy_native/features/inventory/inventory_screen.dart';
@@ -35,8 +36,12 @@ import 'package:pharmacy_native/features/pos/pos_screen.dart';
 import 'package:pharmacy_native/features/products/products_screen.dart';
 import 'package:pharmacy_native/features/reports/reports_screen.dart';
 import 'package:pharmacy_native/features/settings/general_settings_screen.dart';
+import 'package:pharmacy_native/features/settings/license_status_screen.dart';
+import 'package:pharmacy_native/screens/local_connect_screen.dart';
 import 'package:pharmacy_native/screens/local_lock_screen.dart';
+import 'package:pharmacy_native/screens/login_screen.dart';
 import 'package:pharmacy_native/screens/local_setup_screen.dart';
+import 'package:pharmacy_native/widgets/app_sidebar.dart';
 import 'package:pharmacy_native/widgets/common.dart';
 import 'package:pharmacy_native/widgets/invoice_document.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -66,6 +71,8 @@ Future<void> _loadFonts() async {
     await loader.load();
   }
 }
+
+void _noop(BuildContext context) {}
 
 const Size _phone = Size(390, 844);
 
@@ -535,6 +542,103 @@ void main() {
           await tester.ensureVisible(banner.first);
           await tester.pump(const Duration(milliseconds: 250));
         }
+      },
+    );
+  });
+
+  testWidgets('١٣ — اتصال بالسيرفر (أندرويد)', (tester) async {
+    await shoot(
+      tester,
+      LocalConnectScreen(initialUrl: '', onConnect: (_) async {}, discover: false),
+      '13_connect_server',
+    );
+  });
+
+  testWidgets('١٤ — الدخول بعد الإعداد (عنوان محلي)', (tester) async {
+    await shoot(
+      tester,
+      LoginScreen(
+        license: LicenseStatus(
+          raw: const {},
+          valid: true,
+          plan: 'trial',
+          clientName: 'صيدلية النور',
+          daysLeft: 13,
+          expiresAt: '2027-01-09',
+        ),
+        onLogin: ({required String email, required String password, required String pin}) async {},
+        offlineNote: null,
+        initialEmail: 'owner@nour.local',
+      ),
+      '14_login_local',
+    );
+  });
+
+  testWidgets('١٥ — الترخيص: تجربة ومعرّف التثبيت', (tester) async {
+    await shoot(
+      tester,
+      LicenseStatusScreen(
+        user: const SessionUser(
+          id: 1,
+          name: 'حسن',
+          email: 'owner@nour.local',
+          role: 'owner',
+          pharmacyName: 'صيدلية النور',
+          branchId: 1,
+        ),
+        license: LicenseStatus(
+          raw: const {},
+          valid: true,
+          plan: 'trial',
+          clientName: 'صيدلية النور',
+          daysLeft: 13,
+          expiresAt: '2027-01-09',
+        ),
+        version: '1.0.5 (5)',
+        installId: 'INS-7F3C-2026-9A21-4E8B-0D6C',
+      ),
+      '15_license_trial',
+    );
+  });
+
+  testWidgets('١٦ — درج الكاشير بالعناوين الجديدة', (tester) async {
+    final key = GlobalKey<ScaffoldState>();
+    await shoot(
+      tester,
+      Scaffold(
+        key: key,
+        appBar: AppBar(title: Text(tr('صيدلية النور'))),
+        drawer: AppSidebar(
+          user: const SessionUser(
+            id: 1,
+            name: 'حسن',
+            email: 'owner@nour.local',
+            role: 'owner',
+            pharmacyName: 'صيدلية النور',
+            branchId: 1,
+          ),
+          settings: AppSettings(
+            installId: 'INS-7F3C-2026-9A21-4E8B-0D6C',
+            serverUrl: 'http://192.168.1.10:8787',
+            tenantSlug: 'main',
+            deviceName: 'كاشير',
+          ),
+          isSuper: false,
+          onLogout: () async {},
+          shortcuts: const [
+            SidebarShortcut(label: 'الأصناف والتشغيلات', icon: Icons.medication_outlined, onTap: _noop),
+            SidebarShortcut(label: 'الموردون والعملاء', icon: Icons.local_shipping_outlined, onTap: _noop),
+            SidebarShortcut(label: 'الورديات والخزنة والمصروفات', icon: Icons.account_balance_wallet_outlined, onTap: _noop),
+            SidebarShortcut(label: 'التأمين والمطالبات والمزمنة', icon: Icons.health_and_safety_outlined, onTap: _noop),
+            SidebarShortcut(label: 'الإعدادات', icon: Icons.settings_outlined, onTap: _noop),
+          ],
+        ),
+        body: const SizedBox.shrink(),
+      ),
+      '16_drawer',
+      interact: (tester) async {
+        key.currentState?.openDrawer();
+        await tester.pump(const Duration(milliseconds: 400));
       },
     );
   });
