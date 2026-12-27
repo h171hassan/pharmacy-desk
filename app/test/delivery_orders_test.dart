@@ -210,18 +210,24 @@ void main() {
     expect(puts.first['status'], 'out_for_delivery');
   });
 
-  test('صلاحيات الأقسام: الروشتات لصيدلي وطالع، ومفيش أقسام سحابية', () {
+  test('صلاحيات الأقسام: مفيش أقسام سحابية ومفيش طريق مسدود', () {
     final cashier = HomeScreen.moduleTitlesFor('cashier');
     // النسخة المحلية: طلبات أونلاين/توصيل وشكاوى وفروع مركزية مش موجودة.
     expect(cashier, isNot(contains('طلبات أونلاين والتوصيل')));
     expect(cashier, isNot(contains('الشكاوى والتواصل')));
     expect(cashier, isNot(contains('الفروع المركزية')));
-    expect(cashier, isNot(contains('الروشتات')), reason: 'TABMIN.rx = 2 في الموقع');
+    // الروشتات اتشالت من القائمة كلها: مسارها سحابي ومقفول محليًا، فكانت
+    // بتفتح على «مسار مش موجود».
+    expect(cashier, isNot(contains('الروشتات')));
+    // الكاشير مايشوفش أرقام تقارير المدير.
+    expect(cashier, isNot(contains('التقارير والجرد')));
 
     for (final role in ['pharmacist', 'manager', 'owner']) {
       final titles = HomeScreen.moduleTitlesFor(role);
-      expect(titles, contains('الروشتات'), reason: '$role لازم يشوف الروشتات');
+      expect(titles, isNot(contains('الروشتات')));
       expect(titles, isNot(contains('طلبات أونلاين والتوصيل')));
     }
+    expect(HomeScreen.moduleTitlesFor('manager'), contains('التقارير والجرد'));
+    expect(HomeScreen.moduleTitlesFor('owner'), contains('التقارير والجرد'));
   });
 }

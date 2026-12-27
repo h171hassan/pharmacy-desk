@@ -1160,6 +1160,7 @@ const Map<String, String> kEnglishStrings = {
   'تجريبية': 'Trial',
   'الدخول بالرقم السري': 'Sign in with PIN',
   'الدخول بكلمة المرور بدل الرقم السري': 'Sign in with password instead',
+  'أدخل الرقم السري': 'Enter your PIN',
   'الرقم السري': 'PIN',
   'الرقم السري السريع': 'Quick PIN',
   'ابحث بالاسم أو الباركود أو المادة الفعالة': "Search by name, barcode or active ingredient",
