@@ -200,12 +200,11 @@ class CatalogSync {
         deleted += await _applyDeletions(db, 'products', productsRes);
         await _finishKind(db, 'products', productsRes, sinceProducts, tenant);
       }
-      // في السحب التفاضلي «صفر صف» معناه مفيش تغيير — مش خطأ.
+      // في السحب التفاضلي «صفر صف» معناه مفيش تغيير — مش خطأ. وفي السحب
+      // الكامل صيدلية جديدة لسه مفيش فيها أصناف: دي حالة عادية، مش خطأ،
+      // ومينفعش تطلع بانر أحمر للمستخدم أول ما يفتح البرنامج.
       if (products == 0 && !incrementalProducts) {
-        return PullReport(
-          products: 0,
-          error: productsError ?? tr('السيرفر رجّع قائمة أصناف فاضية'),
-        );
+        return PullReport(products: 0, error: productsError);
       }
       var batches = 0;
       try {

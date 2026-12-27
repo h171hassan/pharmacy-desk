@@ -655,6 +655,7 @@ const Map<String, String> kEnglishStrings = {
   'المخزون والتحويلات': 'Stock & transfers',
   'المخزون والنواقص': 'Stock & shortages',
   'سيرفر الصيدلية': 'Pharmacy server',
+  'مفيش سجل حضور النهاردة': 'No attendance recorded today',
   'معرّف التثبيت على الجهاز': 'Install ID on this device',
   'نسخ': 'Copy',
   'اتنسخ معرّف التثبيت': 'Install ID copied',

@@ -52,7 +52,9 @@ class _AttendanceCardState extends State<AttendanceCard> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = tr('مش قادر أجيب حالة الحضور');
+        // صيدلية جديدة أو سيرفر لسه بيبدأ: مفيش سجل حضور — بنقول كده بهدوء
+        // بدل ما نعرض خطأ أحمر على شاشة الرئيسية.
+        _error = tr('مفيش سجل حضور النهاردة');
       });
     }
   }
