@@ -198,6 +198,17 @@ export async function start(cfg = loadConfig()) {
     return false;
   };
 
+  // حالة الترخيص بتتقرا كتير (كل طلب) — كاش ١٠ ثواني عشان القفل يبقى فوري
+  // من غير ما نضرب القاعدة مرتين على كل طلب.
+  let licCache = { at: 0, st: null };
+  const licenseStatusCached = async () => {
+    const now = Date.now();
+    if (licCache.st && now - licCache.at < 10000) return licCache.st;
+    const st = await license.status(fingerprint);
+    licCache = { at: now, st };
+    return st;
+  };
+
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -323,6 +334,7 @@ export async function start(cfg = loadConfig()) {
             valid: !st.locked,
             expired: false,
             trial_ended: st.locked,
+            clock_tampered: !!st.clock_tampered,
             device_activation_required: false,
             device_activated: true,
             grandfather: false,
@@ -354,6 +366,25 @@ export async function start(cfg = loadConfig()) {
       if (BLOCKED.some((re) => re.test(url.pathname))) {
         res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
         return res.end(JSON.stringify({ ok: false, code: 'not_in_local_edition', error: 'المسار ده مش موجود في النسخة المحلية' }));
+      }
+      // قفل الترخيص على السيرفر: بعد ما التجربة تخلص (أو لو ساعة السيرفر رجعت
+      // لورا) كل مسارات البيانات بترفض — على كل جهاز، حتى لو حد ندى الـAPI
+      // على طول من غير الواجهة. المسارات المستثناة (الصحة، الإعداد، الترخيص)
+      // اتنفذت فوق قبل النقطة دي. البيانات نفسها ما بتتمسحش.
+      if (url.pathname.startsWith('/api/')) {
+        const st = await licenseStatusCached();
+        if (st.locked) {
+          res.writeHead(423, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+          return res.end(JSON.stringify({
+            ok: false,
+            code: 'license_locked',
+            reason: st.clock_tampered ? 'clock' : 'trial_ended',
+            device_code: st.device_code,
+            error: st.clock_tampered
+              ? 'تاريخ الجهاز اتغيّر لورا. رجّع التاريخ الصح، أو ابعت كود الجهاز للمالك.'
+              : 'التجربة خلصت. ابعت كود الجهاز للمالك عشان يبعتلك مفتاح التفعيل.',
+          }));
+        }
       }
       const chunks = [];
       for await (const c of req) chunks.push(c);

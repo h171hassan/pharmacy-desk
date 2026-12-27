@@ -151,6 +151,8 @@ export function deviceFingerprint() {
 // --- trial + key storage ---------------------------------------------------
 const TRIAL_DAYS = 14;
 const DAY = 86400000;
+/// سماحية رجوع الساعة: أقل من كده ممكن يكون فرق توقيت/NTP، أكتر منه تلاعب.
+const CLOCK_TOLERANCE_MS = 6 * 60 * 60 * 1000;
 
 export function todayStr(d = new Date()) {
   return d.toISOString().slice(0, 10);
@@ -213,11 +215,33 @@ export class LicenseStore {
     await this.setSetting('license_key', key);
     this.writeFileState({ ...this.readFileState(), license_key: key, activated_at: new Date().toISOString() });
   }
+  /// آخر وقت شافه السيرفر (أكبر قيمة، في القاعدة وفي الملف). رجوع ساعة
+  /// السيرفر أو الجهاز لورا بيبان بمقارنة الوقت الحالي بالوقت ده.
+  async lastSeen() {
+    const fromDb = await this.setting('last_seen_at');
+    const fromFile = this.readFileState().last_seen_at || null;
+    if (!fromDb) return fromFile;
+    if (!fromFile) return fromDb;
+    return Date.parse(fromDb) >= Date.parse(fromFile) ? fromDb : fromFile;
+  }
+  async saveLastSeen(iso) {
+    await this.setSetting('last_seen_at', iso);
+    this.writeFileState({ ...this.readFileState(), last_seen_at: iso });
+  }
   async status(fingerprint) {
     const start = await this.ensureTrial();
     const now = Date.now();
+    const seenRaw = await this.lastSeen();
+    const seenMs = seenRaw ? Date.parse(seenRaw) : 0;
+    // ساعة رجعت لورا أكتر من ٦ ساعات = تلاعب (٦ ساعات سماحية لفرق التوقيت
+    // والتوقيت الصيفي وضبط NTP، مش أكتر).
+    const tampered = !!seenMs && now < seenMs - CLOCK_TOLERANCE_MS;
+    if (!seenMs || now > seenMs) await this.saveLastSeen(new Date(now).toISOString());
+    // التوقيت اللي بيتحسب بيه دايمًا هو الأكبر بين ساعة السيرفر وآخر وقت
+    // متسجل، فإرجاع الساعة لورا مش بيرجّع التجربة.
+    const effectiveNow = Math.max(now, seenMs || 0);
     const startedMs = Date.parse(start);
-    const daysUsed = Math.floor((now - startedMs) / DAY);
+    const daysUsed = Math.floor((effectiveNow - startedMs) / DAY);
     const trialDaysLeft = Math.max(0, TRIAL_DAYS - daysUsed);
     const trialExpired = trialDaysLeft <= 0;
     const key = await this.licenseKey();
@@ -234,7 +258,10 @@ export class LicenseStore {
       trial: { started_at: start, days_total: TRIAL_DAYS, days_left: trialDaysLeft, expired: trialExpired },
       device_code: deviceCodeFromFingerprint(fingerprint),
       license,
-      locked: !licensed && trialExpired,
+      // مقفول: التجربة خلصت ومفيش مفتاح سليم، أو الساعة رجعت لورا (تلاعب).
+      locked: (!licensed && trialExpired) || tampered,
+      clock_tampered: tampered,
+      server_time: new Date(now).toISOString(),
       support_phone: '01206705729',
       verified_at: new Date().toISOString(),
     };
