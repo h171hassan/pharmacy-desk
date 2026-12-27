@@ -41,6 +41,7 @@ import 'package:pharmacy_native/features/settings/devices_screen.dart';
 import 'package:pharmacy_native/features/settings/general_settings_screen.dart';
 import 'package:pharmacy_native/features/settings/printer_settings_screen.dart';
 import 'package:pharmacy_native/features/settings/license_status_screen.dart';
+import 'package:pharmacy_native/screens/device_role_screen.dart';
 import 'package:pharmacy_native/screens/local_connect_screen.dart';
 import 'package:pharmacy_native/screens/maintenance_screens.dart';
 import 'package:pharmacy_native/screens/local_lock_screen.dart';
@@ -881,6 +882,30 @@ void main() {
       '27_printer_settings',
     );
   });
+  testWidgets('٢٨ — اختيار رئيسي/فرعي (أول تشغيل)', (tester) async {
+    await shoot(tester, DeviceRoleScreen(onPick: (_) {}), '28_role_choice');
+  });
+
+  testWidgets('٢٩ — اتنسخ كود الاشتراك (الكود ظاهر + الرسالة)', (tester) async {
+    await shoot(
+      tester,
+      LocalLockScreen(api: _api(locked: true), onUnlocked: () {}),
+      '29_code_copied',
+      interact: (tester) async {
+        // اختار خطة سنوية عشان الكود يتولد
+        final plan = find.byKey(const ValueKey('lock-plan-Y'));
+        await tester.ensureVisible(plan);
+        await tester.tap(plan);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.ensureVisible(find.byKey(const ValueKey('lock-request-code')));
+        await tester.pump(const Duration(milliseconds: 200));
+        // ودوس على زرار النسخ
+        await tester.tap(find.byKey(const ValueKey('lock-copy-request')));
+        await tester.pump(const Duration(milliseconds: 300));
+      },
+    );
+  });
+
 
 
 }
