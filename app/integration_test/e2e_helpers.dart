@@ -1,0 +1,75 @@
+// مساعدات اختبار الدورة الكاملة على محاكي/جهاز (CI: emulator-e2e).
+//
+// الاختبار بيدوس على الشاشات فعلًا. المفتاح اللي بيتحط في التطبيق بيطلع من
+// الهارنس اللي شغال على الرانر (`scripts/emulator-harness.mjs`) بمفتاح اختبار،
+// مش مفتاح الإنتاج.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+
+/// الهارنس على الرانر. على المحاكي `10.0.2.2` = localhost بتاع الرانر.
+const String harnessBase =
+    String.fromEnvironment('E2E_HARNESS', defaultValue: 'http://10.0.2.2:8788');
+
+/// بيانات الصيدلية اللي الهارنس عملها في `/api/local/setup`.
+/// كلمة المرور عشوائية لكل تشغيل وبتوصل من الـworkflow بـ--dart-define.
+const String e2eEmail = 'owner@e2e.local';
+const String e2ePassword = String.fromEnvironment('E2E_PASSWORD');
+
+/// بيستنى ظهور عنصر (الشاشات فيها مؤشرات تحميل دوّارة، فـpumpAndSettle بيعلّق).
+Future<void> waitFor(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 90),
+  String label = '',
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 250));
+    if (finder.evaluate().isNotEmpty) return;
+  }
+  throw TestFailure('مفيش ظهور لـ${label.isEmpty ? finder.toString() : label} بعد $timeout');
+}
+
+/// بينادي الهارنس ويرجّع الرد كـJSON.
+Future<Map<String, dynamic>> harness(String path) async {
+  final client = HttpClient();
+  try {
+    final req = await client.getUrl(Uri.parse('$harnessBase$path'));
+    final res = await req.close();
+    final body = await res.transform(utf8.decoder).join();
+    final json = jsonDecode(body);
+    return (json as Map).cast<String, dynamic>();
+  } finally {
+    client.close(force: true);
+  }
+}
+
+/// لقطة شاشة حقيقية من الجهاز (بتتحفظ على الرانر عن طريق الـdriver).
+/// أي فشل في اللقطة بيتسجل ومش بيوقف الاختبار — بنبلّغ بيه في التقرير.
+Future<List<String>> Function(String)? onShotFailure;
+
+Future<bool> shot(IntegrationTestWidgetsFlutterBinding binding, String name) async {
+  try {
+    await binding.takeScreenshot(name);
+    return true;
+  } catch (e) {
+    onShotFailure?.call('$name: $e');
+    return false;
+  }
+}
+
+/// بيقرا نص الـSelectableText اللي جوه عنصر معيّن.
+String selectableText(WidgetTester tester, Key key) {
+  final widget = tester.widget(find.byKey(key));
+  final data = (widget as dynamic).data;
+  return (data ?? '').toString().trim();
+}
+
+/// كود الاشتراك لازم يكون REQ2 + ٢٠ حرف.
+void expectSubscriptionCode(String code) {
+  expect(RegExp(r'^REQ2-[0-9A-Z]{4}(-[0-9A-Z]{4}){4}$').hasMatch(code), isTrue,
+      reason: 'الكود مش بالشكل المتوقع: $code');
+}

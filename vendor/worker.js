@@ -3301,7 +3301,8 @@ async function _handlerFetch(req, env) {
       if (!codeStr) return { disc: 0 };
       const cp = await one(env, `SELECT * FROM coupons WHERE upper(code)=upper(?) AND active=1`, codeStr);
       if (!cp) return { error: "\u0643\u0648\u062F \u0627\u0644\u062E\u0635\u0645 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D" };
-      if (subtotal < cp.min_total) return { error: "\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0643\u0648\u062F " + cp.min_total };
+      const minT = Number(cp.min_total || 0);
+      if (minT > 0 && subtotal < minT) return { error: "\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0643\u0648\u062F " + minT.toFixed(2) + " \u062C.\u0645" };
       if (cp.max_uses && cp.used_count >= cp.max_uses) return { error: "\u0627\u0646\u062A\u0647\u062A \u0627\u0633\u062A\u062E\u062F\u0627\u0645\u0627\u062A \u0627\u0644\u0643\u0648\u062F" };
       if (cp.expires_at && cp.expires_at < (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) return { error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0643\u0648\u062F" };
       return { disc: cp.discount_amount > 0 ? cp.discount_amount : subtotal * cp.discount_percent / 100, coupon: cp };

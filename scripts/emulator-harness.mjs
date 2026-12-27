@@ -9,6 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
@@ -20,7 +21,11 @@ const HELPER_PORT = Number(process.env.E2E_HELPER_PORT || 8788);
 const KEY_FILE = process.env.E2E_KEY_FILE || '/tmp/pharmadesk-testkey/private.b64';
 const REGISTER_DIR = join(ROOT, 'licenses');
 const OWNER_EMAIL = 'owner@e2e.local';
-const OWNER_PASSWORD = 'e2e-secret-123';
+// كلمة مرور عشوائية لكل تشغيل — بتتكتب في ملف عشان الـworkflow يبعتها للتطبيق
+// بـ--dart-define، ومفيش أي كلمة سر ثابتة في الريبو.
+const OWNER_PASSWORD = process.env.E2E_OWNER_PASSWORD || randomBytes(9).toString('base64url');
+writeFileSync(join(ROOT, 'owner-password.txt'), OWNER_PASSWORD + '\n', { mode: 0o600 });
+console.log('owner password written to', join(ROOT, 'owner-password.txt'));
 
 rmSync(ROOT, { recursive: true, force: true });
 mkdirSync(join(ROOT, 'data'), { recursive: true });
@@ -98,7 +103,7 @@ const helper = createServer(async (req, res) => {
     res.end(JSON.stringify(obj));
   };
   try {
-    if (url.pathname === '/ping') return send(200, { ok: true });
+    if (url.pathname === '/ping') return send(200, { ok: true, email: OWNER_EMAIL });
     if (url.pathname === '/status') return send(200, await status());
     if (url.pathname === '/issue') {
       const code = url.searchParams.get('request') || '';
