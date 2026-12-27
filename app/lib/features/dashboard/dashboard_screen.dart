@@ -54,7 +54,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return text.startsWith('Exception: ') ? text.substring(11) : text;
   }
 
-  String _money(double v) => trf('{amount} ج.م', {'amount': bidiLtr(v.toStringAsFixed(2))});
+  // المبلغ كله معزول RTL: الرقم LTR والعملة عربي — عشان مايتقلبش على ويندوز.
+  String _money(double v) => moneyText(v);
 
   @override
   Widget build(BuildContext context) {

@@ -521,7 +521,8 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
     }
   }
 
-  String _money(double v) => trf('{amount} ج.م', {'amount': bidiLtr(v.toStringAsFixed(2))});
+  // المبلغ كله معزول RTL: الرقم LTR والعملة عربي — عشان مايتقلبش على ويندوز.
+  String _money(double v) => moneyText(v);
 
   String _qty(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 }

@@ -1343,7 +1343,8 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
               onChanged: _runSearch,
               decoration: InputDecoration(
                 hintText: tr('امسح الباركود أو ابحث باسم الصنف'),
-                prefixIcon: Icon(Icons.qr_code_scanner_rounded, color: PharmColors.primaryOf(context)),
+                // (بند ٩) أيقونة QR كانت ديكور بس ومفيش كاميرا في النسخة
+                // المحلية — اتشالت بدل ما تدّي إحساس بزرار مش شغال.
                 suffixIcon: _searching
                     ? const Padding(
                         padding: EdgeInsets.all(14),
@@ -1745,7 +1746,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(tr('اكتب PIN المدير — السيرفر هو اللي بيتحقق منه وقت حفظ الفاتورة.'),
+              Text(tr('اكتب الرقم السري للمدير — السيرفر هو اللي بيتحقق منه وقت حفظ الفاتورة.'),
                   style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(ctx))),
               const SizedBox(height: 10),
               TextField(
@@ -1754,7 +1755,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 textDirection: TextDirection.ltr,
                 keyboardType: TextInputType.number,
                 autofocus: true,
-                decoration: InputDecoration(labelText: tr('الرقم السري أو كلمة سر المدير')),
+                decoration: InputDecoration(labelText: tr('الرقم السري للمدير')),
               ),
               if (error != null)
                 Padding(
@@ -1787,7 +1788,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         // أرقام = PIN، وغير كده كلمة سر — والسيرفر هو اللي بيتحقق.
         _approvalPin = RegExp(r'^[0-9]+$').hasMatch(value) ? value : '';
         _approvalPassword = _approvalPin.isEmpty ? value : '';
-        _creditOverrideBy = _approvalPin.isNotEmpty ? tr('موافقة مدير (PIN)') : tr('موافقة مدير (كلمة سر)');
+        _creditOverrideBy = _approvalPin.isNotEmpty ? tr('موافقة مدير (رقم سري)') : tr('موافقة مدير (كلمة سر)');
         _payError = null;
       });
     }

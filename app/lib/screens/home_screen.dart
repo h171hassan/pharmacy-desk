@@ -33,12 +33,14 @@ import '../features/insurance/insurance_screen.dart';
 import '../data/party_repository.dart';
 import '../data/delivery_repository.dart';
 import '../features/delivery/online_orders_screen.dart';
+import '../features/delivery/rx_requests_screen.dart';
 import '../features/marketing/offers_screen.dart';
 import '../features/complaints/complaints_screen.dart';
 import '../features/central/central_branches_screen.dart';
 import '../features/tools/tools_screen.dart';
 import '../features/parties/parties_screen.dart';
 import '../features/inventory/inventory_screen.dart';
+import '../features/inventory/purchase_orders_screen.dart';
 import '../features/invoices/invoices_screen.dart';
 import '../features/settings/barcode_settings_screen.dart';
 import '../features/settings/printer_settings_screen.dart';
@@ -147,8 +149,10 @@ class HomeScreen extends StatelessWidget {
     _Module(tr('العروض والولاء'), Icons.local_offer_outlined, 13, done: true),
     // النسخة المحلية فرع واحد: مفيش فروع مركزية ولا تحويلات.
     _Module(tr('الأدوات والمساعدة'), Icons.build_outlined, 16, done: true),
-    // الروشتات اتشالت من القائمة: مسارها سحابي ومقفول في النسخة المحلية،
-    // فكانت بتفتح على «مسار مش موجود» — مفيش زرار يوصل لطريق مسدود.
+    // (بند ٨) الروشتات وأوامر الشراء رجعوا للقوائم: السيرفر المحلي فيه
+    // `/api/rx-requests` و`/api/purchase-orders` فعلاً.
+    _Module(tr('الروشتات'), Icons.assignment_outlined, 12, done: true, minRank: 2),
+    _Module(tr('أوامر الشراء'), Icons.shopping_cart_outlined, 17, done: true, minRank: 3),
   ];
 
   /// رتب الأدوار زي الموقع: كاشير ١، صيدلي ٢، مدير ٣، مالك ٤.
@@ -723,7 +727,21 @@ class HomeScreen extends StatelessWidget {
           );
           return;
         }
-        // (phase 12 — الروشتات — اتشال: مسار سحابي مقفول في النسخة المحلية)
+        if (m.phase == 12) {
+          Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => RxRequestsScreen(
+                    repository: DeliveryRepository(api: api),
+                    branches: user.branchList,
+                    branchId: user.branchId,
+                    role: user.role,
+                  )));
+          return;
+        }
+        if (m.phase == 17) {
+          Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => const PurchaseOrdersScreen()));
+          return;
+        }
         if (m.phase == 13) {
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => OffersScreen()));
           return;

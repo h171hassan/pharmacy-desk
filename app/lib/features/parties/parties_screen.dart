@@ -29,6 +29,11 @@ class _PartiesScreenState extends State<PartiesScreen> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
+    // (بند ١٠) زرار الإضافة كان بيفضل «عميل جديد» على تبويب الموردين لأن
+    // الشاشة ما كانتش بتتبني تاني لما التبويب يتغيّر.
+    _tabs.addListener(() {
+      if (mounted) setState(() {});
+    });
     _load();
   }
 

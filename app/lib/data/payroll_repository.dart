@@ -289,7 +289,8 @@ class PayrollSlip {
 
   /// نص الكشف للمشاركة/الطباعة.
   String toText() {
-    String money(double v) => trf('{amount} ج.م', {'amount': bidiLtr(v.toStringAsFixed(2))});
+  // المبلغ كله معزول RTL: الرقم LTR والعملة عربي — عشان مايتقلبش على ويندوز.
+  String money(double v) => moneyText(v);
     final lines = <String>[
       if (pharmacyName.isNotEmpty) pharmacyName,
       trf('كشف مرتب · {period}', {'period': period}),

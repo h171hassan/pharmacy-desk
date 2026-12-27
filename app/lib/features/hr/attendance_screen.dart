@@ -106,7 +106,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
 
   Future<void> _clock() async {
     if (_email.text.trim().isEmpty || _secret.text.trim().isEmpty) {
-      setState(() => _error = tr('اكتب البريد والـPIN أو كلمة المرور.'));
+      setState(() => _error = tr('اكتب البريد والرقم السري أو كلمة المرور.'));
       return;
     }
     setState(() {
@@ -137,7 +137,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = trf('مش قادر أسجل الحضور ({error}). اتأكد من البريد والـPIN.',
+        _error = trf('مش قادر أسجل الحضور ({error}). اتأكد من البريد والرقم السري.',
             {'error': _short(e)});
       });
     }
@@ -201,7 +201,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
                 controller: _secret,
                 obscureText: true,
                 decoration: InputDecoration(
-                  labelText: _usePin ? tr('PIN السريع') : tr('كلمة المرور'),
+                  labelText: _usePin ? tr('الرقم السري السريع') : tr('كلمة المرور'),
                   border: const OutlineInputBorder(),
                   isDense: true,
                 ),
@@ -210,7 +210,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
               Row(
                 children: [
                   Checkbox(value: _usePin, onChanged: (v) => setState(() => _usePin = v ?? true)),
-                  Text(tr('دخول بـPIN'), style: TextStyle(fontSize: 12.5)),
+                  Text(tr('دخول بالرقم السري'), style: TextStyle(fontSize: 12.5)),
                 ],
               ),
               const SizedBox(height: 6),

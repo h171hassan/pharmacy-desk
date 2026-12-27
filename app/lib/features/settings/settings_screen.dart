@@ -78,7 +78,7 @@ List<_Group> _schema = [
       ['5', tr('لأقرب ٥ جنيه')],
     ]),
     _Field('delivery_fee', tr('رسوم التوصيل'), type: 'number'),
-    _Field('cashier_pin_enabled', tr('دخول الكاشير بـPIN سريع'), type: 'bool'),
+    _Field('cashier_pin_enabled', tr('دخول الكاشير برقم سري سريع'), type: 'bool'),
     _Field('max_discount_percent_cashier', tr('أقصى خصم كاشير %'), type: 'number'),
     _Field('max_discount_percent_pharmacist', tr('أقصى خصم صيدلي %'), type: 'number'),
     _Field('max_discount_percent_manager', tr('أقصى خصم مدير %'), type: 'number'),
@@ -1070,7 +1070,7 @@ class _UserSheetState extends State<_UserSheet> {
       return;
     }
     if (pin.isNotEmpty && (pin.length < 4 || pin.length > 8 || int.tryParse(pin) == null)) {
-      setState(() => _error = tr('الـPIN من ٤ لـ٨ أرقام'));
+      setState(() => _error = tr('الرقم السري من ٤ لـ٨ أرقام'));
       return;
     }
     final body = <String, dynamic>{
@@ -1137,7 +1137,7 @@ class _UserSheetState extends State<_UserSheet> {
                 ],
               ),
               _field('password', isNew ? tr('كلمة المرور (٦+ حروف)') : tr('كلمة مرور جديدة (اختياري)'), obscure: true),
-              _field('pin', tr('PIN سريع ٤-٨ أرقام (اختياري)'), keyboard: TextInputType.number),
+              _field('pin', tr('رقم سري ٤-٨ أرقام (اختياري)'), keyboard: TextInputType.number),
               if (!isNew)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

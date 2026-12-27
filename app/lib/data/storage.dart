@@ -150,11 +150,20 @@ class AppSettings {
       serverUrl = '';
     }
     if (serverUrl != savedUrl) await p.setString(_kServerUrl, serverUrl);
+    // (بند ١١) «اسم الجهاز غير محدد»: بنحط اسم افتراضي أول فتح بدل ما تفضل
+    // فاضية للأبد، والمستخدم يقدر يغيّره من شاشة الأجهزة.
+    var deviceName = p.getString(_kDeviceName) ?? '';
+    if (deviceName.trim().isEmpty) {
+      deviceName = Platform.isAndroid
+          ? 'جهاز أندرويد'
+          : (Platform.isIOS ? 'جهاز آيفون' : 'جهاز ويندوز');
+      await p.setString(_kDeviceName, deviceName);
+    }
     return AppSettings(
       installId: installId,
       serverUrl: serverUrl,
       tenantSlug: p.getString(_kTenant) ?? '',
-      deviceName: p.getString(_kDeviceName) ?? '',
+      deviceName: deviceName,
       deviceRole: p.getString(_kDeviceRole) ?? '',
       sessionCookie: p.getString(_kSession),
       lastEmail: p.getString(_kLastEmail) ?? '',
