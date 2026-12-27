@@ -65,6 +65,38 @@ const Map<String, String> kEnglishStrings = {
   'مش قادر أوصل للسيرفر — اتأكد إنه شغال وإن الجهازين على نفس الشبكة':
       'Cannot reach the server — check that it is running and both devices are on the same network',
   'حصل خطأ في السيرفر ({code})': 'Server error ({code})',
+  // ===== الأجهزة المتصلة =====
+  'مثال: كاشير الكاشير / مكتب المدير':
+      'e.g. Cashier desk / Manager office',
+  'عدد الأجهزة المسموح':
+      'Allowed device count',
+  'من ١ إلى ٥٠':
+      'From 1 to 50',
+  'الأجهزة المتصلة':
+      'Connected devices',
+  '{active} من {limit} أجهزة مستخدمة':
+      '{active} of {limit} devices in use',
+  'تغيير الحد':
+      'Change limit',
+  'السيرفر بيعدّ كل تثبيت على إنه جهاز، ويرفض أي جهاز زيادة عن الحد. تقدر تزوّد الحد لو عندك أجهزة أكتر — مفيش حذف لأي جهاز من السجل.':
+      'The server counts every install as one device and refuses any device beyond the limit. You can raise the limit if you have more devices — no device is ever deleted from the record.',
+  'جهاز {id}':
+      'Device {id}',
+  'شغّال':
+      'Active',
+  'آخر ظهور: {at}':
+      'Last seen: {at}',
+  'إعادة تسمية':
+      'Rename',
+  // ===== الأجهزة ووضع الجهاز في الإعدادات =====
+  'اتغيّر الوضع — اقفل التطبيق وافتحه تاني عشان يطبّق.':
+      'Mode changed — close and reopen the app for it to apply.',
+  'الأجهزة اللي بتتصل بالسيرفر، أسماؤها، والحد المسموح':
+      'Devices connected to the server, their names, and the allowed limit',
+  'وضع الجهاز':
+      'Device mode',
+  'الجهاز ده رئيسي (السيرفر) ولا فرعي':
+      'Whether this device is main (server) or secondary',
   // ===== حساب الصيانة ولوحة الصيانة =====
   'دخول الصيانة':
       'Maintenance login',

@@ -611,6 +611,19 @@ export async function start(cfg = loadConfig()) {
         } catch {}
         return json({ ok: true, actions: rows, tail });
       }
+      if (url.pathname === '/api/local/devices/rename' && req.method === 'POST') {
+        if (!(await requireAuth(req, res))) return;
+        const chunksR = [];
+        for await (const c of req) chunksR.push(c);
+        let bodyR = {};
+        try { bodyR = JSON.parse(Buffer.concat(chunksR).toString('utf8') || '{}'); } catch {}
+        const target = String(bodyR.install_id || '').trim();
+        const name = String(bodyR.name || '').trim().slice(0, 60);
+        if (!target) return json({ ok: false, error: 'محتاج install_id' }, 400);
+        if (!name) return json({ ok: false, error: 'اكتب اسم للجهاز' }, 400);
+        await env.DB.prepare('UPDATE install_devices SET name=? WHERE install_id=?').bind(name, target).run();
+        return json({ ok: true, install_id: target, name });
+      }
       if (url.pathname === '/api/local/devices/block' && req.method === 'POST') {
         if (!(await requireAuth(req, res))) return;
         const chunksB = [];

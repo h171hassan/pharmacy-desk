@@ -9,6 +9,8 @@ import '../../data/api_client.dart';
 import '../../data/settings_repository.dart';
 import '../../data/storage.dart';
 import '../../widgets/common.dart';
+import 'devices_screen.dart';
+import '../../screens/device_role_screen.dart';
 import 'app_settings_screen.dart';
 import 'barcode_settings_screen.dart';
 import 'printer_settings_screen.dart';
@@ -46,6 +48,25 @@ class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
   void _push(Widget screen) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 
+  /// تغيير وضع الجهاز (رئيسي/فرعي) بعد أول تشغيل.
+  Future<void> _changeRole() async {
+    final current = widget.settings.deviceRole;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (BuildContext ctx) => DeviceRoleScreen(
+        current: current,
+        onPick: (String role) async {
+          await widget.settings.saveDeviceRole(role);
+          if (!ctx.mounted) return;
+          Navigator.of(ctx).pop();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('اتغيّر الوضع — اقفل التطبيق وافتحه تاني عشان يطبّق.'))),
+          );
+        },
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -68,6 +89,24 @@ class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
             ),
           ]),
           _section(tr('الإشعارات'), [
+          ]),
+          _section(tr('الأجهزة'), [
+            _tile(
+              icon: Icons.devices_other_rounded,
+              title: tr('الأجهزة المتصلة'),
+              subtitle: tr('الأجهزة اللي بتتصل بالسيرفر، أسماؤها، والحد المسموح'),
+              onTap: () {
+                final api = widget.api;
+                if (api == null) return;
+                _push(DevicesScreen(api: api));
+              },
+            ),
+            _tile(
+              icon: Icons.computer_rounded,
+              title: tr('وضع الجهاز'),
+              subtitle: tr('الجهاز ده رئيسي (السيرفر) ولا فرعي'),
+              onTap: () => _changeRole(),
+            ),
           ]),
           _section(tr('الطباعة والباركود'), [
             _tile(
