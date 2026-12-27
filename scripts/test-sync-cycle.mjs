@@ -28,7 +28,10 @@ const afterCreate = await pull('/api/products', t0);
 ok('since returns the new product only', afterCreate.rows.length === 1 && afterCreate.rows[0].id === created.id, JSON.stringify(afterCreate.rows.map((r) => r.id)));
 const t1 = afterCreate.server_time;
 
-const upRes = await put(`/api/products/${created.id}`, { name: 'اسم متغيّر', price_box: 60, price_strip: 6, strips_per_box: 10, category: 'أدوية', form: 'أقراص', active: 1 });
+// التعديل بيلزمه رقم إصدار الصنف (row_version) — قفل التعديل المتزامن.
+// من غيره الـAPI بيرفض 400، فالاختبار القديم كان بيفشل لسبب مش بتاع المزامنة.
+const rv = afterCreate.rows[0].row_version ?? 1;
+const upRes = await put(`/api/products/${created.id}`, { name: 'اسم متغيّر', price_box: 60, price_strip: 6, strips_per_box: 10, category: 'أدوية', form: 'أقراص', active: 1, row_version: rv });
 const updated = await upRes.json();
 console.log('   update ->', upRes.status, JSON.stringify(updated).slice(0, 140));
 const afterUpdate = await pull('/api/products', t1);
