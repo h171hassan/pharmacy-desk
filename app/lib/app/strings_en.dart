@@ -994,7 +994,6 @@ const Map<String, String> kEnglishStrings = {
   'الإعدادات': 'Settings',
   'الفريق': 'Team',
   'مفيش إعدادات': 'No settings',
-  'حاول تاني': 'Try again',
   ' — رسالة الاختبار وصلت ✅': ' — test message delivered ✅',
   'ربط تليجرام': 'Connect Telegram',
   'حط التوكن ورقم الموبايل، وبعدين اكتشف الـChat ID. التوكن بيتخزن على السيرفر ومش بيرجع للقراءة أبدًا.': 'Enter the token and phone number, then detect the chat ID. The token is stored on the server and never returned for reading.',
