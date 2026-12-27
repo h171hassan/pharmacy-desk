@@ -65,6 +65,19 @@ const setup = await fetch(`${base}/api/local/setup`, {
 });
 console.log('setup', setup.status, (await setup.text()).slice(0, 120));
 
+// --- حساب الصيانة: بيتعمل على السيرفر قبل ما التطبيق يفتح ---
+// التطبيق بيعرض شاشة «إنشاء حساب الصيانة» أول تركيب على الجهاز الرئيسي؛ في
+// الاختبار بنعمله من الهارنس عشان الاختبار يبدأ من شاشة القفل زي المستخدم
+// اللي خلّص التركيب.
+const MAINT_USER = process.env.E2E_MAINT_USER || 'e2e-support';
+const MAINT_PASS = process.env.E2E_MAINT_PASS || 'e2e-maintenance-pass-1';
+const maintSetup = await fetch(`${base}/api/local/maintenance/setup`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ username: MAINT_USER, password: MAINT_PASS }),
+});
+console.log('maintenance account', maintSetup.status, (await maintSetup.text()).slice(0, 120));
+
 // --- التجربة منتهية: تاريخ بداية قديم في القاعدة وفي الملف ---
 const cfg = loadConfig();
 const db = new D1(cfg.dbFile);
