@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'theme.dart';
+import 'i18n.dart';
+
 import '../data/account_repository.dart';
 import '../data/api_client.dart';
 import '../data/models.dart';
@@ -7,7 +10,7 @@ import '../data/platform_owner_repository.dart';
 import '../data/storage.dart';
 import '../app/app_prefs.dart';
 import '../screens/home_screen.dart';
-import '../features/platform/platform_owner_home_screen.dart';
+import '../features/platform/platform_owner_home_screen.dart'; // ignore: unused_import
 
 /// اختيار شاشة ما بعد الدخول مبني على flag الخادم `user.is_super`، وليس دور `owner`.
 /// RootGate يستخدم نفس الشاشة بعد الدخول الجديد وبعد استعادة الجلسة المحفوظة.
@@ -45,18 +48,36 @@ class AuthenticatedLanding extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // المالك العام: واجهة منصة بس — مفيش أي محتوى صيدلية حتى لو فيه صيدلية
-    // مفعّلة على الجهاز. حساب الصيدلية: HomeScreen بكل أقسامه زي ما هو.
+    // النسخة المحلية: مفيش «مالك عام» ولا واجهة منصة (مستخدمين، أجهزة،
+    // تراخيص، دعم) — كلها بترجع 404 من السيرفر المحلي. أي جلسة قديمة كانت
+    // لمالك عام بتتقفل برسالة واضحة بدل ما تفتح شاشات فاضية.
     if (user.isSuper) {
-      return PlatformOwnerHomeScreen(
-        user: user,
-        settings: settings,
-        api: api,
-        prefs: prefs,
-        onLogout: onLogout,
-        onProfileUpdated: onProfileUpdated,
-        repository: ownerRepository,
-        accountRepository: accountRepository,
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.storefront_outlined, size: 44, color: PharmColors.primaryOf(context)),
+                  const SizedBox(height: 14),
+                  Text(tr('النسخة المحلية بتشتغل بحساب الصيدلية'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Text(
+                    tr('مفيش واجهة منصة هنا. سجّل الخروج وادخل بحساب الصيدلية اللي اتعمل وقت الإعداد.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton(onPressed: () => onLogout(), child: Text(tr('تسجيل الخروج'))),
+                ],
+              ),
+            ),
+          ),
+        ),
       );
     }
     return HomeScreen(

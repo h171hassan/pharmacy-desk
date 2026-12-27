@@ -654,6 +654,28 @@ const Map<String, String> kEnglishStrings = {
   // ===== المخزون والتحويلات =====
   'المخزون والتحويلات': 'Stock & transfers',
   'المخزون والنواقص': 'Stock & shortages',
+  'سيرفر الصيدلية': 'Pharmacy server',
+  'النسخة المحلية بتشتغل بحساب الصيدلية': 'The local edition runs on the pharmacy account',
+  'مفيش واجهة منصة هنا. سجّل الخروج وادخل بحساب الصيدلية اللي اتعمل وقت الإعداد.':
+      'There is no platform console here. Log out and sign in with the pharmacy account created during setup.',
+  'عنوان جهاز الكاشير': 'Cashier PC address',
+  'اتصال': 'Connect',
+  'بيدوّر…': 'Searching…',
+  '127.0.0.1 معناه الجهاز نفسه. على الموبايل اكتب عنوان جهاز الكاشير على الشبكة.':
+      '127.0.0.1 means this device itself. On a phone, type the cashier PC address on the network.',
+  'اكتب عنوان جهاز الكاشير أو اضغط «ابحث على الشبكة».':
+      'Type the cashier PC address or tap "Search the network".',
+  'الجهاز ده بيرد بس مش سيرفر PharmaDesk. راجع العنوان.':
+      "This device answers but it is not a PharmaDesk server. Check the address.",
+  'السيرفر رد بخطأ ({code}). اتأكد إن العنوان صح.':
+      'The server answered with an error ({code}). Check the address.',
+  'العنوان مش مفهوم. مثال: 192.168.1.10:8787': 'Address not understood. Example: 192.168.1.10:8787',
+  'جهاز الكاشير هو اللي عليه البرنامج والبيانات. الأجهزة التانية بتتصل بيه على نفس شبكة الواي فاي — مفيش إنترنت ولا مفتاح تفعيل سحابي.':
+      'The cashier PC holds the program and the data. Other devices connect to it over the same Wi-Fi — no internet and no cloud activation key.',
+  'لو البرنامج ده على نفس جهاز الكاشير: العنوان 127.0.0.1:8787 بيشتغل.':
+      'If this program runs on the cashier PC itself, 127.0.0.1:8787 works.',
+  'مفيش رد من العنوان ده. اتأكد إن جهاز الكاشير شغال والجهازين على نفس الشبكة.':
+      'No answer from this address. Check the cashier PC is on and both devices share the same network.',
   'مش لاقي سيرفر الصيدلية على الشبكة. اتأكد إن جهاز الكاشير شغال وإن الجهازين على نفس الشبكة.':
       "Can't find the pharmacy server on the network. Check that the cashier PC is on and both devices are on the same network.",
   'مفيش سيرفر رد على الشبكة. اتأكد إن جهاز الكاشير شغال على نفس الواي فاي، أو اكتب عنوانه تحت.':

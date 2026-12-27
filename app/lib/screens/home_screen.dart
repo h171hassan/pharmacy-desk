@@ -117,7 +117,7 @@ class HomeScreen extends StatelessWidget {
       done: true,
     ),
     _Module(
-      tr('المخزون والتحويلات والنواقص'),
+      tr('المخزون والنواقص'),
       Icons.inventory_2_outlined,
       5,
       done: true,
@@ -147,16 +147,8 @@ class HomeScreen extends StatelessWidget {
       10,
       done: true,
     ),
-    _Module(
-      tr('طلبات أونلاين والتوصيل'),
-      Icons.delivery_dining_outlined,
-      11,
-      done: true,
-    ),
     _Module(tr('العروض والولاء'), Icons.local_offer_outlined, 13, done: true),
-    _Module(tr('الشكاوى والتواصل'), Icons.campaign_outlined, 14, done: true),
-    // الفروع المركزية: مدير ومالك بس — نفس `TABMIN.central = 3` في الموقع.
-    _Module(tr('الفروع المركزية'), Icons.apartment_outlined, 15, done: true, minRank: 3),
+    // النسخة المحلية فرع واحد: مفيش فروع مركزية ولا تحويلات.
     _Module(tr('الأدوات والمساعدة'), Icons.build_outlined, 16, done: true),
     // الروشتات: صيدلي ومدير ومالك بس — نفس شرط الموقع (`TABMIN.rx = 2`).
     _Module(
