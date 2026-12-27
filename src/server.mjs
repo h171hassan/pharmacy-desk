@@ -110,6 +110,17 @@ export function migrateDatabase(cfg) {
       device_code TEXT NOT NULL,
       first_seen TEXT DEFAULT CURRENT_TIMESTAMP,
       last_seen TEXT DEFAULT CURRENT_TIMESTAMP)`);
+    // حد الأجهزة: كل تثبيت = جهاز، والسيرفر بيرفض الزيادة عن الحد.
+    // blocked=1 للجهاز اللي اتوقف، وname اسم بيبعته العميل (اختياري).
+    const devCols = db.prepare('PRAGMA table_info(install_devices)').all().map((c) => String(c.name));
+    if (!devCols.includes('blocked')) {
+      db.exec('ALTER TABLE install_devices ADD COLUMN blocked INTEGER DEFAULT 0');
+      console.log('migrated: install_devices.blocked');
+    }
+    if (!devCols.includes('name')) {
+      db.exec('ALTER TABLE install_devices ADD COLUMN name TEXT');
+      console.log('migrated: install_devices.name');
+    }
     // النسخة المحلية مالهاش «مالك عام»: أي مستخدم متسجل is_super=1 (من إصدار
     // قديم من الإعداد) بيتحوّل مالك صيدلية عادي، وإلا الواجهة ترفض دخوله.
     const fixed = db.prepare('UPDATE users SET is_super=0 WHERE COALESCE(is_super,0)<>0').run();
@@ -208,6 +219,31 @@ export async function start(cfg = loadConfig()) {
     return false;
   };
 
+  // ---- حد الأجهزة (٣ افتراضيًا) -----------------------------------------
+  // السيرفر بيعدّ التثبيتات المتصلة بيه (كل تثبيت = جهاز) ويرفض الجهاز
+  // الزيادة برسالة عربي واضحة. العدّ محفوظ في الذاكرة عشان مسار كل طلب يفضل
+  // سريع، والقاعدة هي المصدر عند أول طلب وبعد أي تعديل من إعدادات الأجهزة.
+  const DEVICE_LIMIT_DEFAULT = 3;
+  const deviceState = { loaded: false, limit: DEVICE_LIMIT_DEFAULT, active: new Set(), blocked: new Set(), touched: new Map() };
+  const loadDeviceState = async () => {
+    const rows = (await env.DB.prepare('SELECT install_id, COALESCE(blocked,0) AS blocked FROM install_devices').all().catch(() => ({ results: [] }))).results || [];
+    deviceState.active.clear();
+    deviceState.blocked.clear();
+    for (const r of rows) {
+      const id = String(r.install_id || '');
+      if (!id) continue;
+      if (Number(r.blocked)) deviceState.blocked.add(id);
+      else deviceState.active.add(id);
+    }
+    const limitRow = await env.DB.prepare("SELECT value FROM settings WHERE tenant_id=1 AND key='device_limit'").first().catch(() => null);
+    const n = Number(limitRow && limitRow.value);
+    deviceState.limit = Number.isInteger(n) && n >= 1 && n <= 50 ? n : DEVICE_LIMIT_DEFAULT;
+    deviceState.loaded = true;
+  };
+  const deviceLimitMessage = (active) =>
+    `الحد الأقصى ${deviceState.limit} أجهزة على السيرفر، وده الجهاز رقم ${active + 1}. ` +
+    'اقفل جهاز قديم من إعدادات الأجهزة، أو زوّد الحد لو عندك أجهزة أكتر.';
+
   // حالة الترخيص بتتقرا كتير (كل طلب) — كاش ١٠ ثواني عشان القفل يبقى فوري
   // من غير ما نضرب القاعدة مرتين على كل طلب.
   let licCache = { at: 0, st: null };
@@ -233,6 +269,53 @@ export async function start(cfg = loadConfig()) {
         res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         res.end(JSON.stringify(obj));
       };
+      // ---- بوابة الأجهزة: أول حاجة بعد الهيلث ----------------------------
+      // كل تثبيت = جهاز. لو الجهاز جديد والعدد وصل للحد بيترفض من أول طلب،
+      // ولو الجهاز متوقف بيرفض برضه. الرسالة عربي وواضحة للعميل.
+      const devHdr = String(req.headers['x-device-id'] || '').trim();
+      // اسم الجهاز بييجي من العميل وقد يكون عربي، فبيتبعت percent-encoded
+      // (هيدرز HTTP بتقبل ASCII بس).
+      const rawDevName = String(req.headers['x-device-name'] || '');
+      let devName = '';
+      try {
+        devName = decodeURIComponent(rawDevName).trim().slice(0, 60);
+      } catch {
+        devName = rawDevName.trim().slice(0, 60);
+      }
+      if (devHdr && devHdr.length <= 64) {
+        if (!deviceState.loaded) await loadDeviceState();
+        if (deviceState.blocked.has(devHdr)) {
+          return json({ ok: false, code: 'device_limit', limit: deviceState.limit, active: deviceState.active.size, error: deviceLimitMessage(deviceState.active.size) }, 403);
+        }
+        if (!deviceState.active.has(devHdr)) {
+          if (deviceState.active.size >= deviceState.limit) {
+            // الجهاز الزيادة بيتسجل متوقف (مفيش حذف) وبيترفض من أول طلب.
+            try {
+              await env.DB.prepare(`INSERT INTO install_devices(install_id,device_code,blocked,name) VALUES(?,?,1,?)
+                ON CONFLICT(install_id) DO UPDATE SET blocked=1`).bind(devHdr, deviceCodeFromFingerprint(fingerprint), devName || null).run();
+            } catch {}
+            deviceState.blocked.add(devHdr);
+            return json({ ok: false, code: 'device_limit', limit: deviceState.limit, active: deviceState.active.size, error: deviceLimitMessage(deviceState.active.size) }, 403);
+          }
+          try {
+            await env.DB.prepare(`INSERT INTO install_devices(install_id,device_code,name) VALUES(?,?,?)
+              ON CONFLICT(install_id) DO UPDATE SET last_seen=CURRENT_TIMESTAMP, name=COALESCE(excluded.name, install_devices.name)`)
+              .bind(devHdr, deviceCodeFromFingerprint(fingerprint), devName || null).run();
+          } catch {}
+          deviceState.active.add(devHdr);
+          deviceState.touched.set(devHdr, Date.now());
+        } else {
+          const last = deviceState.touched.get(devHdr) || 0;
+          if (Date.now() - last > 300000) {
+            deviceState.touched.set(devHdr, Date.now());
+            try {
+              await env.DB.prepare('UPDATE install_devices SET last_seen=CURRENT_TIMESTAMP, device_code=?, name=COALESCE(?, name) WHERE install_id=?')
+                .bind(deviceCodeFromFingerprint(fingerprint), devName || null, devHdr).run();
+            } catch {}
+          }
+        }
+      }
+
       if (url.pathname === '/api/local/setup' && req.method === 'GET') {
         return json(await setupState(env.DB));
       }
@@ -396,14 +479,7 @@ export async function start(cfg = loadConfig()) {
         return res.end(JSON.stringify({ ok: false, code: 'not_in_local_edition', error: 'المسار ده مش موجود في النسخة المحلية' }));
       }
       // سجّل معرّف التثبيت اللي الجهاز بيبعته مع كل طلب، واربطه بكود الجهاز.
-      const devHdr = String(req.headers['x-device-id'] || '').trim();
-      if (devHdr && devHdr.length <= 64) {
-        try {
-          await env.DB.prepare(`INSERT INTO install_devices(install_id,device_code) VALUES(?,?)
-            ON CONFLICT(install_id) DO UPDATE SET device_code=excluded.device_code, last_seen=CURRENT_TIMESTAMP`)
-            .bind(devHdr, deviceCodeFromFingerprint(fingerprint)).run();
-        } catch {}
-      }
+      // (بوابة الأجهزة بقت فوق قبل أي مسار — شوف applyDeviceGate)
       // تحويل معرّف التثبيت (INS) لكود الجهاز (DC1) — عشان توليد المفتاح
       // يقبل أي واحد فيهم من غير ما نطلب من العميل يبعت الاتنين.
       const insM = url.pathname.match(/^\/api\/local\/license\/install\/(.+)$/);
@@ -412,6 +488,45 @@ export async function start(cfg = loadConfig()) {
         const row = await env.DB.prepare('SELECT device_code FROM install_devices WHERE install_id=?').bind(ins).first().catch(() => null);
         if (!row) return json({ ok: false, error: 'معرّف التثبيت ده لسه ما اتصلش بالسيرفر — افتح البرنامج على الجهاز مرة واحدة وابعت كود الجهاز (DC1) بدلًا منه' }, 404);
         return json({ ok: true, install_id: ins, device_code: row.device_code });
+      }
+      // ---- الأجهزة المتصلة: عرض، تعديل الحد، إيقاف/تشغيل جهاز --------------
+      if (url.pathname === '/api/local/devices' && req.method === 'GET') {
+        if (!(await requireAuth(req, res))) return;
+        if (!deviceState.loaded) await loadDeviceState();
+        const rows = (await env.DB.prepare(`SELECT install_id, device_code, COALESCE(name,'') AS name,
+            first_seen, last_seen, COALESCE(blocked,0) AS blocked
+          FROM install_devices ORDER BY COALESCE(blocked,0) ASC, first_seen ASC`).all().catch(() => ({ results: [] }))).results || [];
+        return json({ ok: true, limit: deviceState.limit, active: deviceState.active.size, blocked: deviceState.blocked.size, devices: rows });
+      }
+      if (url.pathname === '/api/local/devices/limit' && req.method === 'POST') {
+        if (!(await requireAuth(req, res))) return;
+        const chunksD = [];
+        for await (const c of req) chunksD.push(c);
+        let bodyD = {};
+        try { bodyD = JSON.parse(Buffer.concat(chunksD).toString('utf8') || '{}'); } catch {}
+        const limit = Number(bodyD.limit);
+        if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+          return json({ ok: false, error: 'الحد لازم رقم صحيح بين 1 و50' }, 400);
+        }
+        await env.DB.prepare(`INSERT INTO settings(tenant_id,key,value) VALUES(1,'device_limit',?)
+          ON CONFLICT(tenant_id,key) DO UPDATE SET value=excluded.value`).bind(String(limit)).run();
+        deviceState.limit = limit;
+        deviceState.loaded = true;
+        return json({ ok: true, limit, active: deviceState.active.size });
+      }
+      if (url.pathname === '/api/local/devices/block' && req.method === 'POST') {
+        if (!(await requireAuth(req, res))) return;
+        const chunksB = [];
+        for await (const c of req) chunksB.push(c);
+        let bodyB = {};
+        try { bodyB = JSON.parse(Buffer.concat(chunksB).toString('utf8') || '{}'); } catch {}
+        const target = String(bodyB.install_id || '').trim();
+        if (!target) return json({ ok: false, error: 'محتاج install_id' }, 400);
+        const wantBlocked = bodyB.blocked !== false;
+        await env.DB.prepare('UPDATE install_devices SET blocked=? WHERE install_id=?').bind(wantBlocked ? 1 : 0, target).run();
+        deviceState.loaded = false;
+        await loadDeviceState();
+        return json({ ok: true, install_id: target, blocked: wantBlocked, active: deviceState.active.size, limit: deviceState.limit });
       }
       // --- مسارات محلية بسيطة مش موجودة في حزمة السحابة -------------------
       // الحضور والانصراف: **مش** بنعمل شيم محلي هنا. الحزمة عندها المسار الصح
