@@ -632,50 +632,6 @@ class HomeScreen extends StatelessWidget {
             tr('اسم الجهاز'),
             settings.deviceName.isEmpty ? tr('غير محدد') : settings.deviceName,
           ),
-          _rowWidget(
-            tr('معرّف التثبيت'),
-            // معرّف التثبيت بيتولد عند أول تحميل للإعدادات. على ويندوز كان
-            // بيطلع فاضي في الشاشة دي لو الكائن اللي في الإيد اتكوّن قبل
-            // التوليد، فبنقراه من التخزين لو فاضي (بند ١١ في تقرير حسن).
-            FutureBuilder<AppSettings>(
-              future: settings.installId.isEmpty ? AppSettings.load() : null,
-              builder: (context, snapshot) {
-                final id = settings.installId.isNotEmpty
-                    ? settings.installId
-                    : (snapshot.data?.installId ?? '');
-                return Text(
-                  id.isEmpty ? '—' : id,
-                  textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    fontFamily: 'monospace',
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// نفس [_row] بس القيمة widget (لما القيمة بتيجي من قراءة غير متزامنة).
-  Widget _rowWidget(String label, Widget value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 96,
-            child: Text(
-              label,
-              style: const TextStyle(color: PharmColors.muted, fontSize: 13),
-            ),
-          ),
-          Expanded(child: value),
         ],
       ),
     );
