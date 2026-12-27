@@ -70,9 +70,29 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.ensureVisible(find.byKey(const ValueKey('local-lock-activate')));
     await tester.tap(find.byKey(const ValueKey('local-lock-activate')));
+    // السيرفر قبل التطبيق: هل المفتاح اتفعّل عليه فعلًا؟
+    var serverState = <String, dynamic>{};
+    final stateEnd = DateTime.now().add(const Duration(seconds: 30));
+    while (DateTime.now().isBefore(stateEnd)) {
+      await tester.pump(const Duration(milliseconds: 400));
+      serverState = await harness('/status');
+      final body = (serverState['body'] as Map?)?.cast<String, dynamic>() ?? const {};
+      if (body['licensed'] == true) break;
+    }
+    // ignore: avoid_print
+    print('SERVER_STATE_AFTER_ACTIVATE: $serverState');
+
     // بعد التفعيل البوابة بتعيد فحص الترخيص (شاشة تحميل) وبعدها شاشة الدخول،
     // فبنستنى حقل كلمة المرور يثبت قبل ما نكتب فيه.
-    await waitStable(tester, find.byKey(const ValueKey('login-password')), label: 'شاشة الدخول بعد التفعيل');
+    try {
+      await waitStable(tester, find.byKey(const ValueKey('login-password')),
+          label: 'شاشة الدخول بعد التفعيل');
+    } catch (_) {
+      await shot(binding, 'C4_fail_state');
+      // ignore: avoid_print
+      print('TEXTS_AT_FAILURE: ${await visibleTexts(tester)}');
+      rethrow;
+    }
     await shot(binding, 'C4_activated_login');
 
     // ---- ٥) دخول المالك ----

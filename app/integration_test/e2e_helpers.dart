@@ -61,6 +61,17 @@ Future<void> waitStable(
   throw TestFailure('العنصر مش ثابت على الشاشة: ${label.isEmpty ? finder.toString() : label}');
 }
 
+/// بيطبع كل النصوص الظاهرة على الشاشة — للتشخيص لما اختبار يفشل.
+Future<List<String>> visibleTexts(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 200));
+  final texts = <String>[];
+  for (final e in find.byType(Text).evaluate()) {
+    final t = (e.widget as Text).data;
+    if (t != null && t.trim().isNotEmpty) texts.add(t.trim());
+  }
+  return texts;
+}
+
 /// بينادي الهارنس ويرجّع الرد كـJSON.
 Future<Map<String, dynamic>> harness(String path) async {
   final client = HttpClient();
