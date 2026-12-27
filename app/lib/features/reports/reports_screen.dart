@@ -204,7 +204,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
             mainAxisSize: MainAxisSize.min,
             textDirection: TextDirection.ltr,
             children: [
-              Text('${tr('من')} ', softWrap: false),
+              Text('${tr('من')}\u00A0', softWrap: false),
               Flexible(
                   child: Text(bidiLtr(_from),
                       softWrap: false, overflow: TextOverflow.ellipsis)),

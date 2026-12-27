@@ -1032,6 +1032,7 @@ const Map<String, String> kEnglishStrings = {
   'إلى': "To",
   'تاريخ الجهاز اتغيّر لورا. رجّع التاريخ الصح من إعدادات الجهاز، أو ابعت كود الجهاز للمالك عشان يبعتلك مفتاح التفعيل.': 'The device date was moved backwards. Set the correct date, or send the device code to the owner for an activation key.',
   'عنوان السيرفر (يدوي)': 'Server address (manual)',
+  'الإيرادات ناقص المصروفات من قيود دفتر الأستاذ — مش رقم ربح البيع في لوحة المؤشرات': 'Revenue minus expenses from ledger entries, not the sales-profit figure on the dashboard',
   'الدفعات': 'Payments',
   'زيادة الكمية': 'Increase quantity',
   'تقليل الكمية': 'Decrease quantity',

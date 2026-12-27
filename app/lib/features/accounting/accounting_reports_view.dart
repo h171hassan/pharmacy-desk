@@ -351,7 +351,9 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
           const SizedBox(height: 10),
           _total(tr('صافي الربح'),
               r.read(data['net_profit'] ?? data['net'] ?? data['profit'], tr('صافي الربح')),
-              big: true),
+              big: true,
+              // تعريف الرقم جنبه: ده رقم دفتر الأستاذ، مش رقم ربح البيع في اللوحة.
+              note: tr('الإيرادات ناقص المصروفات من قيود دفتر الأستاذ — مش رقم ربح البيع في لوحة المؤشرات')),
         ];
       case 'balance':
         // الرد الحقيقي: assets/liabilities/equity **أرقام إجمالية**، والتفصيل
@@ -708,14 +710,26 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
         ),
       );
 
-  Widget _total(String label, double? value, {bool big = false}) => Padding(
+  Widget _total(String label, double? value, {bool big = false, String note = ''}) => Padding(
         padding: const EdgeInsets.only(top: 6),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: big ? 14 : 12.5)),
-            const Spacer(),
-            Text(AmountReader.format(value),
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: big ? 15 : 12.5)),
+            Row(
+              children: [
+                Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: big ? 14 : 12.5)),
+                const Spacer(),
+                Text(AmountReader.format(value),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: big ? 15 : 12.5)),
+              ],
+            ),
+            if (note.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(note,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
+              ),
           ],
         ),
       );
