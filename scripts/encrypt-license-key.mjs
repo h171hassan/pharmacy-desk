@@ -16,7 +16,7 @@ const src = arg('in') || process.env.PHARMADESK_LICENSE_KEY_FILE;
 const out = arg('out') || 'secrets/license-key.enc';
 const pass = String(process.env.PHARMADESK_KEY_PASSPHRASE || '');
 if (!src) { console.error('حدّد --in PATH (ملف المفتاح الخاص base64).'); process.exit(2); }
-if (pass.length < 12) { console.error('العبارة السرية لازم ١٢ حرف على الأقل.'); process.exit(2); }
+if (pass.length < 8) { console.error('العبارة السرية لازم ٨ حروف على الأقل.'); process.exit(2); }
 
 const plain = readFileSync(src, 'utf8').trim();
 const salt = randomBytes(16);
