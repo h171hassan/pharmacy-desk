@@ -78,6 +78,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     RootGate.restartSignal.addListener(_onRestartSignal);
     super.initState();
+    // بنقدّم «أعلى وقت اتشوف» كل مرة التطبيق يفتح — أي رجوع للساعة بعد كده
+    // بيبان وبيقفل الترخيص الأوفلاين (ثغرة التلاعب بالساعة).
+    LocalLicenseCache.touch().catchError((_) {});
     _start();
   }
 
@@ -382,13 +385,24 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       if (e.isNetwork) {
         // النسخة المحلية: الجهاز يشتغل من غير السيرفر ٧ أيام كحد أقصى.
         final offlineLicense = await LocalLicenseCache.read();
+        final nowOffline = DateTime.now();
+        // ساعة الجهاز رجعت لورا؟ ده تلاعب — بنقفل بدل ما نصدّق التاريخ.
+        if (offlineLicense != null && offlineLicense.clockRolledBack(nowOffline)) {
+          setState(() {
+            _gateMessage = tr(
+              'ساعة الجهاز اتغيّرت لورا. وصّل الجهاز بالسيرفر عشان نتحقق من الترخيص من جديد.',
+            );
+            _stage = _Stage.localLock;
+          });
+          return;
+        }
         if (offlineLicense != null &&
             offlineLicense.licensed &&
-            !offlineLicense.usableOffline(DateTime.now())) {
+            !offlineLicense.usableOffline(nowOffline)) {
           setState(() {
             _gateMessage = trf(
               'الجهاز مش متصل بالسيرفر من {days} يوم. لازم يتصل تاني عشان يفضل شغال.',
-              {'days': offlineLicense.offlineDays(DateTime.now()).toString()},
+              {'days': offlineLicense.offlineDays(nowOffline).toString()},
             );
             _stage = _Stage.localLock;
           });

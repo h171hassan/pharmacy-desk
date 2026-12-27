@@ -55,4 +55,36 @@ void main() {
     expect(refreshed!.usableOffline(later), isTrue);
     expect(refreshed.offlineDays(later), 0);
   });
+
+  test('ساعة الجهاز رجعت لورا → الترخيص الأوفلاين يتقفل', () {
+    final seen = DateTime(2026, 12, 26, 12);
+    final state = LocalLicenseState(
+      licensed: true,
+      verifiedAt: seen,
+      seenAt: seen,
+    );
+    // نفس اليوم: شغال
+    expect(state.usableOffline(seen), isTrue);
+    // رجّع الساعة ١٠ أيام لورا: ممنوع
+    final rolled = seen.subtract(const Duration(days: 10));
+    expect(state.clockRolledBack(rolled), isTrue);
+    expect(state.usableOffline(rolled), isFalse);
+    // فرق ساعة بسيط (توقيت شبكة) مسموح
+    expect(state.usableOffline(seen.subtract(const Duration(hours: 5))), isTrue);
+  });
+
+  test('touch بيقدّم أعلى وقت اتشوف ومابيرجعوش لورا', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final day1 = DateTime(2026, 12, 20, 10);
+    await LocalLicenseCache.saveFromServer(
+        {'licensed': true, 'device_code': 'DC1-X', 'trial': {'days_left': 5}}, now: day1, prefs: prefs);
+    await LocalLicenseCache.touch(now: DateTime(2026, 12, 24, 10), prefs: prefs);
+    final s1 = await LocalLicenseCache.read(prefs);
+    expect(s1!.seenAt, DateTime(2026, 12, 24, 10));
+    // محاولة تقديم وقت أقدم ما تنزلش العلامة
+    await LocalLicenseCache.touch(now: DateTime(2026, 12, 21, 10), prefs: prefs);
+    final s2 = await LocalLicenseCache.read(prefs);
+    expect(s2!.seenAt, DateTime(2026, 12, 24, 10));
+  });
 }

@@ -2441,4 +2441,5 @@ const Map<String, String> kEnglishStrings = {
   'الترخيص مفعّل · {name}': 'License activated · {name}',
   'السيرفر لازم يكون جهاز الويندوز اللي عليه PharmaDesk — التليفون مايشغّلش سيرفر. اختار ده بس لو انت على جهاز السيرفر.': 'The server must be the Windows PC running PharmaDesk — a phone cannot host the server. Pick this only on the server machine.',
   'أو اكتب عنوان جهاز الكاشير': 'Or type the cashier machine address',
+  'ساعة الجهاز اتغيّرت لورا. وصّل الجهاز بالسيرفر عشان نتحقق من الترخيص من جديد.': 'The device clock was moved backwards. Connect to the server so we can verify the license again.',
 };

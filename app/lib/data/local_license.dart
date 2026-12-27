@@ -14,6 +14,7 @@ class LocalLicenseState {
     this.trialDaysLeft = 0,
     this.keyPrefix = '',
     this.requestCodes = const {},
+    this.seenAt,
   });
 
   final bool licensed;
@@ -23,6 +24,20 @@ class LocalLicenseState {
   final String deviceCode;
   final int trialDaysLeft;
   final String keyPrefix;
+
+  /// أعلى وقت اتشوف على الجهاز (high-water mark). لو ساعة الجهاز رجعت
+  /// لورا بعد كده، ده تلاعب — والترخيص الأوفلاين بيتقفل بدل ما يفضل شغال.
+  final DateTime? seenAt;
+
+  /// سماحية فروق الساعة الصغيرة (توقيت الشبكة، السفر) — يومين.
+  static const int clockToleranceDays = 2;
+
+  /// هل ساعة الجهاز رجعت لورا بشكل مريب؟
+  bool clockRolledBack(DateTime now) {
+    final at = seenAt;
+    if (at == null) return false;
+    return now.isBefore(at.subtract(const Duration(days: clockToleranceDays)));
+  }
 
   /// كود الاشتراك لكل مدة (`M`/`Q`/`H`/`Y`/`P` → REQ2-…).
   /// الكود ثابت لنفس (الجهاز + المدة)، فبيتحفظ عشان يفضل ظاهر لو الشبكة قطعت.
@@ -40,7 +55,10 @@ class LocalLicenseState {
 
   /// هل يسمح له يشتغل من غير سيرفر؟
   bool usableOffline(DateTime now) =>
-      licensed && verifiedAt != null && offlineDays(now) < maxOfflineDays;
+      licensed &&
+      verifiedAt != null &&
+      !clockRolledBack(now) &&
+      offlineDays(now) < maxOfflineDays;
 
   /// الأيام المتبقية قبل ما يقفل.
   int daysLeftOffline(DateTime now) {
@@ -55,6 +73,7 @@ class LocalLicenseState {
         'trial_days_left': trialDaysLeft,
         'key_prefix': keyPrefix,
         'request_codes': requestCodes,
+        'seen_at': seenAt?.toIso8601String(),
       };
 
   static LocalLicenseState fromJson(Map<String, dynamic> json) => LocalLicenseState(
@@ -63,6 +82,7 @@ class LocalLicenseState {
         deviceCode: (json['device_code'] ?? '').toString(),
         trialDaysLeft: (json['trial_days_left'] as num?)?.toInt() ?? 0,
         keyPrefix: (json['key_prefix'] ?? '').toString(),
+        seenAt: DateTime.tryParse((json['seen_at'] ?? '').toString()),
         requestCodes: {
           for (final e in ((json['request_codes'] as Map?) ?? const {}).entries)
             e.key.toString(): e.value.toString(),
@@ -110,6 +130,31 @@ class LocalLicenseCache {
         trialDaysLeft: (trial?['days_left'] as num?)?.toInt() ?? 0,
         keyPrefix: key.isEmpty ? '' : (key.length > 12 ? key.substring(0, 12) : key),
         requestCodes: previous?.requestCodes ?? const {},
+        seenAt: _maxTime(previous?.seenAt, now ?? DateTime.now()),
+      ),
+      prefs,
+    );
+  }
+
+  static DateTime _maxTime(DateTime? a, DateTime b) => a == null || b.isAfter(a) ? b : a;
+
+  /// بيندا كل مرة التطبيق يفتح: بيقدّم «أعلى وقت اتشوف» — عشان أي رجوع
+  /// للساعة بعد كده يبان.
+  static Future<void> touch({DateTime? now, SharedPreferences? prefs}) async {
+    final current = await read(prefs);
+    if (current == null) return;
+    final at = now ?? DateTime.now();
+    final next = _maxTime(current.seenAt, at);
+    if (current.seenAt != null && next.isAtSameMomentAs(current.seenAt!)) return;
+    await save(
+      LocalLicenseState(
+        licensed: current.licensed,
+        verifiedAt: current.verifiedAt,
+        deviceCode: current.deviceCode,
+        trialDaysLeft: current.trialDaysLeft,
+        keyPrefix: current.keyPrefix,
+        requestCodes: current.requestCodes,
+        seenAt: next,
       ),
       prefs,
     );
@@ -133,6 +178,7 @@ class LocalLicenseCache {
         trialDaysLeft: current?.trialDaysLeft ?? 0,
         keyPrefix: current?.keyPrefix ?? '',
         requestCodes: codes,
+        seenAt: current?.seenAt,
       ),
       prefs,
     );
