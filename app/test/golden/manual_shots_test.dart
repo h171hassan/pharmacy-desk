@@ -18,6 +18,7 @@ import 'package:pharmacy_native/app/i18n.dart';
 import 'package:pharmacy_native/app/theme.dart';
 import 'package:pharmacy_native/data/api_client.dart';
 import 'package:pharmacy_native/data/local_db.dart';
+import 'package:pharmacy_native/data/maintenance_api.dart';
 import 'package:pharmacy_native/data/product_repository.dart';
 import 'package:pharmacy_native/data/receipt.dart';
 import 'package:pharmacy_native/data/dashboard_repository.dart';
@@ -35,9 +36,11 @@ import 'package:pharmacy_native/features/marketing/offers_screen.dart';
 import 'package:pharmacy_native/features/pos/pos_screen.dart';
 import 'package:pharmacy_native/features/products/products_screen.dart';
 import 'package:pharmacy_native/features/reports/reports_screen.dart';
+import 'package:pharmacy_native/features/settings/devices_screen.dart';
 import 'package:pharmacy_native/features/settings/general_settings_screen.dart';
 import 'package:pharmacy_native/features/settings/license_status_screen.dart';
 import 'package:pharmacy_native/screens/local_connect_screen.dart';
+import 'package:pharmacy_native/screens/maintenance_screens.dart';
 import 'package:pharmacy_native/screens/local_lock_screen.dart';
 import 'package:pharmacy_native/screens/login_screen.dart';
 import 'package:pharmacy_native/screens/local_setup_screen.dart';
@@ -98,6 +101,31 @@ ApiClient _api({bool setupNeeded = false, bool locked = true, String plan = 'M'}
         final path = req.url.path;
         if (path == '/api/local/setup') {
           body = {'ok': true, 'needed': setupNeeded, 'pharmacy_name': '', 'users': 0};
+        } else if (path == '/api/local/devices') {
+          body = {
+            'ok': true,
+            'limit': 3,
+            'devices': [
+              {'install_id': 'desk-aaaa-1111-2222', 'name': 'كاشير الكاشير', 'blocked': 0, 'last_seen': '2026-12-27 14:02'},
+              {'install_id': 'desk-bbbb-3333-4444', 'name': 'جهاز المخزن', 'blocked': 0, 'last_seen': '2026-12-27 12:40'},
+              {'install_id': 'desk-cccc-5555-6666', 'name': 'جهاز قديم', 'blocked': 1, 'last_seen': '2026-12-20 09:15'},
+            ],
+          };
+        } else if (path == '/api/local/maintenance/overview') {
+          body = {
+            'ok': true,
+            'version': '1.2.0',
+            'edition': 'local',
+            'pharmacy': 'صيدلية النور',
+            'counts': {'products': 412, 'customers': 186, 'users': 4, 'sales_today': 27, 'sales_total': 5128},
+            'license': {'licensed': false, 'plan': 'trial', 'locked': false, 'trial_days_left': 9, 'expires_at': ''},
+            'devices': {'limit': 3, 'active': 2, 'blocked': 0},
+            'backups': {'count': 7, 'latest': 'pharmadesk_backup_20261227_030000.db', 'latest_bytes': 745472},
+            'db': {'file': '/data/pharmadesk.db', 'bytes': 2411724},
+            'logs': {'dir': '/data/logs', 'latest': 'server-2026-12-27.log', 'files': 12},
+            'server_time': '2026-12-27T15:00:00.000Z',
+            'uptime_seconds': 3720,
+          };
         } else if (path == '/api/local/license') {
           body = {
             'ok': true,
@@ -357,6 +385,29 @@ ReceiptData _receipt() => ReceiptData(
       paid: 150,
       change: 21,
       footer: 'شكرًا لتعاملكم معنا — الشفاء التام بإذن الله',
+    );
+
+/// عميل صيانة وهمي بيرجّع نفس شكل رد السيرفر الحقيقي.
+MaintenanceApi _maint() => MaintenanceApi(
+      'http://127.0.0.1:8787',
+      httpClient: MockClient((req) async {
+        final body = {
+          'ok': true,
+          'version': '1.2.0',
+          'edition': 'local',
+          'pharmacy': 'صيدلية النور',
+          'counts': {'products': 412, 'customers': 186, 'users': 4, 'sales_today': 27, 'sales_total': 5128},
+          'license': {'licensed': false, 'plan': 'trial', 'locked': false, 'trial_days_left': 9, 'expires_at': ''},
+          'devices': {'limit': 3, 'active': 2, 'blocked': 0},
+          'backups': {'count': 7, 'latest': 'pharmadesk_backup_20261227_030000.db', 'latest_bytes': 745472},
+          'db': {'file': '/data/pharmadesk.db', 'bytes': 2411724},
+          'logs': {'dir': '/data/logs', 'latest': 'server-2026-12-27.log', 'files': 12},
+          'server_time': '2026-12-27T15:00:00.000Z',
+          'uptime_seconds': 3720,
+        };
+        return http.Response(jsonEncode(body), 200,
+            headers: {'content-type': 'application/json; charset=utf-8'});
+      }),
     );
 
 void main() {
@@ -784,4 +835,12 @@ void main() {
       },
     );
   });
+  testWidgets('٢٤ — تعريف الأجهزة (رئيسي + فرعي + موقوف)', (tester) async {
+    await shoot(tester, DevicesScreen(api: _api()), '24_devices');
+  });
+
+  testWidgets('٢٥ — لوحة الصيانة (ترخيص وبيانات ونسخ احتياطي)', (tester) async {
+    await shoot(tester, MaintenanceDashboardScreen(api: _maint()), '25_maintenance');
+  });
+
 }

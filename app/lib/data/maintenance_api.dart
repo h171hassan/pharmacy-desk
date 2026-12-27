@@ -24,9 +24,12 @@ class MaintenanceException implements Exception {
 /// مفيش اسم مستخدم ولا كلمة سر ثابتة في التطبيق: الحساب بيتعمل أول تركيب على
 /// السيرفر، والتطبيق بيبعت اللي المستخدم كتبه. التوكن بيفضل في الذاكرة بس.
 class MaintenanceApi {
-  MaintenanceApi(this.baseUrl);
+  MaintenanceApi(this.baseUrl, {http.Client? httpClient}) : _http = httpClient ?? http.Client();
 
   final String baseUrl;
+
+  /// قابل للحقن: الاختبارات واللقطات بتحقن MockClient بدل شبكة حقيقية.
+  final http.Client _http;
   String? token;
 
   Uri _uri(String path) => Uri.parse('${baseUrl.replaceAll(RegExp(r'/$'), '')}$path');
@@ -44,8 +47,8 @@ class MaintenanceApi {
     try {
       final uri = _uri(path);
       res = method == 'GET'
-          ? await http.get(uri, headers: headers).timeout(const Duration(seconds: 20))
-          : await http
+          ? await _http.get(uri, headers: headers).timeout(const Duration(seconds: 20))
+          : await _http
               .post(uri, headers: headers, body: jsonEncode(body ?? <String, dynamic>{}))
               .timeout(const Duration(seconds: 20));
     } catch (e) {
