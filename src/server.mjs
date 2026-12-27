@@ -54,9 +54,18 @@ const BLOCKED = [
   /^\/api\/delivery_agents(\/|$)/,
   // النسخة المحلية بتشتغل على فرع واحد: مفيش تحويلات بين الفروع.
   /^\/api\/transfers(\/|$)/,
+  // النسخة المحلية: مفيش تسجيل صيدلية جديدة ولا بحث في دليل الصيدليات.
+  /^\/api\/signup(\/|$)/,
+  /^\/api\/public(\/|$)/,
+  // فرع واحد: مفيش أرصدة فروع ولا أسعار فروع.
+  /^\/api\/branches-stock(\/|$)/,
+  /^\/api\/branch-prices(\/|$)/,
 ];
 
-export const VERSION = '1.0.3';
+/// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
+const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
+
+export const VERSION = '1.0.4';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -133,19 +142,35 @@ export async function start(cfg = loadConfig()) {
   const fingerprint = deviceFingerprint();
   const ctx = { waitUntil: (p) => { Promise.resolve(p).catch(() => {}); }, passThroughOnException() {} };
 
+  // مسارات /api/local/* اللي بتكشف بيانات (تشخيص، نسخ احتياطي، سحب فواتير)
+  // محتاجة جلسة دخول حقيقية — قبل كده أي جهاز على الشبكة كان يقراها.
+  const requireAuth = async (req, res) => {
+    let ok = false;
+    try {
+      const r = await worker.fetch(new Request('http://127.0.0.1/api/me', {
+        method: 'GET',
+        headers: {
+          cookie: String(req.headers.cookie || ''),
+          'x-device-id': String(req.headers['x-device-id'] || ''),
+        },
+      }), env, ctx);
+      ok = r.ok;
+    } catch {
+      ok = false;
+    }
+    if (ok) return true;
+    res.writeHead(401, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ ok: false, code: 'auth_required', error: 'المسار ده محتاج تسجيل دخول' }));
+    return false;
+  };
+
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       if (url.pathname === '/health') {
-        let pharmacy = '';
-        try {
-          const t = await env.DB.prepare('SELECT name FROM tenants WHERE id=1').first();
-          pharmacy = t?.name || '';
-        } catch {}
-        const body = JSON.stringify({
-          ok: true, app: 'pharmadesk', edition: 'local', version: VERSION,
-          pharmacy_name: pharmacy, discovery_port: DISCOVERY_PORT,
-        });
+        // الحد الأدنى: من غير اسم صيدلية ولا أي بيانات. الاكتشاف بيتم بـUDP
+        // وبيرد باسم الصيدلية على الشبكة المحلية بس.
+        const body = JSON.stringify({ ok: true, app: 'pharmadesk', edition: 'local', version: VERSION });
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
         return res.end(body);
       }
@@ -179,6 +204,7 @@ export async function start(cfg = loadConfig()) {
         return createReadStream(f.file).pipe(res);
       }
       if (url.pathname === '/api/local/diagnostics' && req.method === 'GET') {
+        if (!(await requireAuth(req, res))) return;
         const q = async (sql) => { try { return await env.DB.prepare(sql).first(); } catch { return null; } };
         const counts = {
           users: (await q('SELECT count(*) AS n FROM users'))?.n ?? 0,
@@ -211,9 +237,11 @@ export async function start(cfg = loadConfig()) {
         });
       }
       if (url.pathname === '/api/local/backups' && req.method === 'GET') {
+        if (!(await requireAuth(req, res))) return;
         return json({ ok: true, backups: listBackups({ dataDir: cfg.dataDir, cfg }) });
       }
       if (url.pathname === '/api/local/backups' && req.method === 'POST') {
+        if (!(await requireAuth(req, res))) return;
         const out = makeBackup({
           db: env.DB,
           filesDb: env.FILES,
@@ -238,6 +266,7 @@ export async function start(cfg = loadConfig()) {
         return json(out, out.ok ? 200 : 400);
       }
       if (url.pathname === '/api/local/pull/invoices' && req.method === 'GET') {
+        if (!(await requireAuth(req, res))) return;
         // Differential pull: invoices and returns from every device.
         const out = await pullInvoices(env.DB, {
           since: url.searchParams.get('since') || '',
@@ -271,6 +300,11 @@ export async function start(cfg = loadConfig()) {
             local: st,
           },
         });
+      }
+      // الكتابة على الفروع مقفولة: النسخة المحلية بتشتغل على فرع واحد.
+      if (req.method !== 'GET' && READ_ONLY.some((re) => re.test(url.pathname))) {
+        res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
+        return res.end(JSON.stringify({ ok: false, code: 'not_in_local_edition', error: 'إدارة الفروع مش موجودة في النسخة المحلية' }));
       }
       if (BLOCKED.some((re) => re.test(url.pathname))) {
         res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });

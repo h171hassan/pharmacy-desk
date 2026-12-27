@@ -51,7 +51,16 @@ for (const f of ['install.ps1', 'uninstall.ps1', 'install-service.ps1', 'uninsta
   const from = join(ROOT, 'installer', f);
   if (existsSync(from)) copyFileSync(from, join(outDir, 'installer', f));
 }
-copyFileSync(join(ROOT, 'package.json'), join(outDir, 'package.json'));
+// package.json بتاع الحزمة: بيانات التشغيل بس — من غير سكربتات الاختبار
+// (مفيش scripts/ في الحزمة، فسكربت زي `npm test` كان بيشاور على ملفات مش موجودة).
+writeFileSync(join(outDir, 'package.json'), JSON.stringify({
+  name: pkg.name,
+  version: pkg.version,
+  private: true,
+  type: pkg.type || 'module',
+  description: pkg.description || 'PharmaDesk local server',
+  main: pkg.main || 'src/server.mjs',
+}, null, 2) + '\n');
 for (const doc of ['README.md', 'docs/DECISION.md', 'docs/KNOWN-ISSUES.md']) {
   const from = join(ROOT, doc);
   if (!existsSync(from)) continue;

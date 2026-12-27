@@ -111,6 +111,31 @@ const kept = db3.prepare('SELECT name, price_box, row_version FROM products WHER
 db3.close();
 ok('the winning value is the first edit (second did not overwrite)', kept.name === 'صنف تعديل أ' && Number(kept.price_box) === 110, JSON.stringify(kept));
 
+// ٧) PUT من غير row_version مرفوض (التطبيق بيبعتها دايمًا)
+const p4 = await post('/api/products', { name: 'صنف نسخة ' + Date.now(), price_box: 10, price_strip: 1, strips_per_box: 10, active: 1 });
+const noRv = await put(`/api/products/${p4.body.id}`, { name: 'تعديل بدون نسخة', price_box: 12, price_strip: 1.2, strips_per_box: 10, active: 1 });
+ok('PUT without row_version is rejected 400', noRv.status === 400 && noRv.body.code === 'row_version_required', `status=${noRv.status} ${JSON.stringify(noRv.body).slice(0, 160)}`);
+
+// ٨) مسارات النسخة المحلية الممنوعة
+for (const path of ['/api/signup', '/api/public/pharmacies', '/api/branches-stock', '/api/branch-prices']) {
+  const r = await fetch(base + path, { headers: { cookie } });
+  ok(`${path} is 404 in the local edition`, r.status === 404, `status=${r.status}`);
+}
+const postBranch = await post('/api/branches', { name: 'فرع تاني' });
+ok('creating a branch is blocked', postBranch.status === 404, `status=${postBranch.status}`);
+const branches = await get('/api/branches');
+ok('reading branches still works', branches.ok === true, JSON.stringify(branches).slice(0, 120));
+
+// ٩) /api/local/* محتاجة تسجيل دخول
+for (const path of ['/api/local/diagnostics', '/api/local/backups', '/api/local/pull/invoices']) {
+  const anon = await fetch(base + path);
+  ok(`${path} needs a session`, anon.status === 401, `status=${anon.status}`);
+  const authed = await fetch(base + path, { headers: { cookie } });
+  ok(`${path} works with a session`, authed.status === 200, `status=${authed.status}`);
+}
+const health = await (await fetch(base + '/health')).json();
+ok('/health carries no pharmacy data', health.ok === true && health.pharmacy_name === undefined, JSON.stringify(health));
+
 server.close();
 discovery.close();
 console.log(process.exitCode ? '\nFAILED' : '\nall good');

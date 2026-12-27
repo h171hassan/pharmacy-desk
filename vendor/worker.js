@@ -4021,11 +4021,13 @@ async function _handlerFetch(req, env) {
           // تعديل متزامن: العميل بيبعت رقم الإصدار اللي شافه، ولو اتغيّر يبقى حد
           // تاني عدّل الصنف — بنرفض بدل آخر واحد يكسب بصمت.
           const rvIn = b.row_version;
-          if (rvIn !== void 0 && rvIn !== null && String(rvIn).trim() !== "") {
-            if (!cur) return err("الصنف مش موجود", 404);
-            const seen = num(rvIn), now = num(cur.row_version || 1);
-            if (seen !== now) return errX("الصنف ده اتعدّل من جهاز تاني بعد ما فتحته — راجع الأسعار وحدّث الصفحة قبل الحفظ", 409, { code: "conflict", row_version: now, current: { name: cur.name, price_box: cur.price_box, price_strip: cur.price_strip, price_unit: cur.price_unit } });
+          if (!cur) return err("الصنف مش موجود", 404);
+          // رقم الإصدار إجباري: من غيره التعديل كان بيكتب فوق تعديل جهاز تاني بصمت.
+          if (rvIn === void 0 || rvIn === null || String(rvIn).trim() === "") {
+            return errX("التعديل لازم يبعت رقم إصدار الصنف (row_version) — حدّث التطبيق لأحدث نسخة", 400, { code: "row_version_required", row_version: num(cur.row_version || 1) });
           }
+          const seen = num(rvIn), now = num(cur.row_version || 1);
+          if (seen !== now) return errX("الصنف ده اتعدّل من جهاز تاني بعد ما فتحته — راجع الأسعار وحدّث الصفحة قبل الحفظ", 409, { code: "conflict", row_version: now, current: { name: cur.name, price_box: cur.price_box, price_strip: cur.price_strip, price_unit: cur.price_unit } });
           const st = await getSettings(env);
           const changed = ["price_box", "price_strip", "price_tablet"].some((f) => Math.abs(num(b[f]) - num(cur?.[f])) > 1e-3);
           if (changed && st.price_change_approval_required === "1" && !can(user, "manager")) {
