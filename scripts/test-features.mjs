@@ -38,10 +38,12 @@ ok('setup refuses to run twice', again.status === 400, String(again.status));
 
 const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'owner@nour.local', password: 'secret123' }) });
 ok('owner can sign in with the new password', login.status === 200, String(login.status));
+// النسخ الاحتياطي والتشخيص محتاجين جلسة دخول (زي التطبيق بالظبط).
+const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
 
-const backup = await (await fetch(`${base}/api/local/backups`, { method: 'POST' })).json();
+const backup = await (await fetch(`${base}/api/local/backups`, { method: 'POST', headers: { cookie } })).json();
 ok('backup written and verified', backup.ok === true && backup.tables > 50, JSON.stringify(backup).slice(0, 120));
-const list = await (await fetch(`${base}/api/local/backups`)).json();
+const list = await (await fetch(`${base}/api/local/backups`, { headers: { cookie } })).json();
 ok('backup is listed', list.backups.length === 1, String(list.backups.length));
 
 const probe = dgram.createSocket('udp4');
