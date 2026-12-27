@@ -165,6 +165,7 @@ class _LocalConnectScreenState extends State<LocalConnectScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: const ValueKey('local-connect'),
       backgroundColor: PharmColors.bg,
       body: SafeArea(
         child: ListView(

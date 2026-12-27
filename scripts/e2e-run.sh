@@ -30,6 +30,9 @@ SERVER="${E2E_SERVER:-http://10.0.2.2:8787}"
 
 cd "$ROOT/app"
 
+# تثبيت نضيف: أول تشغيل لازم يسأل «الجهاز ده إيه؟».
+adb -s "$DEVICE" uninstall com.medicalstore.pharmadesk > /dev/null 2>&1 || true
+
 echo "== ٢) الاختبار الأول: كود الاشتراك → مفتاح → تفعيل → شاشة الترخيص"
 flutter drive \
   --driver=test_driver/integration_test.dart \
@@ -50,5 +53,16 @@ flutter drive \
   --dart-define=SERVER_URL="$SERVER" \
   --dart-define=E2E_PASSWORD="$PASSWORD"
 
-echo "== ٥) اللقطات"
+# تثبيت نضيف تاني عشان اختبار الجهاز الفرعي يشوف شاشة وضع الجهاز.
+adb -s "$DEVICE" uninstall com.medicalstore.pharmadesk > /dev/null 2>&1 || true
+
+echo "== ٥) الاختبار التالت: الجهاز الفرعي مالوش كود اشتراك"
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/role_sub_test.dart \
+  -d "$DEVICE" \
+  --dart-define=SERVER_URL="$SERVER" \
+  --dart-define=E2E_PASSWORD="$PASSWORD"
+
+echo "== ٦) اللقطات"
 ls -la screenshots || true

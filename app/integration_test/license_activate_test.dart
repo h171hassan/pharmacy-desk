@@ -27,6 +27,9 @@ void main() {
 
     app.main();
 
+    // أول تشغيل: وضع الجهاز (رئيسي) قبل أي شاشة.
+    await pickRoleIfAsked(tester, binding);
+
     // ---- ١) شاشة القفل ----
     await waitFor(tester, find.byKey(const ValueKey('lock-plan-Y')), label: 'كروت المدة في شاشة القفل');
     await tester.pump(const Duration(milliseconds: 500));

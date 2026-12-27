@@ -12,6 +12,7 @@ import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { start } from '../src/server.mjs';
+import { LicenseStore, normalizeKey } from '../src/license.mjs';
 import { loadConfig } from '../src/env.mjs';
 import { D1 } from '../src/d1.mjs';
 
@@ -160,12 +161,13 @@ const helper = createServer(async (req, res) => {
         code = (j && j.request_code) || '';
       }
       const out = issueKey(code, ['--issued', new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)]);
-      const act = await fetch(`${base}/api/local/license/activate`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ key: out.key }),
-      });
-      return send(200, { ok: true, key: out.key, activate: act.status, state: await status() });
+      // بنكتب المفتاح المنتهي في المخزن **مباشرة**: مسار التفعيل بيرفض أي
+      // مفتاح منتهي (EXPIRED) وبيسيب المفتاح القديم السليم مكانه، فالتطبيق
+      // كان بيفضل على الرئيسية والاختبار مايشوفش شاشة القفل.
+      const store = new LicenseStore(db, cfg.dataDir);
+      await store.saveLicenseKey(normalizeKey(out.key));
+      const state = await status();
+      return send(200, { ok: true, key: out.key, activate: 'direct-save', locked: state && state.locked, state });
     }
     return send(404, { ok: false, error: 'مسار غير معروف' });
   } catch (e) {

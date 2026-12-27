@@ -23,6 +23,9 @@ void main() {
 
     app.main();
 
+    // أول تشغيل: وضع الجهاز (رئيسي) قبل أي شاشة.
+    await pickRoleIfAsked(tester, binding);
+
     await waitFor(tester, find.byKey(const ValueKey('lock-plan-M')), label: 'شاشة القفل بعد انتهاء المدة');
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('DC1'), findsNothing);

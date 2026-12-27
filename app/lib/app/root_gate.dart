@@ -197,7 +197,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       setState(() => _stage = _Stage.roleChoice);
       return;
     }
-    if (await _needsLocalSetup()) {
+    // الجهاز الفرعي مابيعملش إعداد صيدلية محلي — الإعداد على السيرفر بس.
+    if (!_isSub && await _needsLocalSetup()) {
       if (!mounted) return;
       setState(() {
         _gateMessage = null;
@@ -249,11 +250,12 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       if (decision == StartupScreen.activation) {
         // النسخة المحلية: التجربة خلصت أو المفتاح مش مطابق → شاشة القفل بكود
         // الجهاز وزرار النسخ، مش شاشة التفعيل السحابية.
+        // الفرعي: مفيش كود اشتراك ولا مفتاح عليه — بيقول للسيرفر يفعّل نفسه.
         setState(() {
           _gateMessage = lic.gateReason;
-          _stage = lic.trialEnded
-              ? (_isSub ? _Stage.subLocked : _Stage.localLock)
-              : _Stage.connect;
+          _stage = _isSub
+              ? _Stage.subLocked
+              : (lic.trialEnded ? _Stage.localLock : _Stage.connect);
         });
         return;
       }

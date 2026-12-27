@@ -122,3 +122,28 @@ void expectSubscriptionCode(String code) {
   expect(RegExp(r'^REQ2-[0-9A-Z]{4}(-[0-9A-Z]{4}){4}$').hasMatch(code), isTrue,
       reason: 'الكود مش بالشكل المتوقع: $code');
 }
+
+/// أول تشغيل: شاشة «الجهاز ده إيه؟» بتظهر مرة واحدة قبل أي شاشة تانية.
+/// لو ظهرت بنختار الوضع (main/sub) وبنسيب لقطة، ولو مش ظاهرة (التثبيت
+/// عليه وضع محفوظ من تشغيل سابق) بنكمّل عادي.
+Future<bool> pickRoleIfAsked(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding, {
+  String role = 'main',
+  String shotName = 'C0_role_choice',
+  Duration timeout = const Duration(seconds: 15),
+}) async {
+  final finder = find.byKey(const ValueKey('role-main'));
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 250));
+    if (finder.evaluate().isNotEmpty) {
+      await tester.pump(const Duration(milliseconds: 400));
+      await shot(binding, shotName);
+      await tester.tap(find.byKey(ValueKey('role-$role')));
+      await tester.pump(const Duration(milliseconds: 800));
+      return true;
+    }
+  }
+  return false;
+}
