@@ -197,7 +197,7 @@ void main() {
     expect(find.text('2 عضو في الفريق'), findsOneWidget);
     expect(find.text('مستخدم تطوير'), findsOneWidget);
     expect(find.text('مالك'), findsOneWidget);
-    expect(find.text('PIN مضبوط'), findsOneWidget);
+    expect(find.text('الرقم السري مضبوط'), findsOneWidget);
   });
 
   testWidgets('الكاشير بيشوف رسالة إن الإعدادات للمدير فقط', (tester) async {

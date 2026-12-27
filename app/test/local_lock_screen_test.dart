@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pharmacy_native/app/app_prefs.dart';
 import 'package:pharmacy_native/app/theme.dart';
 import 'package:pharmacy_native/data/api_client.dart';
@@ -45,6 +46,11 @@ Widget _wrap(Widget child) => MaterialApp(
     );
 
 void main() {
+  setUp(() {
+    // شاشة القفل بتحفظ أكواد الاشتراك محليًا (SharedPreferences).
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('شاشة القفل فيها كود واحد بس — مفيش كود جهاز', (tester) async {
     var unlocked = 0;
     await tester.pumpWidget(_wrap(LocalLockScreen(

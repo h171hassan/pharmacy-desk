@@ -28,13 +28,13 @@ void main() {
     expect(find.text('إعدادات الباركود'), findsOneWidget);
   });
 
-  testWidgets('السايدبار فيه «الإعدادات العامة» لكل حساب', (tester) async {
+  testWidgets('السايدبار فيه «الإعدادات العامة» للمدير، ومش للكاشير (بند ٩)', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await AppPrefs.load();
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         drawer: AppSidebar(
-          user: const SessionUser(id: 2, name: 'هدى', email: 'h@example.com', role: 'cashier'),
+          user: const SessionUser(id: 2, name: 'هدى', email: 'h@example.com', role: 'manager'),
           settings: AppSettings(
               installId: 'x', serverUrl: 'https://example.test', tenantSlug: 't', deviceName: 'جهاز'),
           isSuper: false,
@@ -48,5 +48,26 @@ void main() {
     await tester.scrollUntilVisible(find.text('الإعدادات العامة'), 200,
         scrollable: find.byType(Scrollable).last);
     expect(find.text('الإعدادات العامة'), findsOneWidget);
+  });
+
+  testWidgets('الكاشير مابيشوفش «الإعدادات العامة» ولا «لوحة المؤشرات»', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await AppPrefs.load();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        drawer: AppSidebar(
+          user: const SessionUser(id: 3, name: 'منى', email: 'm@example.com', role: 'cashier'),
+          settings: AppSettings(
+              installId: 'x', serverUrl: 'https://example.test', tenantSlug: 't', deviceName: 'جهاز'),
+          isSuper: false,
+          onLogout: () async {},
+          prefs: prefs,
+        ),
+      ),
+    ));
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
+    expect(find.text('الإعدادات العامة'), findsNothing);
+    expect(find.text('لوحة المؤشرات'), findsNothing);
   });
 }

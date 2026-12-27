@@ -71,10 +71,13 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
       _error = null;
     });
     // الأكواد المحفوظة على الجهاز بتظهر على طول، والسيرفر بيحدّثها بعد كده.
-    final cached = await LocalLicenseCache.read();
-    if (cached != null && mounted) {
-      setState(() => _codes = cached.requestCodes);
-    }
+    // قراءة التخزين المحلي مش حرجة: لو فشلت الشاشة تكمل بالسيرفر.
+    try {
+      final cached = await LocalLicenseCache.read();
+      if (cached != null && mounted && cached.requestCodes.isNotEmpty) {
+        setState(() => _codes = cached.requestCodes);
+      }
+    } catch (_) {}
     try {
       final body = await widget.api.raw('GET', '/api/local/license');
       if (!mounted) return;
@@ -130,7 +133,13 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
         if (code.isNotEmpty) _codes = {..._codes, plan.code: code};
         _requestError = code.isEmpty ? tr('مش قادر أجهّز كود الاشتراك — جرّب تحديث حالة الترخيص.') : null;
       });
-      if (code.isNotEmpty) await LocalLicenseCache.rememberRequestCode(plan.code, code);
+      if (code.isNotEmpty) {
+        try {
+          await LocalLicenseCache.rememberRequestCode(plan.code, code);
+        } catch (_) {
+          // التخزين المحلي مش حرج — الكود معروض على الشاشة.
+        }
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _requestError = tr('مش قادر أجهّز كود الاشتراك — جرّب تحديث حالة الترخيص.'));
