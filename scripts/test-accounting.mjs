@@ -224,6 +224,16 @@ ok('duplicate email is 409 (not 500)', sameEmail.status === 409, `status=${sameE
 const missingSupplierPay = await post('/api/supplier-payment', { supplier_id: 99999, amount: 50, method: 'cash' });
 ok('supplier payment for a missing supplier is 400/404', [400, 404].includes(missingSupplierPay.status), `status=${missingSupplierPay.status}`);
 
+// ١٦) D6: مطالبة فاضية وإعدادات نصية
+const emptyClaim = await post('/api/claims/settle', {});
+ok('empty claim settle is 400 (no ghost claim)', emptyClaim.status === 400, `status=${emptyClaim.status} ${JSON.stringify(emptyClaim.body).slice(0, 120)}`);
+const ghostClaim = await post('/api/claims/settle', { id: 99999 });
+ok('claim settle for a missing claim is 404', ghostClaim.status === 404, `status=${ghostClaim.status}`);
+const badTax = await post('/api/settings', { tax_rate: 'abc' });
+ok('tax_rate = "abc" is rejected 400', badTax.status === 400, `status=${badTax.status} ${JSON.stringify(badTax.body).slice(0, 120)}`);
+const okTax = await post('/api/settings', { tax_rate: '14' });
+ok('tax_rate = 14 is accepted', okTax.status === 200, `status=${okTax.status}`);
+
 server.close();
 discovery.close();
 console.log(process.exitCode ? '\nFAILED' : '\nall good');

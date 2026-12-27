@@ -4470,7 +4470,12 @@ async function _handlerFetch(req, env) {
     }
     if (path === "/api/claims/settle" && req.method === "POST") {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+      // مطالبة بمعرّف فاضي كانت بتتحول لعملية تسوية على صف مش موجود.
+      if (b.id === void 0 || b.id === null || String(b.id).trim() === "" || !(num(b.id) > 0)) {
+        return err("\u0631\u0642\u0645 \u0627\u0644\u0645\u0637\u0627\u0644\u0628\u0629 \u0645\u0637\u0644\u0648\u0628", 400);
+      }
       const clRow = await one(env, `SELECT * FROM claims WHERE id=?`, b.id);
+      if (!clRow) return err("\u0627\u0644\u0645\u0637\u0627\u0644\u0628\u0629 \u0645\u0634 \u0645\u0648\u062C\u0648\u062F\u0629", 404);
       await run(env, `UPDATE claims SET status=?,settled_at=CURRENT_TIMESTAMP WHERE id=?`, b.status || "settled", b.id);
       if (clRow && (b.status || "settled") === "settled") await journalClaim(env, user, clRow);
       await audit(env, user, "claim_" + (b.status || "settled"), "claims", b.id, "");
@@ -4686,6 +4691,14 @@ async function _handlerFetch(req, env) {
         if (!(k in ENUM_SETTINGS)) continue;
         const ev = String(v ?? "");
         if (!ENUM_SETTINGS[k].includes(ev)) return err("\u0642\u064A\u0645\u0629 \u063A\u064A\u0631 \u0645\u0633\u0645\u0648\u062D\u0629 \u0644\u0640 " + k + " \u2014 \u0627\u0644\u0645\u0633\u0645\u0648\u062D: " + ENUM_SETTINGS[k].join(" / "));
+      }
+      // أرقام الإعدادات: tax_rate ولحد أقصى للخصم لازم أرقام منطقية، مش نص.
+      for (const [k, max] of [["tax_rate", 100], ["max_discount_percent", 100], ["loyalty_points_per_10", 1e4], ["loyalty_point_value", 1e4]]) {
+        if (!(k in b) || b[k] === "" || b[k] === null || b[k] === void 0) continue;
+        const n = Number(String(b[k]).trim());
+        if (!Number.isFinite(n) || n < 0 || n > max) {
+          return err("\u0642\u064a\u0645\u0629 \xab" + k + "\xbb \u0644\u0627\u0632\u0645 \u062a\u0643\u0648\u0646 \u0631\u0642\u0645 \u0645\u0646 0 \u0625\u0644\u0649 " + max, 400);
+        }
       }
       const before = await getSettings(env);
       const changes = [];
