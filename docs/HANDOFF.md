@@ -1,0 +1,169 @@
+# HANDOFF — النسخة المحلية PharmaDesk (v1.1.0 / PHL2)
+
+> آخر تحديث: ٢٧ ديسمبر ٢٠٢٦، ١٢:٤٥ ظهرًا (توقيت القاهرة).
+> اتبعت من الوكيل اللي كان شغّال على المهمة قبل ما جلسته تخلص. الوكيل الجديد يقرأ الملف ده الأول وبعده `docs/LICENSING.md` لو موجود.
+
+---
+
+## ١) المهمة في سطر
+
+بناء وصيانة **النسخة المحلية** من نظام صيدلية حسن: SQLite على جهاز الكاشير، سيرفر محلي على الشبكة، الأجهزة التانية بتزامن معاه، **من غير أي إنترنت**.
+
+- الريبو: `github.com/h171hassan/pharmacy-desk` — **عام**، والفرع المحلي `master` بيتبعت لـ`main`.
+- **ممنوع لمس** `pharmacy-native` (نسخة السحابة) ولا سيرفر/قاعدة السحابة. الشغل هنا بس.
+- البرنامج **ما يعتمدش على الإنترنت** خالص.
+- القاعدة: **إضافة فقط، ممنوع حذف** موجود، إلا اللي اتشال بقرار صريح من حسن (Firebase/Telegram/الإشعارات، شاشات السحابة، التحويلات بين الفروع، قائمة الروشتات).
+
+---
+
+## ٢) اللي خلص (كل حاجة متدفعة على `main`)
+
+| الإصدار | الحالة |
+|---|---|
+| v1.0.6 → v1.0.7 → v1.0.8 | صدرت كـGitHub Releases. **حسن بيختبر v1.0.7 — متلمسهاش.** |
+| **v1.1.0** | الكود خلص ومتجرّب؛ البناء شغّال على CI وقت كتابة الملف (شوف §٧). |
+
+### v1.1.0 — اللي اتعمل بالتفصيل
+
+**أ) فورمات المفتاح PHL2 (بمدة):** `src/license_v2.mjs`
+- ٢٩ بايت payload + ٦٤ بايت توقيع = **٩٣ بايت = ١٤٩ حرف** Crockford.
+- الحقول: `PHL` + key_id=1 + version=2 + علم دائم + كود الخطة (M/Q/H/Y/P) + serial ٣ بايت + nonce ٤ بايت + يوم الإصدار ٢ بايت + يوم الانتهاء ٣ بايت + هاش الجهاز ١٠ بايت.
+- الصلاحية **آخر يوم الانتهاء نفسه** (٢٣:٥٩:٥٩) — زي ما اتوافق عليه.
+- Ed25519 بنفس زوج المفاتيح القديم؛ المفتاح العام في `src/license.mjs` (`PUBLIC_KEY_B64`).
+- نفس الملف فيه **كود الطلب** `buildRequest/parseRequest`: `REQ1` + هاش الجهاز (١٠ بايت) + خطة (١) + nonce (٢) + checksum (١) = ١٤ بايت = **٢٣ حرف بدون شرطات / ٣٣ بالشرطات** (`REQ1-MEPV-9BYB-40QM-660A-B7KK-MPR`). التصحيح ده مقبول من الأب: الكود لازم يحمل هاش الجهاز كامل فبقى ٢٣ مش ١٨.
+
+**ب) السيرفر:** `src/license.mjs` + `src/server.mjs`
+- التفعيل بيقبل PHL2 الأول وبعده PHL1 (المفتاح الدائم القديم).
+- `requestCode(fingerprint, plan)` و `plans()`.
+- مسارات جديدة: `GET /api/local/license/plans` · `GET /api/local/license/request?plan=M` · (موجود من قبل) `GET /api/local/license` · `GET /api/local/license/device-code` · `GET /api/local/license/install/:INS` · `POST /api/local/license/activate`.
+- `GET /api/license/status` بقى بيرجّع الخطة الحقيقية من المفتاح (`plan`: monthly/quarterly/half_yearly/yearly/perpetual) + `expires_at` + `days_left` + `plan_label` + `perpetual` + `expired` (true لو المفتاح موجود ومنتهي).
+- القفل عند انتهاء المفتاح = زي التجربة: `licensed=false` + `locked=true` + كل `/api/*` بترد **423**.
+- حماية رجوع الساعة زي ما هي (٦ ساعات سماحية، `last_seen_at` في القاعدة والملف).
+
+**ج) أداة إصدار المفاتيح:** `scripts/make-license.mjs` (اتكتبت من أول وجديد)
+```
+node scripts/make-license.mjs                      # وضع تفاعلي بلا وسائط
+node scripts/make-license.mjs --request REQ1-… --pharmacy "اسم الصيدلية"
+node scripts/make-license.mjs --device-code DC1-XXXX-XXXX-XXXX-XXXX --plan M --pharmacy "…"
+node scripts/make-license.mjs --install-id INS-… --server http://127.0.0.1:8787 --plan Y --pharmacy "…"
+node scripts/make-license.mjs --fingerprint "WINDOWS|…" --plan P --pharmacy "…"
+node scripts/make-license.mjs --list            # كل المفاتيح + الإجمالي بالجنيه
+node scripts/make-license.mjs --find "النور"    # بحث بالصيدلية/الجهاز/المسلسل/المفتاح
+node scripts/make-license.mjs --export licenses/licenses.csv
+```
+- المفتاح الخاص بيتقرا من `PHARMADESK_LICENSE_KEY` أو `--key-file PATH`؛ الأداة بتتأكد إنه يطابق المفتاح العام المدموج قبل ما تطلّع أي مفتاح.
+- فحص ذاتي قبل التسليم: التوقيع سليم + هاش الجهاز مطابق + الصلاحية بتتحسب صح.
+- **الأسعار في الكود:** شهري ٥٠٠ · ربع ١٥٠٠ · نصف ٣٠٠٠ · سنوي ٦٠٠٠ · دائم ١٥٠٠٠ (`PLANS` في `src/license_v2.mjs`).
+
+**د) السجل (append-only):** `<repo>/licenses/licenses.json` + `<repo>/licenses/licenses.csv`
+- **مستثنى في `.gitignore`** (`licenses/`) — فيه بيانات عملاء، **مايتدفعش أبدًا**.
+- بيرفض: مسلسل مستخدم، nonce مستخدم، مفتاح مطابق. المسلسل بيتزاد لوحده. الحفظ atomic (tmp + rename) وبيرفض أي حفظ بيقلّل عدد المفاتيح.
+- الأب طلب **CSV محدّث بعد كل مفتاح حقيقي** يتبعتله (لأن البيئة ممكن تتمسح والسجل يضيع).
+- نسخة احتياطية مقترحة: بعد كل مفتاح، انسخ المجلد بره الريبو (مثال `/workspace/licenses-backup/`).
+
+**هـ) شاشات التطبيق (Flutter):**
+- `app/lib/screens/local_lock_screen.dart`: كود الجهاز (DC1) + **٥ كروت مدة** بالاسم والسعر والأيام + كارت **كود الطلب** بزرار نسخ ونص «ابعت الكود ده للمالك…» + خانة المفتاح (١٤٩ حرف) + تفعيل + تحديث. الكروت بتيجي من `/api/local/license/plans` وفيها قائمة افتراضية لو السيرفر مش راد.
+- `app/lib/features/settings/license_status_screen.dart`: كود الجهاز DC1 + معرّف التثبيت INS + الخطة + تاريخ الانتهاء + الأيام المتبقية (عن طريق `LicenseStatus.expiryLabel`).
+- `app/lib/data/models.dart`: `planLabel` بيفهم quarterly/half_yearly/perpetual/local.
+- `app/lib/data/api_client.dart` (`localLicenseStatus`): بياخد الخطة والانتهاء والأيام من المفتاح، و`expired` لما المفتاح يكون موجود ومنتهي.
+- كل نص جديد له ترجمة في `app/lib/app/strings_en.dart` (اختبار `translation_coverage_test` بيرفض أي نص عربي من غير `tr/trf` أو من غير ترجمة).
+
+**و) النسخة:** `app/pubspec.yaml` = `1.1.0+9` · `src/server.mjs` `VERSION = '1.1.0'` · `package.json` 1.1.0 · `installer/pharmadesk.iss` 1.1.0.
+
+---
+
+## ٣) الأدلة اللي اتجربت فعلًا (أرقام، مش كلام)
+
+- **دورة كاملة بالأداة الحقيقية:** كود الجهاز من السيرفر `DC1-MEPV-9BYB-40QM-660A` → الأداة طلّعت مفتاح شهري ١٤٩ حرف → التفعيل 200 «شهري، ينتهي 2027-01-26، فاضل ٣١ يوم» → `/api/products` 200.
+- **فحوص المفتاح:** جهازه = OK · جهاز تاني = DEVICE_MISMATCH · منتهي = EXPIRED · دائم = OK/perpetual · مفتاح متلاعب فيه = BAD_SIGNATURE.
+- **منع التكرار:** ٣ محاولات مرفوضة (مسلسل مكرر / nonce مكرر / مفتاح مطابق).
+- **القفل عند الانتهاء:** مفتاح سليم → 200؛ بعد انتهاء المفتاح + انتهاء التجربة → `licensed=false`، `locked=true`، `/api/products` = **423**؛ وشاشة الترخيص بتعرض `plan=monthly` و`expires=2026-12-25` و«منتهي».
+- **اختبارات السيرفر:** `test-license` 17/17 · `test-features` 7/7 · `test-ops` 6/6 · `test-accounting` «all good».
+- **CI:** analyze + 671 اختبار وحدة (٢ فشلوا في أول تشغيل واتصلحوا: ترجمة أسماء الخطط + scroll قبل الضغط على «تفعيل» في الاختبار) + لقطات الشاشات بتترسم.
+
+### لقطات الشاشة (من CI، مجلد `manual-screenshots`)
+`19_lock_expired` (كروت الخطط الخمسة) · `20_lock_typed` · `21_lock_rejected` · `22_lock_request_code` (خطة مختارة + كود الطلب) · `15_license_trial`.
+
+---
+
+## ٤) اللي فاضل — بالتفصيل
+
+### المرحلة ج — تجربة الدورة الكاملة من جوه التطبيق (على جهاز/محاكي حقيقي)
+1. تثبيت APK 1.1.0 على جهاز تجربة، وتخلي التجربة تخلص (أو تحط `trial_started_at` قديم في قاعدة البيانات).
+2. من شاشة القفل: تختار خطة → تنسخ كود الطلب → تشوف إن الكود اتنسخ فعلًا.
+3. تشغّل الأداة على جهاز المالك: `--request <الكود> --pharmacy "…"` → تاخد المفتاح.
+4. تلصق المفتاح في التطبيق → التفعيل ينجح → `/api/products` يشتغل → شاشة الترخيص بتعرض DC1 + INS + الخطة + الانتهاء + الأيام.
+5. تعيد تشغيل السيرفر والتطبيق → الترخيص فاضل شغّال.
+6. تنتهي المدة (تحط مفتاح منتهي أو تستخدم مفتاح بتاريخ إصدار قديم) → التطبيق يقفل زي التجربة → كود طلب جديد يتولّد.
+7. تثبت إن السجل رفض تكرار أي مفتاح، وتصدّر CSV وتبعته للأب.
+
+### المرحلة د — الإصدار والتقرير
+1. بناء أندرويد (3 APK لكل ABI) + ويندوز (المثبّت + النسخة المحمولة).
+2. إنشاء Release باسم `v1.1.0-trial` بـ٥ أصول: ٣ APK + `PharmaDesk-Setup-1.1.0.exe` + `pharmadesk-windows-portable.zip`.
+3. التأكد إن الأصول بتتحمّل (HTTP 206) وقراءة `versionName/versionCode` من الـAPK نفسه (سكربت `/tmp/verify/axml.py` بيقرا الـmanifest؛ لو مش موجود، اقرأه بـ`aapt` أو أعد بناء السكربت).
+4. تقرير للأب بالمصري: اللينكات + الأحجام + الأرقام + «اللي ما اتعملش وليه» + اللقطات كمرفقات.
+
+---
+
+## ٥) حاجات مفتوحة / تحتاج قرار
+
+- **سؤال معلّق لحسن:** «الحد الأدنى للكود = null» في الإعدادات — الأب اتبعت السؤال الساعة ١١:٠٨ ومفيش رد. **متسألوش تاني**؛ لما الرد يوصل يتصلح.
+- v1.0.7 في إيد حسن للاختبار — أي إصلاح فيها يتعمل في نسخة جديدة، **مش في نفس الـrelease**.
+- الأسعار دلوقتي في الكود (قرار الأب)؛ لو اتغيرت تتغير في `PLANS` في `src/license_v2.mjs` بس.
+
+---
+
+## ٦) معلومات حساسة وأماكنها (مهم جدًا)
+
+| إيه | فين |
+|---|---|
+| GitHub token (fine-grained, repo واحد) | `/home/sandbox/.vault/github-fine-grained-pat-h171hassan-ef398b/password` |
+| المفتاح الخاص للتوقيع (base64 seed 32 بايت) | `/workspace/secrets/pharmadesk-license-2026/private.b64` |
+| نسخة احتياطية من المفتاح الخاص | `/workspace/pharmacy-desk-keys-backup/private.b64` (md5 `ead29d8a5aca33bfc2fdbfe96301cb94`) |
+| نسخة مشفّرة من المفتاح الخاص **جوه الريبو** | `secrets/license-key.enc` (AES-256-GCM + scrypt، ٣٦٦ بايت) — بيفتح بـ`node scripts/decrypt-license-key.mjs` ومعاها passphrase من الـvault (عنصر `pharmadesk-5abb4c`، ٨ حروف). **المفتاح الخاص مايدخلش الريبو ولا الـAPK ولا الـexe بأي شكل غير مشفّر.** |
+| السجل | `<repo>/licenses/licenses.json` + `licenses.csv` (مستثني في `.gitignore`) |
+
+**قواعد أمان ثابتة:** قبل أي push شغّل `node scripts/check-secrets.mjs` (بيفحص الريبو + بيطابق `vendor/worker.js` مع `vendor/worker.sha256`). أي تعديل في `vendor/worker.js` لازم يتسجل في `vendor/PATCHES.md` والهاش يتختم من جديد.
+
+---
+
+## ٧) حالة البناء وقت كتابة الملف
+
+- Workflow: `.github/workflows/build-android.yml` (`build-android`) — analyze + اختبارات + goldens + لقطات + ٣ APK لكل ABI. **manual dispatch بس.**
+- Workflow: `.github/workflows/release-trial.yml` (`release-trial`) — تطبيق ويندوز + `node.exe` + مثبّت Inno Setup + zip محمول. **manual dispatch بس.**
+- التشغيل بيدوي:
+```bash
+TOKEN=$(cat /home/sandbox/.vault/github-fine-grained-pat-h171hassan-ef398b/password)
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+  https://api.github.com/repos/h171hassan/pharmacy-desk/actions/workflows/build-android.yml/dispatches -d '{"ref":"main"}'
+```
+- آخر تشغيل ناجح لـ`release-trial` (v1.1.0) أصوله: `PharmaDesk-Setup-1.1.0.exe` (٣٥ ميجا) + `pharmadesk-windows-portable.zip` (٥٠ ميجا) — اتحمّلوا في `/downloads/v110/win/` في بيئة الوكيل السابق (لو البيئة اتمسحت، نزّلهم تاني من artifact الـrun).
+- لو الـAPK لسه بيتبني: استنى الـrun، نزّل artifact `pharmadesk-apk-1.1.0` و`manual-screenshots`، وبعدين اعمل الـRelease.
+
+---
+
+## ٨) البيئة والاختبارات (تشغيل محلي)
+
+- **مفيش Flutter محلي** — أي `flutter analyze/test/build` لازم يمشي على GitHub Actions. (Node 22 موجود محليًا لتشغيل السيرفر والأداة والاختبارات.)
+- تجهيز قاعدة اختبار للسيرفر:
+```bash
+mkdir -p /tmp/pd/data && echo '{"dataDir":"/tmp/pd/data","port":8899}' > /tmp/pd/config.json
+PHARMADESK_CONFIG=/tmp/pd/config.json node scripts/init-db.mjs
+PHARMADESK_CONFIG=/tmp/pd/config.json node scripts/test-license.mjs      # 17/17
+PHARMADESK_CONFIG=/tmp/pd/config.json node scripts/test-features.mjs     # 7/7
+PHARMADESK_CONFIG=/tmp/pd/config.json node scripts/test-ops.mjs          # 6/6
+PHARMADESK_CONFIG=/tmp/pd/config.json node scripts/test-accounting.mjs   # all good
+```
+- جهاز الاختبار الثابت: بصمة `TEST-DEVICE-001` = كود جهاز `DC1-MEPV-9BYB-40QM-660A`.
+- السيرفر المحلي بيقرا `PHARMADESK_CONFIG` و`PHARMADESK_FINGERPRINT`.
+
+---
+
+## ٩) عادات لازم تلتزم بيها في الشغل مع الأب
+
+1. تقارير **بالمصري**، بأرقام حقيقية، و«اللي ما اتعملش وليه» مذكور صريح.
+2. **مفيش ادعاء من غير تجربة**: كل اختبار لازم يتشغّل والأرقام تتكتب. لقطة شاشة من بناء قديم = تقرير مرفوض.
+3. **إثبات بالبكسل** لأي تعديل واجهة: افتح الصورة واتأكد إن اللي قلته ظاهر فعلًا.
+4. **تقارير على مراحل** — مش في الآخر بس.
+5. الأب هو اللي بيكلم حسن. الوكيل **مايبعتش لحسن** ولا يعمل release باسمه من غير موافقة.
+6. أي حاجة مالية/سعرية أو تغيير في صلاحيات محتاج موافقة صريحة من حسن عبر الأب.
