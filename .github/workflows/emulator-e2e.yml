@@ -38,6 +38,22 @@ jobs:
       - name: زوج مفاتيح اختبار (CI فقط)
         run: PHARMADESK_ALLOW_TEST_KEY=1 node scripts/make-test-keypair.mjs
 
+      - name: Gradle memory للمحاكي (Metaspace OOM زي build-android)
+        working-directory: app
+        run: |
+          set -e
+          f=android/gradle.properties
+          touch "$f"
+          sed -i -E '/^(org\.gradle\.jvmargs|org\.gradle\.parallel|org\.gradle\.workers\.max|org\.gradle\.daemon|kotlin\.compiler\.execution\.strategy)=/d' "$f"
+          {
+            printf '%s\n' 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError'
+            printf '%s\n' 'org.gradle.parallel=true'
+            printf '%s\n' 'org.gradle.workers.max=4'
+            printf '%s\n' 'org.gradle.daemon=true'
+            printf '%s\n' 'kotlin.compiler.execution.strategy=daemon'
+          } >> "$f"
+          cat "$f"
+
       - name: flutter pub get
         working-directory: app
         run: flutter pub get
