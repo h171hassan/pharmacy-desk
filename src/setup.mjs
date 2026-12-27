@@ -39,7 +39,7 @@ export async function runSetup(db, input) {
 
   if (name.length < 2) return bad('اسم الصيدلية مطلوب');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad('بريد المالك غير صحيح');
-  if (password.length < 6) return bad('كلمة السر لازم ٦ حروف أو أكثر');
+  if (password.length < 6) return bad('كلمة المرور لازم ٦ حروف أو أكثر');
 
   // كود الصيدلية بيبدأ بيه رقم الفاتورة والباركود، فلازم لاتيني: بناخد أول
   // حرفين لاتينيين من الاسم، ولو الاسم عربي بالكامل بنستخدم PH.

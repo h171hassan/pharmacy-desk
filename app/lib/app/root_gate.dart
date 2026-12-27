@@ -15,6 +15,7 @@ import '../data/auto_sync.dart';
 import '../data/backup_service.dart';
 import 'authenticated_landing.dart';
 import 'app_prefs.dart';
+import 'bidi.dart';
 import 'i18n.dart';
 import '../data/catalog_sync.dart';
 import '../data/local_db.dart';
@@ -110,7 +111,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   Future<void> _start() async {
     try {
       final info = await PackageInfo.fromPlatform();
-      _versionLabel = '${info.version} (${info.buildNumber})';
+      // عزل اتجاهي: «1.0.6 (6)» كان بيطلع مقلوب في واجهة عربي.
+      _versionLabel = bidiLtr('${info.version} (${info.buildNumber})');
     } catch (_) {
       _versionLabel = '—';
     }

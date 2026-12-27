@@ -143,7 +143,7 @@ class LicenseStatus {
       case 'lifetime':
         return tr('مدى الحياة');
       case 'trial':
-        return tr('تجريبي');
+        return tr('تجريبية');
       case 'monthly':
         return tr('شهري');
       case 'yearly':

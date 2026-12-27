@@ -77,7 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     if (_usePin ? _pin.text.trim().isEmpty : _password.text.isEmpty) {
-      setState(() => _error = _usePin ? tr('أدخل الـPIN') : tr('أدخل كلمة المرور'));
+      setState(() => _error = _usePin ? tr('أدخل الرقم السري') : tr('أدخل كلمة المرور'));
       return;
     }
     setState(() {
@@ -222,7 +222,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       onSubmitted: (_) => _submit(),
                     ),
                   ] else ...[
-                    FieldLabel(tr('PIN السريع'), hint: tr('4-8 أرقام')),
+                    FieldLabel(tr('الرقم السري السريع'), hint: tr('4-8 أرقام')),
                     TextField(
                       controller: _pin,
                       keyboardType: TextInputType.number,
@@ -245,7 +245,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       _usePin = !_usePin;
                       _error = null;
                     }),
-                    child: Text(_usePin ? tr('الدخول بكلمة المرور بدل الـPIN') : tr('الدخول بـPIN سريع')),
+                    child: Text(_usePin
+                        ? tr('الدخول بكلمة المرور بدل الرقم السري')
+                        : tr('الدخول بالرقم السري')),
                   ),
                   // النسخة المحلية: مفيش «دخول مالك عام» — مسار واحد للدخول.
                 ],

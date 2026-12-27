@@ -175,7 +175,7 @@ class _ProductSheetState extends State<_ProductSheet> {
             FieldLabel(tr('المادة الفعالة'), hint: tr('بتستخدم في البدائل')),
             TextFormField(
               controller: _ingredient,
-              decoration: InputDecoration(hintText: tr('أموكسيسيلين + كلافولانيك')),
+              decoration: InputDecoration(hintText: tr('أموكسيسيلين + حمض الكلافولانيك')),
             ),
             const SizedBox(height: 12),
             Row(
