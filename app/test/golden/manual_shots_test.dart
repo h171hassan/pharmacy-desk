@@ -36,8 +36,10 @@ import 'package:pharmacy_native/features/marketing/offers_screen.dart';
 import 'package:pharmacy_native/features/pos/pos_screen.dart';
 import 'package:pharmacy_native/features/products/products_screen.dart';
 import 'package:pharmacy_native/features/reports/reports_screen.dart';
+import 'package:pharmacy_native/features/settings/barcode_settings_screen.dart';
 import 'package:pharmacy_native/features/settings/devices_screen.dart';
 import 'package:pharmacy_native/features/settings/general_settings_screen.dart';
+import 'package:pharmacy_native/features/settings/printer_settings_screen.dart';
 import 'package:pharmacy_native/features/settings/license_status_screen.dart';
 import 'package:pharmacy_native/screens/local_connect_screen.dart';
 import 'package:pharmacy_native/screens/maintenance_screens.dart';
@@ -842,5 +844,43 @@ void main() {
   testWidgets('٢٥ — لوحة الصيانة (ترخيص وبيانات ونسخ احتياطي)', (tester) async {
     await shoot(tester, MaintenanceDashboardScreen(api: _maint()), '25_maintenance');
   });
+  testWidgets('٢٦ — تعريف قارئ الباركود (نوع القارئ والمنفذ)', (tester) async {
+    await shoot(
+      tester,
+      BarcodeSettingsScreen(
+        settings: AppSettings(
+          installId: 'desk-1',
+          serverUrl: 'http://127.0.0.1:8787',
+          tenantSlug: 'main',
+          deviceName: 'كاشير',
+          barcodeKind: 'keyboard',
+          barcodeHost: '192.168.1.40',
+          barcodePort: 9101,
+          barcodeEnter: true,
+        ),
+      ),
+      '26_barcode_settings',
+    );
+  });
+
+  testWidgets('٢٧ — تعريف الطابعة (طابعة النظام والطباعة التجريبية)', (tester) async {
+    await shoot(
+      tester,
+      PrinterSettingsScreen(
+        settings: AppSettings(
+          installId: 'desk-1',
+          serverUrl: 'http://127.0.0.1:8787',
+          tenantSlug: 'main',
+          deviceName: 'كاشير',
+          printerKind: 'system',
+          printerName: 'XP-80C',
+          printerRaster: false,
+        ),
+        onSystemText: (_) async {},
+      ),
+      '27_printer_settings',
+    );
+  });
+
 
 }
