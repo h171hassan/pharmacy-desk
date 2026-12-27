@@ -1027,7 +1027,7 @@ class HelpTab extends StatelessWidget {
         ),
         SizedBox(height: 4),
         Text(
-          'الإصدار 1.0.0',
+          'الإصدار 1.0.1',
           style: TextStyle(fontSize: 12, color: Colors.black54),
         ),
       ],
