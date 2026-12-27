@@ -24,14 +24,15 @@ import 'startup_router.dart';
 import '../data/models.dart';
 import '../data/storage.dart';
 import '../data/sync_engine.dart';
-import '../screens/activation_screen.dart';
+import '../screens/activation_screen.dart'; // ignore: unused_import
+import '../screens/local_connect_screen.dart';
 import '../screens/local_lock_screen.dart';
 import '../screens/local_setup_screen.dart';
 import '../screens/login_screen.dart';
 import '../widgets/common.dart';
 import 'theme.dart';
 
-enum _Stage { boot, bootError, setup, activation, localLock, login, home }
+enum _Stage { boot, bootError, setup, connect, localLock, login, home }
 
 /// بيتحكم في مسار التطبيق: فحص الترخيص ← التفعيل ← الدخول ← الرئيسية.
 class RootGate extends StatefulWidget {
@@ -157,6 +158,13 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     }
   }
 
+  /// بعد ما نتأكد إن السيرفر بيرد: بنحفظ عنوانه ونكمل من أول.
+  Future<void> _connectToServer(String url) async {
+    await _settings.saveServer(url: url);
+    _rebuildApi();
+    await _checkLicense();
+  }
+
   Future<void> _checkLicense() async {
     setState(() {
       _stage = _Stage.boot;
@@ -215,7 +223,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         // الجهاز وزرار النسخ، مش شاشة التفعيل السحابية.
         setState(() {
           _gateMessage = lic.gateReason;
-          _stage = lic.trialEnded ? _Stage.localLock : _Stage.activation;
+          _stage = lic.trialEnded ? _Stage.localLock : _Stage.connect;
         });
         return;
       }
@@ -255,7 +263,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
             _license = e.license ?? _license;
             setState(() {
               _gateMessage = e.message;
-              _stage = _Stage.activation;
+              _stage = _Stage.connect;
             });
             return;
           }
@@ -278,7 +286,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
             (cached != null ? LicenseStatus.fromJson(cached) : null);
         setState(() {
           _gateMessage = e.message;
-          _stage = _Stage.activation;
+          _stage = _Stage.connect;
         });
         return;
       }
@@ -308,7 +316,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
             _gateMessage = tr(
               'مفيش اتصال بالخادم. محتاج نت عشان تفعّل الجهاز أول مرة.',
             );
-            _stage = _Stage.activation;
+            _stage = _Stage.connect;
           });
           return;
         }
@@ -328,7 +336,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         setState(() {
           _gateMessage = e.message;
           _offlineNote = null;
-          _stage = _Stage.activation;
+          _stage = _Stage.connect;
         });
         return;
       }
@@ -341,7 +349,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           StartupScreen.activation) {
         setState(() {
           _gateMessage = trf('حصل خطأ غير متوقع: {error}', {'error': e});
-          _stage = _Stage.activation;
+          _stage = _Stage.connect;
         });
         return;
       }
@@ -352,6 +360,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     }
   }
 
+  // ignore: unused_element
   Future<LicenseStatus> _activate({
     required String licenseKey,
     required String deviceName,
@@ -394,6 +403,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
 
   /// «مالك عام»: مفيش مفتاح ترخيص — بنحفظ عنوان السيرفر، ونسجّل حالة الترخيص
   /// اللي السيرفر بيرجّعها (owner/grandfathered)، وبعدها شاشة الدخول.
+  // ignore: unused_element
   Future<void> _ownerContinue({
     required String serverUrl,
     required String deviceName,
@@ -488,7 +498,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         if (!mounted) return;
         setState(() {
           _gateMessage = e.message;
-          _stage = _Stage.activation;
+          _stage = _Stage.connect;
         });
         return;
       }
@@ -638,15 +648,14 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           message: _bootError ?? tr('مشكلة في الاتصال'),
           onRetry: _checkLicense,
         );
-      case _Stage.activation:
-        return ActivationScreen(
-          settings: _settings,
-          reason: _gateMessage,
-          onActivate: _activate,
-          onOwnerContinue: _ownerContinue,
-        );
       case _Stage.setup:
         return LocalSetupScreen(api: _api, onDone: _checkLicense);
+      case _Stage.connect:
+        // النسخة المحلية: مفيش شاشة تفعيل سحابية — بنوصل بسيرفر الصيدلية.
+        return LocalConnectScreen(
+          initialUrl: _settings.serverUrl,
+          onConnect: _connectToServer,
+        );
       case _Stage.localLock:
         return LocalLockScreen(
           api: _api,
