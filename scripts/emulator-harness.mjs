@@ -126,9 +126,20 @@ const helper = createServer(async (req, res) => {
       }
     }
     if (url.pathname === '/api') {
-      // بروكسي بسيط لمسارات السيرفر (عشان الاختبار يتأكد إن /api/products بيرد 200/423).
+      // بروكسي لمسارات السيرفر. مع login=1 بيدخل بحساب المالك الأول وبيستخدم
+      // جلسته — كده الاختبار بيتأكد إن البيانات بتفتح بعد التفعيل فعلًا.
       const path = url.searchParams.get('path') || '/api/products';
-      const r = await fetch(base + path, { headers: { cookie: String(url.searchParams.get('cookie') || '') } });
+      let cookie = String(url.searchParams.get('cookie') || '');
+      if (url.searchParams.get('login') === '1') {
+        const res = await fetch(`${base}/api/login`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD }),
+        });
+        if (!res.ok) return send(200, { status: res.status, body: 'login failed: ' + (await res.text()).slice(0, 200) });
+        cookie = (res.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
+      }
+      const r = await fetch(base + path, { headers: cookie ? { cookie } : {} });
       const text = await r.text();
       return send(200, { status: r.status, body: text.slice(0, 400) });
     }

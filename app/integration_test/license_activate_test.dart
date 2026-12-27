@@ -118,8 +118,8 @@ void main() {
     await shot(binding, 'C6_license_screen');
 
     // ---- السيرفر فتح البيانات ----
-    final products = await harness('/api?path=${Uri.encodeComponent('/api/products')}');
-    expect(products['status'], 200, reason: 'بعد التفعيل /api/products لازم يرد 200: $products');
+    final products = await harness('/api?login=1&path=${Uri.encodeComponent('/api/products')}');
+    expect(products['status'], 200, reason: 'بعد التفعيل /api/products لازم يرد 200 لمالك داخل: $products');
 
     // ---- السجل بيرفض مسلسل مستخدم ----
     final dup = await harness(

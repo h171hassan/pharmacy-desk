@@ -99,6 +99,9 @@ void Function(String)? onShotFailure;
 
 Future<bool> shot(IntegrationTestWidgetsFlutterBinding binding, String name) async {
   try {
+    // اللقطة بتتصوّر على الجهاز بعد ما الفريم الحالي يترسم — بنستنى شوية عشان
+    // الكود/البيانات اللي لسه بتيجي من السيرفر تبان في الصورة.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
     await binding.takeScreenshot(name);
     return true;
   } catch (e) {
