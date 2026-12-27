@@ -150,7 +150,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
       child: Scaffold(
         appBar: AppBar(
           title: Text(tr('الحضور والانصراف')),
-          bottom: TabBar(controller: _tabs, tabs: [
+          // (بند ١١) العناوين كانت بتتقص على شاشة الموبايل — التبويبات بقت
+          // قابلة للتمرير بدل ما تتضغط.
+          bottom: TabBar(
+              controller: _tabs,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: [
             Tab(text: tr('تسجيل الحضور')),
             Tab(text: tr('حضور اليوم')),
             Tab(text: tr('غياب وإجازات')),

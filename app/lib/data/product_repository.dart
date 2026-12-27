@@ -30,8 +30,17 @@ class ProductRow {
     if (local > 0) return local;
     return product.stockStrips > 0 ? product.stockStrips : 0;
   }
-  StockState get state =>
-      StockMath.stateOf(batches.map((b) => b.toLike()), minStrips: product.minStrips);
+  StockState get state {
+    // (بند ١٠) لو المرآة المحلية لسه ما استلمتش التشغيلات، الصنف كان بيتعلّم
+    // «ناقص» رغم إن رصيد السيرفر المسحوب موجود (sellable/total بيعملوا كده
+    // بالفعل). الحالة لازم تتبع نفس القاعدة.
+    if (batches.isEmpty && product.stockStrips > 0) {
+      return product.stockStrips <= product.minStrips
+          ? StockState.low
+          : StockState.available;
+    }
+    return StockMath.stateOf(batches.map((b) => b.toLike()), minStrips: product.minStrips);
+  }
   List<Batch> get fefo =>
       StockMath.fefoOrder(batches.map((b) => b.toLike()))
           .map((like) => batches.firstWhere((b) => b.id == like.id))

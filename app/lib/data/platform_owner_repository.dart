@@ -322,7 +322,7 @@ class PlatformPlanOption {
             ? json['price'] as num
             : num.tryParse(_string(json['price'])) ?? 0,
         currency: _string(json['currency']).isEmpty
-            ? 'EGP'
+            ? 'ج.م'
             : _string(json['currency']),
         maxUsers: _integer(json['max_users']),
         maxDevices: _integer(json['max_devices']),

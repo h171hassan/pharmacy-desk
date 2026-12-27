@@ -429,7 +429,7 @@ class _MaintenanceDashboardScreenState extends State<MaintenanceDashboardScreen>
                   _section(tr('النظام'), [
                     _kv(tr('الإصدار'), '${d['version'] ?? ''}'),
                     _kv(tr('الصيدلية'), '${d['pharmacy'] ?? ''}'),
-                    _kv(tr('حالة الترخيص'), (d['license'] as Map?)?['locked'] == true ? tr('مقفول') : tr('مفتوح')),
+                    _kv(tr('حالة الترخيص'), _licenseState(d)),
                     _kv(tr('المدة'), '${(d['license'] as Map?)?['plan'] ?? ''}'),
                     _kv(tr('الأجهزة'), '${(d['devices'] as Map?)?['active'] ?? 0} / ${(d['devices'] as Map?)?['limit'] ?? 0}'),
                   ]),
@@ -482,6 +482,23 @@ class _MaintenanceDashboardScreenState extends State<MaintenanceDashboardScreen>
     final b = bytes is num ? bytes.toDouble() : 0;
     if (b <= 0) return '—';
     return '${(b / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  /// (بند ١١) «مقفول» كانت بتظهر أثناء التجربة العادية. الحالة بقت تفرّق بين
+  /// التجربة والمفتاح السليم والقفل الحقيقي (تجربة منتهية أو ساعة مرجوعة).
+  String _licenseState(Map<String, dynamic> d) {
+    final lic = (d['license'] as Map?) ?? const {};
+    if (lic['locked'] == true) {
+      final trialLeft = lic['trial_days_left'];
+      if (trialLeft != null && (trialLeft as num) > 0) return tr('مفتوح — التجربة لسه شغالة');
+      return tr('مقفول — التجربة انتهت ومفيش مفتاح');
+    }
+    if (lic['licensed'] == true) return tr('مفعّل بمفتاح');
+    final trialLeft = lic['trial_days_left'];
+    if (trialLeft != null) {
+      return trf('تجربة — باقي {days} يوم', {'days': trialLeft});
+    }
+    return tr('مفتوح بدون مفتاح');
   }
 
   Widget _section(String title, List<Widget> rows) => Card(
