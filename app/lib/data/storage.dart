@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../app/app_config.dart';
 import 'dart:convert';
 import 'dart:math';
@@ -90,6 +92,14 @@ class AppSettings {
 
   static const _kInstallId = 'pharm_install_id';
   static const _kServerUrl = 'pharm_server_url';
+
+  /// هل العنوان ده بيشاور على الجهاز نفسه (loopback)؟
+  static bool _isLoopbackUrl(String url) {
+    final v = url.trim();
+    if (v.isEmpty) return false;
+    final host = Uri.tryParse(v.contains('://') ? v : 'http://$v')?.host ?? '';
+    return host == '127.0.0.1' || host == 'localhost' || host == '::1';
+  }
   static const _kTenant = 'pharm_tenant_slug';
   static const _kDeviceName = 'pharm_device_name';
   static const _kSession = 'pharm_session_cookie';
@@ -132,7 +142,13 @@ class AppSettings {
     } catch (_) {}
     // عنوان السيرفر في مكان واحد: لو المحفوظ عنوان قديم بنحدّثه للعنوان الحالي.
     final savedUrl = p.getString(_kServerUrl) ?? '';
-    final serverUrl = AppConfig.migrate(savedUrl);
+    var serverUrl = AppConfig.migrate(savedUrl);
+    // أجهزة موبايل اتخزن عليها 127.0.0.1 من نسخة قديمة: العنوان ده على
+    // التليفون معناه التليفون نفسه — بنمسحه عشان المستخدم يكتب عنوان الكاشير
+    // أو يختار من نتيجة البحث على الشبكة.
+    if ((Platform.isAndroid || Platform.isIOS) && _isLoopbackUrl(serverUrl)) {
+      serverUrl = '';
+    }
     if (serverUrl != savedUrl) await p.setString(_kServerUrl, serverUrl);
     return AppSettings(
       installId: installId,

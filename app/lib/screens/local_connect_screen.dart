@@ -58,6 +58,7 @@ class _LocalConnectScreenState extends State<LocalConnectScreen> {
   bool _discovering = false;
   String? _error;
   String? _found;
+  List<DiscoveredServer> _servers = const <DiscoveredServer>[];
 
   /// 127.0.0.1 على موبايل معناها الموبايل نفسه، مش جهاز الصيدلية.
   static bool _isLoopback(String host) =>
@@ -91,18 +92,21 @@ class _LocalConnectScreenState extends State<LocalConnectScreen> {
       _discovering = true;
       _error = null;
     });
-    DiscoveredServer? found;
+    var servers = const <DiscoveredServer>[];
     String? failure;
     try {
-      found = await ServerDiscovery.find();
+      servers = await ServerDiscovery.findAll();
     } catch (e) {
       failure = e.toString();
     }
     if (!mounted) return;
+    final found = servers.isEmpty ? null : servers.first;
     setState(() {
       _discovering = false;
+      _servers = servers;
       if (found != null) {
-        _url.text = found.url;
+        // سيرفر واحد: بنحطه جاهز. أكتر من واحد: المستخدم يختار من القايمة.
+        if (servers.length == 1) _url.text = found.url;
         _found = found.name.isEmpty ? found.url : '${found.name} — ${found.url}';
         _error = null;
       } else {
@@ -191,11 +195,36 @@ class _LocalConnectScreenState extends State<LocalConnectScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
                   TextField(
+                    key: const ValueKey('connect-url'),
                     controller: _url,
                     textDirection: TextDirection.ltr,
                     keyboardType: TextInputType.url,
-                    decoration: InputDecoration(hintText: '192.168.1.10:8787'),
+                    decoration: InputDecoration(
+                      hintText: '192.168.1.10:8787',
+                      helperText: tr('هتلاقي العنوان من ipconfig على جهاز الكاشير (IPv4).'),
+                      helperMaxLines: 2,
+                    ),
                   ),
+                  if (_servers.length > 1) ...[
+                    const SizedBox(height: 10),
+                    Text(tr('سيرفرات اتلقت على الشبكة:'),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: PharmColors.mutedOf(context))),
+                    const SizedBox(height: 4),
+                    ..._servers.map((DiscoveredServer s) => ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.dns_outlined, size: 18, color: PharmColors.primaryOf(context)),
+                          title: Text(s.name.isEmpty ? s.url : s.name, style: const TextStyle(fontSize: 13)),
+                          subtitle: Text(s.url, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 11.5)),
+                          trailing: TextButton(
+                            onPressed: () {
+                              _url.text = s.url;
+                              _connect();
+                            },
+                            child: Text(tr('اتصال')),
+                          ),
+                        )),
+                  ],
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -243,11 +272,12 @@ class _LocalConnectScreenState extends State<LocalConnectScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              tr('لو البرنامج ده على نفس جهاز الكاشير: العنوان 127.0.0.1:8787 بيشتغل.'),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
-            ),
+            if (!Platform.isAndroid && !Platform.isIOS)
+              Text(
+                tr('لو البرنامج ده على نفس جهاز الكاشير (ويندوز): العنوان 127.0.0.1:8787 بيشتغل.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
+              ),
           ],
         ),
       ),

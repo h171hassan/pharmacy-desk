@@ -3,15 +3,31 @@
 /// السيرفر على الشبكة المحلية، مش على النت. عنوانه في مكان واحد بس:
 ///   flutter build apk --release --dart-define=SERVER_URL=http://192.168.1.10:8787
 /// أو من شاشة التفعيل (بحث على الشبكة أو إدخال يدوي).
+import 'dart:io';
+
 class AppConfig {
   const AppConfig._();
 
-  /// القيمة الافتراضية لو مفيش `--dart-define=SERVER_URL`.
-  static const String _defaultBaseUrl = 'http://127.0.0.1:8787';
+  /// العنوان الافتراضي على الأجهزة اللي السيرفر ممكن يبقى عليها فعلًا
+  /// (ويندوز/لينكس: السيرفر المحلي شغال على نفس الجهاز).
+  static const String _desktopDefaultBaseUrl = 'http://127.0.0.1:8787';
 
-  /// عنوان السيرفر الفعلي (من الـdart-define أو الافتراضي).
-  static const String baseUrl =
-      String.fromEnvironment('SERVER_URL', defaultValue: _defaultBaseUrl);
+  /// العنوان اللي جاي من `--dart-define=SERVER_URL` (لو موجود).
+  static const String _envBaseUrl = String.fromEnvironment('SERVER_URL');
+
+  /// عنوان السيرفر الفعلي.
+  ///
+  /// **على الموبايل مفيش عنوان افتراضي**: 127.0.0.1 على التليفون معناها
+  /// التليفون نفسه، فمستحيل يلاقي السيرفر — والخانة بتفضل فاضية والمستخدم
+  /// بيكتب عنوان الكاشير أو بيختار من نتيجة البحث على الشبكة.
+  static String get baseUrl {
+    if (_envBaseUrl.isNotEmpty) return _envBaseUrl;
+    if (Platform.isAndroid || Platform.isIOS) return '';
+    return _desktopDefaultBaseUrl;
+  }
+
+  /// العنوان الافتراضي للعرض/الاختبار (بغض النظر عن نوع الجهاز).
+  static const String desktopDefaultBaseUrl = _desktopDefaultBaseUrl;
 
   /// عناوين قديمة اتخزنت على أجهزة قبل كده.
   ///

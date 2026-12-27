@@ -97,6 +97,13 @@ const Map<String, String> kEnglishStrings = {
       'Device mode',
   'الجهاز ده رئيسي (السيرفر) ولا فرعي':
       'Whether this device is main (server) or secondary',
+  // ===== عنوان السيرفر على الموبايل =====
+  'هتلاقي العنوان من ipconfig على جهاز الكاشير (IPv4).':
+      'Find the address with ipconfig on the cashier machine (IPv4).',
+  'سيرفرات اتلقت على الشبكة:':
+      'Servers found on the network:',
+  'لو البرنامج ده على نفس جهاز الكاشير (ويندوز): العنوان 127.0.0.1:8787 بيشتغل.':
+      'If this app runs on the cashier machine itself (Windows), 127.0.0.1:8787 works.',
   // ===== حساب الصيانة ولوحة الصيانة =====
   'دخول الصيانة':
       'Maintenance login',

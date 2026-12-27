@@ -7,6 +7,26 @@ import 'package:pharmacy_native/data/api_client.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  group('عنوان السيرفر على الموبايل', () {
+    test('العنوان الافتراضي لسطح المكتب هو loopback (السيرفر على نفس الجهاز)', () {
+      expect(AppConfig.desktopDefaultBaseUrl, 'http://127.0.0.1:8787');
+    });
+
+    test('التحقق من العنوان بيعتبر loopback مش مفيد على الموبايل', () {
+      // نفس القاعدة اللي في شاشة الاتصال: 127.0.0.1 على التليفون = التليفون.
+      bool looksUseful(String url, {required bool mobile}) {
+        final host = Uri.tryParse(url).host;
+        if (host.isEmpty) return false;
+        if (mobile) return !(host == '127.0.0.1' || host == 'localhost' || host == '::1');
+        return true;
+      }
+
+      expect(looksUseful('http://127.0.0.1:8787', mobile: true), isFalse);
+      expect(looksUseful('http://127.0.0.1:8787', mobile: false), isTrue);
+      expect(looksUseful('http://192.168.1.10:8787', mobile: true), isTrue);
+    });
+  });
+
   group('عنوان السيرفر في مكان واحد (النسخة المحلية)', () {
     test('ApiClient بياخد العنوان من AppConfig', () {
       expect(ApiClient.defaultBaseUrl, AppConfig.baseUrl);

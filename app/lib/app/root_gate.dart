@@ -861,6 +861,14 @@ class _BootErrorScreenState extends State<_BootErrorScreen> {
       setState(() => _error = tr('عنوان السيرفر غير صحيح. اكتبه زي 192.168.1.10:8787'));
       return;
     }
+    // 127.0.0.1 على الموبايل = الموبايل نفسه. مقبول على ويندوز بس (السيرفر
+    // ممكن يكون على نفس الجهاز).
+    final host = Uri.parse(url).host;
+    if ((Platform.isAndroid || Platform.isIOS) &&
+        (host == '127.0.0.1' || host == 'localhost' || host == '::1')) {
+      setState(() => _error = tr('127.0.0.1 معناه الجهاز نفسه. على الموبايل اكتب عنوان جهاز الكاشير على الشبكة.'));
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -909,11 +917,16 @@ class _BootErrorScreenState extends State<_BootErrorScreen> {
               const SizedBox(height: 18),
               FieldLabel(tr('عنوان السيرفر (يدوي)')),
               TextField(
+                key: const ValueKey('boot-server-url'),
                 controller: _url,
                 enabled: !_busy,
                 textDirection: TextDirection.ltr,
                 keyboardType: TextInputType.url,
-                decoration: const InputDecoration(hintText: '192.168.1.10:8787'),
+                decoration: InputDecoration(
+                  hintText: '192.168.1.10:8787',
+                  helperText: tr('هتلاقي العنوان من ipconfig على جهاز الكاشير (IPv4).'),
+                  helperMaxLines: 2,
+                ),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
