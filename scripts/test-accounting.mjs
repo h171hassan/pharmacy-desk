@@ -165,6 +165,48 @@ after.close();
 ok('deleting a batch reverses its stock journal entry', jlAfter === jlBefore - 1, `before=${jlBefore} after=${jlAfter}`);
 ok('deleting the same batch twice is 404', delAgain.status === 404, `status=${delAgain.status}`);
 
+// ١٢) D6: مدخلات غلط بترفض بدل ما تتخزن
+const negPrice = await post('/api/products', { name: 'صنف سعر سالب ' + Date.now(), price_box: -5, price_strip: 1, strips_per_box: 10, active: 1 });
+ok('negative price is rejected 400', negPrice.status === 400, `status=${negPrice.status} ${JSON.stringify(negPrice.body).slice(0, 120)}`);
+const hugePrice = await post('/api/products', { name: 'صنف سعر فلكي ' + Date.now(), price_box: 1e15, price_strip: 1, strips_per_box: 10, active: 1 });
+ok('absurd price (1e15) is rejected 400', hugePrice.status === 400, `status=${hugePrice.status}`);
+const zeroStrips = await post('/api/products', { name: 'صنف شرائط صفر ' + Date.now(), price_box: 10, price_strip: 1, strips_per_box: 0, active: 1 });
+ok('strips_per_box = 0 is rejected 400', zeroStrips.status === 400, `status=${zeroStrips.status}`);
+const badActive = await post('/api/products', { name: 'صنف نشط سالب ' + Date.now(), price_box: 10, price_strip: 1, strips_per_box: 10, active: -1 });
+ok('active = -1 is rejected 400', badActive.status === 400, `status=${badActive.status}`);
+const negLoyalty = await post('/api/customers', { name: 'عميل نقاط سالبة ' + Date.now(), phone: '0100000000', loyalty_points: -99999 });
+ok('negative loyalty points rejected 400', negLoyalty.status === 400, `status=${negLoyalty.status}`);
+const negQty = await post('/api/batches', { product_id: 1, expiry_date: '2029-01-31', qty_strips: -5, cost_strip: 3, branch_id: 1 });
+ok('negative batch quantity rejected 400', negQty.status === 400, `status=${negQty.status}`);
+const badProductBatch = await post('/api/batches', { product_id: 99999, expiry_date: '2029-01-31', qty_strips: 5, cost_strip: 3, branch_id: 1 });
+ok('batch for a missing product is 400 (FK)', badProductBatch.status === 400, `status=${badProductBatch.status} ${JSON.stringify(badProductBatch.body).slice(0, 120)}`);
+
+// ١٣) D9: خصم أكبر من الإجمالي بيرفض برسالة
+const pr9 = await post('/api/products', { name: 'صنف خصم ' + Date.now(), price_box: 100, price_strip: 10, strips_per_box: 10, active: 1 });
+await post('/api/batches', { product_id: pr9.body.id, expiry_date: '2029-01-31', qty_strips: 50, cost_strip: 6, branch_id: 1, batch_no: 'DISC-1' });
+const overDiscount = await post('/api/checkout', {
+  client_uuid: 'disc-' + Date.now(),
+  discount: 999,
+  paid_cash: 10,
+  items: [{ product_id: pr9.body.id, name: 'صنف خصم', unit: 'strip', qty_units: 1, unit_factor: 1, qty_strips: 1, unit_price: 10, price_box: 100, strips_per_box: 10 }],
+});
+ok('discount bigger than the total is rejected 400', overDiscount.status === 400, `status=${overDiscount.status} ${JSON.stringify(overDiscount.body).slice(0, 160)}`);
+ok('rejection explains the discount problem', String(overDiscount.body.error || '').includes('أكبر من إجمالي'), JSON.stringify(overDiscount.body).slice(0, 160));
+
+// ١٤) D8: تشغيلة على مورد مدفوعة نقدًا مش بتعمل مديونية
+const sup2 = await post('/api/suppliers', { name: 'مورد مدفوع ' + Date.now(), phone: '0100000001', active: 1 });
+const pr10 = await post('/api/products', { name: 'صنف مدفوع ' + Date.now(), price_box: 40, price_strip: 4, strips_per_box: 10, active: 1 });
+const cashBatch = await post('/api/batches', { product_id: pr10.body.id, expiry_date: '2029-01-31', qty_strips: 10, cost_strip: 3, supplier_id: sup2.body.id, pay_from: 'cash', branch_id: 1, batch_no: 'PAID-1' });
+ok('paid batch is created', cashBatch.status === 200, `status=${cashBatch.status}`);
+const dbp = new DatabaseSync(env.db, { readOnly: true });
+const sup2Bal = Number(dbp.prepare('SELECT ROUND(balance,2) v FROM suppliers WHERE id=?').get(sup2.body.id).v || 0);
+const ap2 = Number(dbp.prepare("SELECT ROUND(SUM(credit)-SUM(debit),2) v FROM journal_lines WHERE account_code='2010'").get().v || 0);
+const cashCredit = Number(dbp.prepare("SELECT ROUND(SUM(credit)-SUM(debit),2) v FROM journal_lines WHERE account_code='1010'").get().v || 0);
+dbp.close();
+ok('paid batch adds no supplier debt', Math.abs(sup2Bal) < 0.01, `supplier balance=${sup2Bal}`);
+ok('paid batch is not on account 2010', Math.abs(ap2 - 800) < 0.01, `2010=${ap2} (expected the earlier 800 only)`);
+ok('paid batch came out of cash', cashCredit < -100, `1010 credit-debit=${cashCredit}`);
+
 server.close();
 discovery.close();
 console.log(process.exitCode ? '\nFAILED' : '\nall good');

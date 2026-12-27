@@ -1417,7 +1417,10 @@ async function postStockLedger(env, user, o) {
     });
     return await journal(env, user, "opening", ref, "\u0631\u0635\u064A\u062F \u0627\u0641\u062A\u062A\u0627\u062D\u064A \u2014 " + name, [["1030", val, 0], ["3010", 0, val]], o.branchId);
   }
-  const creditAcct = o.supplierId ? "2010" : String(o.payFrom || "cash") === "bank" ? "1020" : "1010";
+  // لو الاستلام اتدفع نقدًا/بنك (pay_from) يبقى مش مديونية على المورد حتى لو
+  // فيه supplier_id — وإلا بيتسجل دين وهمي على المورد.
+  const paidFrom = String(o.payFrom || "").trim();
+  const creditAcct = o.supplierId && !paidFrom ? "2010" : paidFrom === "bank" ? "1020" : "1010";
   const posted = await journal(env, user, "purchase", ref, "\u0625\u0636\u0627\u0641\u0629 \u0645\u062E\u0632\u0648\u0646 \u2014 " + name, [["1030", val, 0], [creditAcct, 0, val]], o.branchId);
   // \u0627\u0644\u0634\u0631\u0627\u0621 \u0627\u0644\u0645\u0633\u062C\u0644 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0631\u062F \u0644\u0627\u0632\u0645 \u064A\u0632\u0648\u062F \u0631\u0635\u064A\u062F\u0647 \u0643\u0645\u0627 \u064A\u0632\u0648\u062F \u062D\u0633\u0627\u0628 2010 \u2014 \u0645\u0646 \u063A\u064A\u0631 \u0643\u062F\u0647 \u0627\u0644\u062F\u0641\u062A\u0631 \u064A\u0642\u0648\u0644 950 \u0648\u0627\u0644\u0645\u0648\u0631\u062F\u064A\u0646 \u064A\u0642\u0648\u0644\u0648\u0627 50.
   if (o.supplierId && creditAcct === "2010" && val > 4e-3) await run(env, `UPDATE suppliers SET balance=balance+? WHERE id=?`, val, o.supplierId);
@@ -2147,19 +2150,19 @@ async function checkout(env, user, b, held = false) {
   }
   let offerA = offerDisc, manualA = manualDisc, couponA = couponDisc, loyaltyA = loyaltyDisc;
   const rawDisc = offerA + manualA + couponA + loyaltyA;
-  if (rawDisc > subtotal && rawDisc > 0) {
-    const k = subtotal / rawDisc;
-    offerA *= k;
-    manualA *= k;
-    couponA *= k;
-    loyaltyA *= k;
+  // خصم أكبر من الإجمالي: بنرفضه برسالة واضحة. قبل كده كان بيتقلّص بصمت
+  // لصفر، فالكاشير يشوف «خصم ٩٩٩» والفاتورة تتسجل بخصم ١٠ من غير ما يعرف.
+  if (rawDisc > subtotal + 4e-3 && rawDisc > 0) {
+    const sub = Math.round(subtotal * 100) / 100;
+    const want = Math.round(rawDisc * 100) / 100;
+    return errX("\u0627\u0644\u062e\u0635\u0645 (" + want + " \u062c) \u0623\u0643\u0628\u0631 \u0645\u0646 \u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629 (" + sub + " \u062c) \u2014 \u0642\u0644\u0651\u0644 \u0627\u0644\u062e\u0635\u0645 \u0623\u0648 \u0631\u0627\u062c\u0639 \u0627\u0644\u0623\u0635\u0646\u0627\u0641", 400, { code: "discount_over_total", subtotal: sub, discount: want });
   }
   const r2 = /* @__PURE__ */ __name((x) => Math.round(x * 100) / 100, "r2");
   offerA = r2(offerA);
   manualA = r2(manualA);
   couponA = r2(couponA);
   loyaltyA = r2(loyaltyA);
-  const discount = Math.min(r2(offerA + manualA + couponA + loyaltyA), subtotal);
+  const discount = r2(offerA + manualA + couponA + loyaltyA);
   const discPct = subtotal > 0 ? Math.round(discount / subtotal * 1e4) / 100 : 0;
   const taxRate = Math.max(0, num(st.tax_rate));
   let taxAmount = 0, preTotal = subtotal - discount;
@@ -3999,6 +4002,27 @@ async function _handlerFetch(req, env) {
           const pr = await one(env, `SELECT id FROM products WHERE id=?`, num(b.product_id));
           if (!pr) return err("\u0627\u0644\u0635\u0646\u0641 \u0627\u0644\u0645\u062e\u062a\u0627\u0631 \u0645\u0634 \u0645\u0648\u062c\u0648\u062f", 400);
         }
+      }
+      // تحقق أرقام: مفيش أسعار سالبة، ولا أرقام فلكية، ولا «عدد شرائط» صفر.
+      const hasNum = (f) => b[f] !== void 0 && b[f] !== null && String(b[f]).trim() !== "";
+      if (table === "products") {
+        for (const f of ["price_box", "price_strip", "price_unit", "price_tablet"]) {
+          if (!hasNum(f)) continue;
+          const v = num(b[f]);
+          if (v < 0) return err("\u0627\u0644\u0633\u0639\u0631 \u0645\u0627 \u064a\u0646\u0641\u0639\u0634 \u064a\u0643\u0648\u0646 \u0633\u0627\u0644\u0628", 400);
+          if (v > 1e7) return err("\u0627\u0644\u0633\u0639\u0631 \u0643\u0628\u064a\u0631 \u062c\u062f\u064b\u0627 \u2014 \u0631\u0627\u062c\u0639 \u0627\u0644\u0631\u0642\u0645", 400);
+        }
+        if (hasNum("strips_per_box") && num(b.strips_per_box) < 1) return err("\u0639\u062f\u062f \u0627\u0644\u0634\u0631\u0627\u0626\u0637 \u0641\u064a \u0627\u0644\u0639\u0644\u0628\u0629 \u0644\u0627\u0632\u0645 \u064a\u0643\u0648\u0646 1 \u0623\u0648 \u0623\u0643\u062b\u0631", 400);
+        if (hasNum("active") && ![0, 1].includes(num(b.active))) return err("\u0642\u064a\u0645\u0629 \xab\u0646\u0634\u0637\xbb \u0644\u0627\u0632\u0645 \u062a\u0643\u0648\u0646 0 \u0623\u0648 1", 400);
+      }
+      if (table === "customers") {
+        for (const f of ["balance", "credit_limit", "loyalty_points"]) {
+          if (hasNum(f) && num(b[f]) < 0) return err("\u0642\u064a\u0645\u0629 \xab" + (NUM_LABELS[f] || f) + "\xbb \u0645\u0627 \u062a\u0646\u0641\u0639\u0634 \u062a\u0643\u0648\u0646 \u0633\u0627\u0644\u0628\u0629", 400);
+        }
+      }
+      if (table === "batches") {
+        if (hasNum("qty_strips") && num(b.qty_strips) < 0) return err("\u0627\u0644\u0643\u0645\u064a\u0629 \u0645\u0627 \u062a\u0646\u0641\u0639\u0634 \u062a\u0643\u0648\u0646 \u0633\u0627\u0644\u0628\u0629", 400);
+        if (hasNum("cost_strip") && (num(b.cost_strip) < 0 || num(b.cost_strip) > 1e7)) return err("\u0627\u0644\u062a\u0643\u0644\u0641\u0629 \u0631\u0642\u0645 \u063a\u064a\u0631 \u0645\u0646\u0637\u0642\u064a \u2014 \u0631\u0627\u062c\u0639\u0647\u0627", 400);
       }
       const vals = cfg.fields.map((f) => (b[f] === "" || b[f] == null) && ["supplier_id", "branch_id"].includes(f) ? f === "branch_id" ? user.branch_id || 1 : null : b[f] ?? "");
       if (req.method === "POST") {
