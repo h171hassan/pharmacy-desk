@@ -31,6 +31,21 @@ class LocalConnectScreen extends StatefulWidget {
   /// البحث التلقائي على الشبكة وقت الفتح (مش في الاختبارات).
   final bool discover;
 
+  /// المنفذ الافتراضي لسيرفر النسخة المحلية.
+  static const int defaultPort = 8787;
+
+  /// بيحوّل اللي المستخدم كتبه لعنوان كامل: بيضيف http:// والمنفذ لو ناقصين.
+  static String normalize(String input) {
+    var v = input.trim();
+    if (v.isEmpty) return '';
+    if (!v.contains('://')) v = 'http://$v';
+    final uri = Uri.tryParse(v);
+    if (uri == null || uri.host.isEmpty) return '';
+    final hasPort = uri.hasPort && uri.port > 0;
+    final port = hasPort ? uri.port : defaultPort;
+    return 'http://${uri.host}:$port';
+  }
+
   @override
   State<LocalConnectScreen> createState() => _LocalConnectScreenState();
 }
@@ -43,8 +58,6 @@ class _LocalConnectScreenState extends State<LocalConnectScreen> {
   bool _discovering = false;
   String? _error;
   String? _found;
-
-  static const int _defaultPort = 8787;
 
   /// 127.0.0.1 على موبايل معناها الموبايل نفسه، مش جهاز الصيدلية.
   static bool _isLoopback(String host) =>
@@ -71,18 +84,6 @@ class _LocalConnectScreenState extends State<LocalConnectScreen> {
   void dispose() {
     _url.dispose();
     super.dispose();
-  }
-
-  /// بيحوّل اللي المستخدم كتبه لعنوان كامل: بيضيف http:// والمنفذ لو ناقصين.
-  static String normalize(String input) {
-    var v = input.trim();
-    if (v.isEmpty) return '';
-    if (!v.contains('://')) v = 'http://$v';
-    final uri = Uri.tryParse(v);
-    if (uri == null || uri.host.isEmpty) return '';
-    final hasPort = uri.hasPort && uri.port > 0;
-    final port = hasPort ? uri.port : _defaultPort;
-    return 'http://${uri.host}:$port';
   }
 
   Future<void> _discover() async {
@@ -119,7 +120,7 @@ class _LocalConnectScreenState extends State<LocalConnectScreen> {
       setState(() => _error = tr('اكتب عنوان جهاز الكاشير أو اضغط «ابحث على الشبكة».'));
       return;
     }
-    final url = normalize(raw);
+    final url = LocalConnectScreen.normalize(raw);
     if (url.isEmpty) {
       setState(() => _error = tr('العنوان مش مفهوم. مثال: 192.168.1.10:8787'));
       return;
