@@ -19,6 +19,7 @@ class DeviceRoleScreen extends StatelessWidget {
     super.key,
     required this.onPick,
     this.current = '',
+    this.isMobile,
   });
 
   /// بيتندّه بـ'main' أو 'sub'.
@@ -26,6 +27,9 @@ class DeviceRoleScreen extends StatelessWidget {
 
   /// الوضع الحالي لو الشاشة اتفتحت للتغيير من الإعدادات.
   final String current;
+
+  /// للتجربة واللقطات: تثبيت «ده موبايل» بدل الاعتماد على Platform.
+  final bool? isMobile;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +68,7 @@ class DeviceRoleScreen extends StatelessWidget {
                     key: const ValueKey('role-main'),
                     icon: Icons.dns_rounded,
                     title: tr('جهاز رئيسي (السيرفر)'),
-                    body: (Platform.isAndroid || Platform.isIOS)
+                    body: (isMobile ?? (Platform.isAndroid || Platform.isIOS))
                         // (عيب UX) التليفون مايشغّلش سيرفر — لازم الكلام يبقى صريح.
                         ? tr('السيرفر لازم يكون جهاز الويندوز اللي عليه PharmaDesk — التليفون مايشغّلش سيرفر. اختار ده بس لو انت على جهاز السيرفر.')
                         : tr('عليه بيانات الصيدلية، وهو اللي بيتفعّل بكود الاشتراك والمفتاح. الأجهزة التانية بتتصل بيه.'),

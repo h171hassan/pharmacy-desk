@@ -883,7 +883,7 @@ void main() {
     );
   });
   testWidgets('٢٨ — اختيار رئيسي/فرعي (أول تشغيل)', (tester) async {
-    await shoot(tester, DeviceRoleScreen(onPick: (_) {}), '28_role_choice');
+    await shoot(tester, DeviceRoleScreen(onPick: (_) {}, isMobile: true), '28_role_choice');
   });
 
   testWidgets('٢٩ — اتنسخ كود الاشتراك (الكود ظاهر + الرسالة)', (tester) async {
