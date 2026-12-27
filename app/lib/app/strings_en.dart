@@ -661,8 +661,6 @@ const Map<String, String> kEnglishStrings = {
   'هتحتاج تدخل كلمة المرور تاني. الشغل المحلي مش هيتأثر.': 'You will need to enter your password again. Local work is not affected.',
   'الأصناف والتشغيلات': 'Products & batches',
   'الموردون والعملاء': 'Suppliers & customers',
-  'التأمين والمطالبات والمزمنة': 'Insurance, claims & chronic',
-  'الورديات والخزنة والمصروفات': 'Shifts, cash & expenses',
   'صافي الربح (من دفتر الأستاذ بعد كل المصروفات)': 'Net profit (from the ledger after all expenses)',
   'بعد الخصومات والمصروفات وتكلفة البضاعة': 'After discounts, expenses and cost of goods',
   'مفيش نسخة احتياطية اتلاقت في Download أو Documents أو مجلد نسخ التطبيق. لو عندك ملف نسخة في مكان تاني (واتساب/درايف/فلاشة) اختاره بنفسك.':
@@ -724,7 +722,6 @@ const Map<String, String> kEnglishStrings = {
   'طلب الشراء محتاج اختيار مورد — بيتعمل من المرحلة ٦ (الموردين)': 'A purchase order needs a supplier — create it from Suppliers.',
   'اختار الأصناف والكميات': 'Choose products and quantities',
   // ===== الموردون والعملاء =====
-  'الموردون والعملاء': 'Suppliers & customers',
   'العملاء': 'Customers',
   'الموردون': 'Suppliers',
   'ابحث بالاسم أو التليفون': 'Search by name or phone',
@@ -1155,7 +1152,6 @@ const Map<String, String> kEnglishStrings = {
   'اسم الطابعة': "Printer name",
   'اعتماد الجرد': "Apply stocktake",
   'اعتمد': "Apply",
-  'الأصناف والتشغيلات': "Products and batches",
   'العنوان (اختياري)': "Address (optional)",
   'الفعلي': "Counted",
   'تاريخ الصلاحية مطلوب': "Expiry date is required",
@@ -2128,7 +2124,6 @@ const Map<String, String> kEnglishStrings = {
   'الانتقال للموقع': 'Open the website',
   'مستخدم صيدلية': 'Pharmacy user',
   'إعادة المحاولة': 'Try again',
-  'عنوان السيرفر': 'Server address',
   'دخول المالك': 'Owner sign-in',
   'دخول المالك العام': 'Platform owner sign-in',
   'رجوع لدخول الصيدلية': 'Back to pharmacy sign-in',
@@ -2221,7 +2216,6 @@ const Map<String, String> kEnglishStrings = {
   'البيانات دي بتتحفظ على السيرفر المحلي وبس — مفيش إنترنت.':
       'This is saved on the local server only - no internet.',
   'اسم المالك': 'Owner name',
-  'كلمة المرور': 'Password',
   'تليفون الصيدلية (اختياري)': 'Pharmacy phone (optional)',
   'تجهيز الصيدلية': 'Set up the pharmacy',
   'اسم الصيدلية مطلوب': 'Pharmacy name is required',
