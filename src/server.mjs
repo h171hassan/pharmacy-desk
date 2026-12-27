@@ -366,6 +366,12 @@ export async function start(cfg = loadConfig()) {
             pharmacy_code: tenantCode,
             // كود الجهاز نفسه اللي أداة التوليد بتاخده — يتعرض جنب معرّف التثبيت.
             device_code: st.device_code,
+            // خطة الترخيص ومدة الانتهاء (PHL2) — للعرض في شاشة الترخيص.
+            plan_label: st.license?.planLabel || '',
+            plan_code: st.license?.planCode || '',
+            perpetual: st.license?.perpetual ?? false,
+            license_expires_at: st.license?.expiresAt || '',
+            license_days_left: st.license?.daysLeft ?? null,
             local: st,
           },
         });

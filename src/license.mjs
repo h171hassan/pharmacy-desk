@@ -5,6 +5,7 @@ import { createHash, createPublicKey, verify as edVerify } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { hostname } from 'node:os';
+import { verifyLicenseV2, V2_RESULT, V2_MESSAGE } from './license_v2.mjs';
 import { join } from 'node:path';
 
 export const PUBLIC_KEY_B64 = 'Ok4GoB+BgK8k1IBA5A8G78cKP/X3PtzJ83rDp1gxuTA=';
@@ -247,8 +248,24 @@ export class LicenseStore {
     const key = await this.licenseKey();
     let license = null;
     if (key) {
-      const check = verifyLicense(key, fingerprint);
-      license = { ...check, valid: check.code === RESULT.OK, message: RESULT_MESSAGE[check.code] || '' };
+      // PHL2 الأول (فيه مدة وخطة)، وبعده PHL1 (المفتاح الدائم القديم).
+      const v2 = verifyLicenseV2(key, fingerprint);
+      if (v2.code === V2_RESULT.OK || v2.code === V2_RESULT.EXPIRED) {
+        license = {
+          ...v2,
+          format: 'PHL2',
+          valid: v2.code === V2_RESULT.OK,
+          message: V2_MESSAGE[v2.code] || '',
+        };
+      } else {
+        const check = verifyLicense(key, fingerprint);
+        license = {
+          ...check,
+          format: 'PHL1',
+          valid: check.code === RESULT.OK,
+          message: RESULT_MESSAGE[check.code] || '',
+        };
+      }
     }
     const licensed = !!(license && license.valid);
     return {
@@ -267,8 +284,18 @@ export class LicenseStore {
     };
   }
   async activate(text, fingerprint) {
+    // PHL2 (بمدة) الأول، وبعده PHL1 (دائم).
+    const v2 = verifyLicenseV2(text, fingerprint);
+    if (v2.code === V2_RESULT.OK) {
+      await this.saveLicenseKey(normalizeKey(text));
+      return { ok: true, ...(await this.status(fingerprint)) };
+    }
     const check = verifyLicense(text, fingerprint);
     if (check.code !== RESULT.OK) {
+      // لو المفتاح شكله PHL2 بس منتهي، الرسالة تقول كده بوضوح.
+      if (v2.code === V2_RESULT.EXPIRED) {
+        return { ok: false, code: v2.code, error: V2_MESSAGE[v2.code] };
+      }
       return { ok: false, code: check.code, error: RESULT_MESSAGE[check.code] };
     }
     await this.saveLicenseKey(normalizeKey(text));
