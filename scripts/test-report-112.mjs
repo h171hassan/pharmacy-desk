@@ -26,11 +26,11 @@ process.env.E2E_KEY_DIR = join(root, 'keys');
 process.env.PHARMADESK_ALLOW_TEST_KEY = '1';
 
 try {
-  execFileSync('node', [join(repoRoot, 'scripts/make-test-keypair.mjs')], { env: process.env, stdio: 'ignore', cwd: repoRoot });
+  execFileSync(process.execPath, [join(repoRoot, 'scripts/make-test-keypair.mjs')], { env: process.env, stdio: 'ignore', cwd: repoRoot });
   const cfgFile = join(root, 'config.json');
   writeFileSync(cfgFile, JSON.stringify({ dataDir: join(root, 'data'), port: 8806 }));
   process.env.PHARMADESK_CONFIG = cfgFile;
-  execFileSync('node', [join(repoRoot, 'scripts/init-db.mjs')], { env: process.env, stdio: 'ignore', cwd: repoRoot });
+  execFileSync(process.execPath, [join(repoRoot, 'scripts/init-db.mjs')], { env: process.env, stdio: 'ignore', cwd: repoRoot });
 
   const cfg = { ...loadConfig(), port: 8806, host: '127.0.0.1' };
   const { server } = await start(cfg);
@@ -51,7 +51,7 @@ try {
   // تفعيل بمفتاح اختبار عشان بوابة الترخيص ماتحجبش الفحوص
   const req = await j('/api/local/license/request?plan=Y');
   const code = req.json?.request_code || '';
-  const issued = execFileSync('node', [join(repoRoot, 'scripts/make-license.mjs'), '--request', code, '--pharmacy', 'صيدلية الاختبار', '--key-file', join(root, 'keys', 'private.b64'), '--register-dir', join(root, 'reg')], { env: process.env, encoding: 'utf8', cwd: repoRoot });
+  const issued = execFileSync(process.execPath, [join(repoRoot, 'scripts/make-license.mjs'), '--request', code, '--pharmacy', 'صيدلية الاختبار', '--key-file', join(root, 'keys', 'private.b64'), '--register-dir', join(root, 'reg')], { env: process.env, encoding: 'utf8', cwd: repoRoot });
   const key = (issued.match(/المفتاح\s+:\s*([A-Z0-9][A-Z0-9-]+)/) || [])[1] || '';
   const act = await j('/api/local/license/activate', { method: 'POST', body: JSON.stringify({ key }) });
   console.log('INFO التفعيل بمفتاح اختبار:', act.status, act.text.slice(0, 90));

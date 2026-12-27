@@ -40,7 +40,7 @@ writeFileSync(cfgFile, JSON.stringify({ dataDir: join(root, 'data'), port: 8803 
 process.env.PHARMADESK_CONFIG = cfgFile;
 // المسار من مكان السكربت نفسه: الـCI بيشغّله من جوه app/ فالمسار النسبي بيفشل.
 const repoRoot = new URL('..', import.meta.url).pathname;
-execFileSync('node', [join(repoRoot, 'scripts/init-db.mjs')], { env: process.env, stdio: 'ignore', cwd: repoRoot });
+execFileSync(process.execPath, [join(repoRoot, 'scripts/init-db.mjs')], { env: process.env, stdio: 'ignore', cwd: repoRoot });
 const cfg = { ...loadConfig(), port: 8803, host: '127.0.0.1' };
 const { server } = await start(cfg);
 process.on('uncaughtException', (e) => { console.log('FAIL uncaught', String(e && e.message || e)); try { server.close(); } catch {} process.exit(1); });
