@@ -203,6 +203,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (!_usePin) ...[
                     FieldLabel(tr('كلمة المرور')),
                     TextField(
+                      key: const ValueKey('login-password'),
                       controller: _password,
                       obscureText: _obscure,
                       autofillHints: const [AutofillHints.password],
