@@ -121,7 +121,7 @@ ApiClient _api({bool setupNeeded = false, bool locked = true, String plan = 'M'}
             ],
           };
         } else if (path == '/api/local/license/request') {
-          body = {'ok': true, 'request_code': 'REQ1-ZYJ6-PN07-R9Z3-N9XQ-A7E0-AF0'};
+          body = {'ok': true, 'request_code': 'REQ2-ZYJ6-PN07-R9Z3-N9XQ-A7E0'};
         } else if (path == '/api/reports') {
           body = {
             'ok': true,
@@ -765,13 +765,13 @@ void main() {
     );
   });
 
-  testWidgets('٢٢ — القفل: خطة مختارة وكود الطلب جاهز للنسخ', (tester) async {
+  testWidgets('٢٢ — القفل: خطة مختارة وكود الاشتراك جاهز للنسخ', (tester) async {
     await shoot(
       tester,
       LocalLockScreen(
         api: _api(locked: true),
         onUnlocked: () {},
-        reason: 'انتهت الفترة التجريبية. اختار المدة وابعت كود الطلب للمالك عشان يطلعلك مفتاح التفعيل.',
+        reason: 'انتهت الفترة التجريبية. اختار المدة وابعت كود الاشتراك للمالك عشان يطلعلك مفتاح التفعيل.',
       ),
       '22_lock_request_code',
       interact: (tester) async {
