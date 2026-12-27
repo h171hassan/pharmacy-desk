@@ -386,8 +386,9 @@ void main() {
     Widget screen,
     String name, {
     Future<void> Function(WidgetTester tester)? interact,
+    Size size = _phone,
   }) async {
-    tester.view.physicalSize = _phone;
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(screen));
@@ -585,6 +586,7 @@ void main() {
           role: 'owner',
           pharmacyName: 'صيدلية النور',
           branchId: 1,
+          branchList: [(id: 1, name: 'الفرع الرئيسي')],
         ),
         license: LicenseStatus(
           raw: const {},
@@ -593,6 +595,7 @@ void main() {
           clientName: 'صيدلية النور',
           daysLeft: 13,
           expiresAt: '2027-01-09',
+          activations: 1,
         ),
         version: '1.0.5 (5)',
         installId: 'INS-7F3C-2026-9A21-4E8B-0D6C',
@@ -636,6 +639,7 @@ void main() {
         body: const SizedBox.shrink(),
       ),
       '16_drawer',
+      size: const Size(390, 1180),
       interact: (tester) async {
         key.currentState?.openDrawer();
         await tester.pump(const Duration(milliseconds: 400));

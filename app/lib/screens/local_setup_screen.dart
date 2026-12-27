@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/i18n.dart';
 import '../app/theme.dart';
 import '../data/api_client.dart';
+import '../widgets/common.dart';
 
 /// أول تشغيل للنسخة المحلية: مفيش صيدلية ولا مستخدم على السيرفر.
 ///
@@ -160,40 +161,34 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else ...[
+                    FieldLabel(tr('اسم الصيدلية')),
                     TextField(
                       key: const ValueKey('setup-pharmacy'),
                       controller: _pharmacy,
                       enabled: !_busy,
                       decoration: InputDecoration(
-                        labelText: tr('اسم الصيدلية'),
+                        hintText: tr('مثال: صيدلية النور'),
                         errorText: _nameError,
-                        border: const OutlineInputBorder(),
-                        isDense: true,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
+                    FieldLabel(tr('اسم الفرع')),
                     TextField(
                       key: const ValueKey('setup-branch'),
                       controller: _branch,
                       enabled: !_busy,
-                      decoration: InputDecoration(
-                        labelText: tr('اسم الفرع'),
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                      ),
+                      decoration: const InputDecoration(),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
+                    FieldLabel(tr('اسم المالك')),
                     TextField(
                       key: const ValueKey('setup-owner'),
                       controller: _owner,
                       enabled: !_busy,
-                      decoration: InputDecoration(
-                        labelText: tr('اسم المالك'),
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                      ),
+                      decoration: const InputDecoration(),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
+                    FieldLabel(tr('بريد المالك')),
                     TextField(
                       key: const ValueKey('setup-email'),
                       controller: _email,
@@ -201,13 +196,12 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       keyboardType: TextInputType.emailAddress,
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
-                        labelText: tr('بريد المالك'),
+                        hintText: 'name@pharmacy.com',
                         errorText: _emailError,
-                        border: const OutlineInputBorder(),
-                        isDense: true,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
+                    FieldLabel(tr('كلمة المرور')),
                     TextField(
                       key: const ValueKey('setup-password'),
                       controller: _password,
@@ -215,24 +209,19 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       obscureText: true,
                       textDirection: TextDirection.ltr,
                       decoration: InputDecoration(
-                        labelText: tr('كلمة المرور'),
+                        hintText: '••••••••',
                         errorText: _passwordError,
-                        border: const OutlineInputBorder(),
-                        isDense: true,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
+                    FieldLabel(tr('تليفون الصيدلية (اختياري)')),
                     TextField(
                       key: const ValueKey('setup-phone'),
                       controller: _phone,
                       enabled: !_busy,
                       keyboardType: TextInputType.phone,
                       textDirection: TextDirection.ltr,
-                      decoration: InputDecoration(
-                        labelText: tr('تليفون الصيدلية (اختياري)'),
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                      ),
+                      decoration: const InputDecoration(),
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 8),
