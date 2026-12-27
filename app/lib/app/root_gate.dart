@@ -188,7 +188,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         setState(() {
           _gateMessage = lic.gateReason;
           _offlineNote = null;
-          _stage = (lic.locked || lic.trialEnded) ? _Stage.localLock : _Stage.login;
+          _stage = lic.trialEnded ? _Stage.localLock : _Stage.login;
         });
       } catch (_) {
         if (!mounted) return;
