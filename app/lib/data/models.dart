@@ -175,10 +175,21 @@ class LicenseStatus {
   }
 
   String get statusLabel {
+    // (توحيد مع لوحة الصيانة) التجربة مش «مقفول»: بنقول للمستخدم هو فين
+    // بالظبط، وبنفس صياغة لوحة الصيانة.
+    final trialPlan = plan.toLowerCase() == 'trial';
     if (!valid) {
+      if (trialEnded || (expired && trialPlan)) {
+        return tr('مقفول — التجربة انتهت');
+      }
       if (expired) return tr('منتهي');
       if (deviceActivationRequired) return tr('محتاج تفعيل الجهاز');
       return tr('غير مفعّل');
+    }
+    if (trialPlan && daysLeft != null) {
+      return daysLeft! >= 0
+          ? trf('تجربة — باقي {days} يوم', {'days': daysLeft!})
+          : tr('مقفول — التجربة انتهت');
     }
     if (grandfather) return tr('مفعّل — مالك');
     return tr('مفعّل');

@@ -2429,4 +2429,5 @@ const Map<String, String> kEnglishStrings = {
   'مفعّل بمفتاح': 'Licensed with a key',
   'تجربة — باقي {days} يوم': 'Trial — {days} days left',
   'مفتوح بدون مفتاح': 'Open without a key',
+  'مقفول — التجربة انتهت': 'Locked — the trial ended',
 };
