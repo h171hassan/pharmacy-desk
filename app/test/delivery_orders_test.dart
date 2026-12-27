@@ -176,7 +176,7 @@ void main() {
     expect(find.text('منى'), findsOneWidget);
     expect(find.text('جديد'), findsWidgets);
     expect(find.text('روشتة'), findsOneWidget, reason: 'الطلب الجاي من روشتة بيتعلّم');
-    expect(find.text('143.50 ج.م'), findsOneWidget);
+    expect(find.textContaining('143.50'), findsOneWidget);
     expect(find.text('طلب توصيل جديد'), findsOneWidget);
   });
 

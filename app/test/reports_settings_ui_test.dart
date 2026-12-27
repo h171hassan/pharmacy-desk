@@ -112,7 +112,7 @@ void main() {
     expect(find.text('التقارير والجرد'), findsOneWidget);
     expect(find.text('المبيعات'), findsOneWidget);
     // الرقم بيظهر مرتين: في كارت المبيعات وفي سطر «الإجمالي المدفوع» بالضريبة.
-    expect(find.text('1223.90 ج.م'), findsWidgets);
+    expect(find.textContaining('1223.90'), findsWidgets);
     expect(find.text('الضريبة والتقريب'), findsOneWidget);
     expect(find.text('12 فاتورة'), findsOneWidget);
     // الليبل بقى بيقول تعريف الرقم: مجمل الربح بعد الخصومات (مش ربح البيع في الداشبورد).

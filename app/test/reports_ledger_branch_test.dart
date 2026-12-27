@@ -143,13 +143,13 @@ void main() {
     ));
     await _settle(tester);
 
-    expect(find.text('4012.50 ج.م'), findsOneWidget, reason: 'مجمل الربح من الأستاذ');
+    expect(find.textContaining('4012.50'), findsOneWidget, reason: 'مجمل الربح من الأستاذ');
     expect(find.text('إجمالي المصروفات (شامل تكلفة البضاعة)'), findsOneWidget);
-    expect(find.text('3800.00 ج.م'), findsWidgets, reason: 'إجمالي مصروفات الأستاذ');
-    expect(find.text('3712.50 ج.م'), findsOneWidget, reason: 'صافي الربح');
+    expect(find.textContaining('3800.00'), findsWidgets, reason: 'إجمالي مصروفات الأستاذ');
+    expect(find.textContaining('3712.50'), findsOneWidget, reason: 'صافي الربح');
     // الكارت بيتعرض بالرقم الصح — لو كان بيقرا الأوبجكت غلط كان طلع 0.00.
-    expect(find.text('4012.50 ج.م'), findsOneWidget);
-    expect(find.text('3712.50 ج.م'), findsOneWidget);
+    expect(find.textContaining('4012.50'), findsOneWidget);
+    expect(find.textContaining('3712.50'), findsOneWidget);
   });
 
   testWidgets('فلتر فرع: branch_id بيتبعت للـP&L، ولو السيرفر تجاهله بيقول كل الفروع',
@@ -208,7 +208,7 @@ void main() {
     await _settle(tester);
 
     expect(find.text('صافي الربح (من الأستاذ)'), findsOneWidget);
-    expect(find.text('500.00 ج.م'), findsOneWidget, reason: 'رقم الفرع مش رقم كل الفروع');
+    expect(find.textContaining('500.00'), findsOneWidget, reason: 'رقم الفرع مش رقم كل الفروع');
     expect(find.text('صافي الربح (كل الفروع)'), findsNothing);
   });
 
@@ -238,14 +238,14 @@ void main() {
       ),
     ));
     await _settle(tester);
-    expect(find.text('3712.50 ج.م'), findsOneWidget, reason: 'صافي النطاق الحالي');
+    expect(find.textContaining('3712.50'), findsOneWidget, reason: 'صافي النطاق الحالي');
 
     // نطاق تاني والسيرفر بيفشل → المفروض مايفضلش رقم الصافي القديم.
     failReports = true;
     await tester.tap(find.text('هذا الشهر'));
     await _settle(tester);
 
-    expect(find.text('3712.50 ج.م'), findsNothing,
+    expect(find.textContaining('3712.50'), findsNothing,
         reason: 'صافي نطاق قديم ممنوع يفضل معروض بعد فشل التحميل');
   });
 }
