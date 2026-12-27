@@ -283,7 +283,9 @@ class _LicenseStatusScreenState extends State<LicenseStatusScreen> {
                     Icon(license?.valid == true ? Icons.verified_rounded : Icons.error_outline_rounded,
                         color: license?.valid == true ? PharmColors.primaryOf(context) : PharmColors.dangerOf(context)),
                     const SizedBox(width: 8),
-                    Text(license?.valid == true ? tr('الجهاز مفعّل والترخيص سليم') : tr('الترخيص محتاج مراجعة'),
+                    // (توحيد المصطلح) العنوان بيستخدم نفس شارة الحالة في كل
+                    // الشاشات: تجربة / مفعّل / التجربة انتهت — مفيش «مقفول».
+                    Text(license?.stateBadge ?? tr('الترخيص غير مفعّل'),
                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                   ],
                 ),
