@@ -43,6 +43,13 @@ const REGISTER_DIR = resolve(arg('register-dir') || process.env.PHARMADESK_LICEN
 const REGISTER_JSON = join(REGISTER_DIR, 'licenses.json');
 const REGISTER_CSV = join(REGISTER_DIR, 'licenses.csv');
 
+/// مفتاح خاص Ed25519 من 32 بايت بذرة (PKCS#8 DER) — مش JWK، لأن بعض إصدارات
+/// Node بترفض JWK ناقص `x` («Invalid JWK OKP key»).
+function ed25519FromSeed(seed) {
+  const prefix = Buffer.from('302e020100300506032b657004220420', 'hex');
+  return createPrivateKey({ key: Buffer.concat([prefix, seed]), format: 'der', type: 'pkcs8' });
+}
+
 function privateKey() {
   const raw = arg('key-file') ? readFileSync(arg('key-file'), 'utf8').trim() : String(process.env.PHARMADESK_LICENSE_KEY || '').trim();
   if (!raw) {
@@ -54,7 +61,7 @@ function privateKey() {
     console.error('طول المفتاح الخاص لازم 32 بايت (base64) — اللي وصلني', seed.length);
     process.exit(2);
   }
-  const key = createPrivateKey({ key: { kty: 'OKP', crv: 'Ed25519', d: seed.toString('base64url'), x: '' }, format: 'jwk' });
+  const key = ed25519FromSeed(seed);
   const derived = createPublicKey(key).export({ format: 'jwk' }).x;
   const embedded = Buffer.from(PUBLIC_KEY_B64, 'base64').toString('base64url');
   if (derived !== embedded) {

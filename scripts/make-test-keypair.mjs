@@ -32,7 +32,8 @@ if (after === before) {
 }
 writeFileSync(target, after);
 // فحص: المفتاح الخاص بيطابق اللي اتحط.
-const derived = createPublicKey(createPrivateKey({ key: { kty: 'OKP', crv: 'Ed25519', d: Buffer.from(seed, 'base64').toString('base64url'), x: '' }, format: 'jwk' }))
+const prefix = Buffer.from('302e020100300506032b657004220420', 'hex');
+const derived = createPublicKey(createPrivateKey({ key: Buffer.concat([prefix, Buffer.from(seed, 'base64')]), format: 'der', type: 'pkcs8' }))
   .export({ format: 'jwk' }).x;
 if (Buffer.from(derived, 'base64url').toString('base64') !== pub) {
   console.error('المفتاح الخاص ما بيطابقش العام');
