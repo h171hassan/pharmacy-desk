@@ -654,6 +654,12 @@ const Map<String, String> kEnglishStrings = {
   // ===== المخزون والتحويلات =====
   'المخزون والتحويلات': 'Stock & transfers',
   'المخزون والنواقص': 'Stock & shortages',
+  'مش لاقي سيرفر الصيدلية على الشبكة. اتأكد إن جهاز الكاشير شغال وإن الجهازين على نفس الشبكة.':
+      "Can't find the pharmacy server on the network. Check that the cashier PC is on and both devices are on the same network.",
+  'مفيش سيرفر رد على الشبكة. اتأكد إن جهاز الكاشير شغال على نفس الواي فاي، أو اكتب عنوانه تحت.':
+      'No server answered on the network. Check the cashier PC is on the same Wi-Fi, or type its address below.',
+  'مش قادر أدوّر على الشبكة على الجهاز ده. اكتب عنوان جهاز الكاشير تحت (زي 192.168.1.10:8787).':
+      "Can't scan the network on this device. Type the cashier PC address below (e.g. 192.168.1.10:8787).",
   'المخزون': 'Stock',
   'التحويلات': 'Transfers',
   'النواقص': 'Shortages',
