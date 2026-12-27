@@ -210,15 +210,18 @@ void main() {
     expect(puts.first['status'], 'out_for_delivery');
   });
 
-  test('صلاحيات الأقسام زي الموقع: الروشتات لصيدلي وطالع، أونلاين للكل', () {
+  test('صلاحيات الأقسام: الروشتات لصيدلي وطالع، ومفيش أقسام سحابية', () {
     final cashier = HomeScreen.moduleTitlesFor('cashier');
-    expect(cashier, contains('طلبات أونلاين والتوصيل'));
+    // النسخة المحلية: طلبات أونلاين/توصيل وشكاوى وفروع مركزية مش موجودة.
+    expect(cashier, isNot(contains('طلبات أونلاين والتوصيل')));
+    expect(cashier, isNot(contains('الشكاوى والتواصل')));
+    expect(cashier, isNot(contains('الفروع المركزية')));
     expect(cashier, isNot(contains('الروشتات')), reason: 'TABMIN.rx = 2 في الموقع');
 
     for (final role in ['pharmacist', 'manager', 'owner']) {
       final titles = HomeScreen.moduleTitlesFor(role);
       expect(titles, contains('الروشتات'), reason: '$role لازم يشوف الروشتات');
-      expect(titles, contains('طلبات أونلاين والتوصيل'));
+      expect(titles, isNot(contains('طلبات أونلاين والتوصيل')));
     }
   });
 }
