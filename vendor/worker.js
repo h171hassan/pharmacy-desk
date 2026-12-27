@@ -2694,7 +2694,7 @@ function windowsPackage(slug) {
   return Response.redirect("https://pharmacy-system.medicalstore-pharmacy.workers.dev/pharmacy-windows.zip", 302);
 }
 __name(windowsPackage, "windowsPackage");
-var MIN_APP_CODE = 57;
+var MIN_APP_CODE = 0; // النسخة المحلية: مفيش بوابة تحديث سحابي (patch ٩)
 var SENSITIVE_APP_PATH = /^\/api\/(checkout|return|transfers|stocktake\/apply|batches|purchase-orders)(\/|$)/;
 var _appMetaCache = { at: 0, val: null };
 async function appMeta(env) {
@@ -4891,7 +4891,8 @@ async function _handlerFetch(req, env) {
         if (t === "coupons" && !String(b.code || "").trim()) return err("\u0643\u0648\u062f \u0627\u0644\u0643\u0648\u0628\u0648\u0646 \u0645\u0637\u0644\u0648\u0628", 400);
         const dpv = b.discount_percent;
         if (dpv !== void 0 && dpv !== null && String(dpv).trim() !== "") {
-          const dv = num(dpv);
+          // رقم صريح: num() بترجّع ٠ لأي نص مش رقم، فكان "abc" بيعدّي كأنه ٠٪.
+          const dv = typeof dpv === "number" ? dpv : Number(String(dpv).trim());
           if (!Number.isFinite(dv) || dv < 0 || dv > 100) return err("\u0646\u0633\u0628\u0629 \u0627\u0644\u062e\u0635\u0645 \u0644\u0627\u0632\u0645 \u062a\u0643\u0648\u0646 \u0631\u0642\u0645 \u0645\u0646 0 \u0625\u0644\u0649 100", 400);
         }
         if (b.product_id !== void 0 && b.product_id !== null && String(b.product_id).trim() !== "") {

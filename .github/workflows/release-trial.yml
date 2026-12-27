@@ -33,6 +33,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: اختبار دخان — كود البناء مقابل الحد الأدنى (بوابة التحديث)
+        run: node scripts/smoke-app-code.mjs
+
       - name: assemble the package with the real node.exe
         shell: pwsh
         run: |

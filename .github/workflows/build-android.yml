@@ -52,6 +52,9 @@ jobs:
       - name: مفتاح الترخيص لازم يكون مفتاح الإنتاج (مش زوج اختبار)
         run: node ../scripts/check-license-key.mjs
 
+      - name: اختبار دخان — كود البناء مقابل الحد الأدنى (بوابة التحديث)
+        run: node ../scripts/smoke-app-code.mjs
+
       - run: flutter pub get
 
       - name: analyze (fails on errors only)
