@@ -546,34 +546,44 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
       final hasValue = options.any((o) => o[0] == value);
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
-        child: DropdownButtonFormField<String>(
-          initialValue: hasValue ? value : (options.isEmpty ? null : options.first[0]),
-          decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder(), floatingLabelBehavior: FloatingLabelBehavior.auto),
-          items: [
-            for (final o in options)
-              DropdownMenuItem(value: o[0], child: Text(o[1], style: const TextStyle(fontSize: 13))),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FieldLabel(f.label),
+            DropdownButtonFormField<String>(
+              initialValue: hasValue ? value : (options.isEmpty ? null : options.first[0]),
+              decoration: const InputDecoration(),
+              items: [
+                for (final o in options)
+                  DropdownMenuItem(value: o[0], child: Text(o[1], style: const TextStyle(fontSize: 13))),
+              ],
+              onChanged: (v) => setState(() => _draft[f.key] = v ?? ''),
+            ),
           ],
-          onChanged: (v) => setState(() => _draft[f.key] = v ?? ''),
         ),
       );
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: TextFormField(
-        key: ValueKey('field-${f.key}'),
-        initialValue: value,
-        obscureText: f.type == 'password',
-        enableSuggestions: f.type != 'password',
-        autocorrect: f.type != 'password',
-        keyboardType: f.type == 'number' ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-        decoration: InputDecoration(
-          labelText: f.label,
-          hintText: f.type == 'password' ? tr('من BotFather — بيتخزن على السيرفر ومش بيرجع للقراءة') : null,
-          // من غير isDense: الليبل العائم كان بيتقص فوق حد الحقل.
-          border: const OutlineInputBorder(),
-          floatingLabelBehavior: FloatingLabelBehavior.auto,
-        ),
-        onChanged: (v) => _draft[f.key] = v,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // الاسم فوق الحقل: الليبل العائم كان بيركب على حد الحقل والخط بيعدي
+          // من وسط الكلام في العربي.
+          FieldLabel(f.label),
+          TextFormField(
+            key: ValueKey('field-${f.key}'),
+            initialValue: value,
+            obscureText: f.type == 'password',
+            enableSuggestions: f.type != 'password',
+            autocorrect: f.type != 'password',
+            keyboardType: f.type == 'number' ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+            decoration: InputDecoration(
+              hintText: f.type == 'password' ? tr('من BotFather — بيتخزن على السيرفر ومش بيرجع للقراءة') : null,
+            ),
+            onChanged: (v) => _draft[f.key] = v,
+          ),
+        ],
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app/i18n.dart';
 import '../app/theme.dart';
@@ -128,7 +129,40 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
   Widget build(BuildContext context) {
     final ink = PharmColors.inkOf(context);
     final muted = PharmColors.mutedOf(context);
-    return Scaffold(
+    return PopScope(
+      // زرار الرجوع في إعداد أول مرة: مفيش حفظ تلقائي، فبنأكد قبل ما نقفل
+      // البرنامج ونمسح اللي المستخدم كتبه.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final typed = _pharmacy.text.trim().isNotEmpty ||
+            _branch.text.trim().isNotEmpty ||
+            _owner.text.trim().isNotEmpty ||
+            _email.text.trim().isNotEmpty ||
+            _password.text.isNotEmpty ||
+            _phone.text.trim().isNotEmpty;
+        if (!typed) {
+          await SystemNavigator.pop();
+          return;
+        }
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(tr('تقفل الإعداد؟')),
+            content: Text(tr('البيانات اللي كتبتها هتضيع وترجع تبدأ من الأول.')),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text(tr('كمّل الإعداد'))),
+              TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: Text(tr('اقفل'))),
+            ],
+          ),
+        );
+        if (leave == true) await SystemNavigator.pop();
+      },
+      child: Scaffold(
       backgroundColor: PharmColors.bg,
       body: SafeArea(
         child: Center(
@@ -166,6 +200,10 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       key: const ValueKey('setup-pharmacy'),
                       controller: _pharmacy,
                       enabled: !_busy,
+                      // الخطأ يختفي أول ما المستخدم يصلّح الحقل.
+                      onChanged: (_) {
+                        if (_nameError != null) setState(() => _nameError = null);
+                      },
                       decoration: InputDecoration(errorText: _nameError),
                     ),
                     const SizedBox(height: 6),
@@ -192,6 +230,9 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       enabled: !_busy,
                       keyboardType: TextInputType.emailAddress,
                       textDirection: TextDirection.ltr,
+                      onChanged: (_) {
+                        if (_emailError != null) setState(() => _emailError = null);
+                      },
                       decoration: InputDecoration(
                         hintText: 'name@pharmacy.com',
                         errorText: _emailError,
@@ -205,6 +246,9 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       enabled: !_busy,
                       obscureText: true,
                       textDirection: TextDirection.ltr,
+                      onChanged: (_) {
+                        if (_passwordError != null) setState(() => _passwordError = null);
+                      },
                       decoration: InputDecoration(errorText: _passwordError),
                     ),
                     const SizedBox(height: 6),
@@ -245,6 +289,7 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

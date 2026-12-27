@@ -200,18 +200,27 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           // تاريخين منفصلين بكلمة «إلى» بدل سهم: السهم مش موجود في خط Tajawal،
           // ولما التاريخين يبقوا في نص واحد مع كلمة عربي بيتقلب ترتيبهم.
           // كل تاريخ في Text لوحده جوه صف باتجاه LTR = الترتيب مضمون.
+          // الترتيب بالعربي: «من» أقصى اليمين، بعدها التاريخ، بعدها «إلى»،
+          // بعدها التاريخ التاني. Row باتجاه rtl + عناصر منفصلة = مضمون.
           label: Row(
             mainAxisSize: MainAxisSize.min,
-            textDirection: TextDirection.ltr,
+            textDirection: TextDirection.rtl,
             children: [
-              Text('${tr('من')}\u00A0', softWrap: false),
+              Text(tr('من'), softWrap: false),
+              const SizedBox(width: 4),
               Flexible(
                   child: Text(bidiLtr(_from),
-                      softWrap: false, overflow: TextOverflow.ellipsis)),
-              Text(' ${tr('إلى')} '),
+                      textDirection: TextDirection.ltr,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 4),
+              Text(tr('إلى'), softWrap: false),
+              const SizedBox(width: 4),
               Flexible(
                   child: Text(bidiLtr(_to),
-                      softWrap: false, overflow: TextOverflow.ellipsis)),
+                      textDirection: TextDirection.ltr,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis)),
             ],
           ),
           onPressed: _pickRange,

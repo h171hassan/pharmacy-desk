@@ -4,6 +4,7 @@ import '../app/i18n.dart';
 import '../app/theme.dart';
 import '../data/api_client.dart';
 import '../data/local_license.dart';
+import '../widgets/common.dart';
 import '../widgets/device_code_card.dart';
 
 /// شاشة القفل/التفعيل في النسخة المحلية.
@@ -172,6 +173,7 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
                     ),
                   ],
                   const SizedBox(height: 16),
+                  FieldLabel(tr('مفتاح التفعيل')),
                   TextField(
                     key: const ValueKey('local-lock-key'),
                     controller: _key,
@@ -180,7 +182,6 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
                     minLines: 1,
                     textDirection: TextDirection.ltr,
                     decoration: InputDecoration(
-                      labelText: tr('مفتاح التفعيل'),
                       hintText: 'PHL1-…',
                       border: const OutlineInputBorder(),
                       isDense: true,
