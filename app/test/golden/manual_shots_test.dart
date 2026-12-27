@@ -646,4 +646,22 @@ void main() {
       },
     );
   });
+
+  testWidgets('١٧ — التقارير على شاشة ويندوز عريضة', (tester) async {
+    await shoot(
+      tester,
+      ReportsScreen(reports: ReportRepository(api: api, db: db), branchId: 1, branchName: 'الفرع الرئيسي'),
+      '17_reports_desktop',
+      size: const Size(1280, 900),
+    );
+  });
+
+  testWidgets('١٨ — لوحة المؤشرات على شاشة ويندوز عريضة', (tester) async {
+    await shoot(
+      tester,
+      DashboardScreen(repository: DashboardRepository(api: api)),
+      '18_dashboard_desktop',
+      size: const Size(1280, 900),
+    );
+  });
 }
