@@ -51,14 +51,10 @@ Write-Host "الإعدادات: $cfgFile (البيانات في $DataDir)"
 
 # ٣) قاعدة البيانات أول مرة.
 $env:PHARMADESK_CONFIG = $cfgFile
+# السيرفر نفسه بيجهّز قاعدة البيانات والجداول أول ما يشتغل (migrations)،
+# فمفيش سكربت خارجي هنا — `scripts/` مش موجود في الحزمة أصلًا.
 $dbFile = Join-Path $DataDir "pharmacy.db"
-if (-not (Test-Path $dbFile)) {
-  Write-Host "بنجهّز قاعدة البيانات ..."
-  & $node (Join-Path $InstallDir "scripts\init-db.mjs")
-  if ($LASTEXITCODE -ne 0) { throw "فشل تجهيز قاعدة البيانات (exit $LASTEXITCODE)" }
-} else {
-  Write-Host "قاعدة البيانات موجودة — مش بنلمسها."
-}
+if (Test-Path $dbFile) { Write-Host "قاعدة البيانات موجودة — مش بنلمسها." }
 
 # ٤) الخدمة + البورتات.
 & powershell -ExecutionPolicy Bypass -File (Join-Path $InstallDir "installer\install-service.ps1") `

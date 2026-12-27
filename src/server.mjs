@@ -51,7 +51,6 @@ const BLOCKED = [
   /^\/api\/push(\/|$)/,
   /^\/api\/telegram(\/|$)/,
   /^\/api\/online-orders(\/|$)/,
-  /^\/api\/rx-requests(\/|$)/,
   /^\/api\/complaints(\/|$)/,
   /^\/api\/delivery_agents(\/|$)/,
   // النسخة المحلية بتشتغل على فرع واحد: مفيش تحويلات بين الفروع.
@@ -71,7 +70,7 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.1.1';
+export const VERSION = '1.2.1';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -290,12 +289,12 @@ export async function start(cfg = loadConfig()) {
         }
         if (!deviceState.active.has(devHdr)) {
           if (deviceState.active.size >= deviceState.limit) {
-            // الجهاز الزيادة بيتسجل متوقف (مفيش حذف) وبيترفض من أول طلب.
+            // (بند ٦) الرفض بسبب الحد مش حجب دائم: بنسجّل الجهاز من غير blocked،
+            // فأول ما الحد يترفع يدخل عادي. الحجب بيبقى بقرار المالك بس.
             try {
-              await env.DB.prepare(`INSERT INTO install_devices(install_id,device_code,blocked,name) VALUES(?,?,1,?)
-                ON CONFLICT(install_id) DO UPDATE SET blocked=1`).bind(devHdr, deviceCodeFromFingerprint(fingerprint), devName || null).run();
+              await env.DB.prepare(`INSERT INTO install_devices(install_id,device_code,blocked,name) VALUES(?,?,0,?)
+                ON CONFLICT(install_id) DO UPDATE SET name=COALESCE(excluded.name, install_devices.name)`).bind(devHdr, deviceCodeFromFingerprint(fingerprint), devName || null).run();
             } catch {}
-            deviceState.blocked.add(devHdr);
             return json({ ok: false, code: 'device_limit', limit: deviceState.limit, active: deviceState.active.size, error: deviceLimitMessage(deviceState.active.size) }, 403);
           }
           try {
@@ -510,7 +509,8 @@ export async function start(cfg = loadConfig()) {
       }
       // ---- الأجهزة المتصلة: عرض، تعديل الحد، إيقاف/تشغيل جهاز --------------
       if (url.pathname === '/api/local/devices' && req.method === 'GET') {
-        if (!(await requireAuth(req, res))) return;
+        // (بند 1) إدارة الأجهزة للمالك بس — الكاشير/المدير 403.
+        if (!(await requireOwner(req, res))) return;
         if (!deviceState.loaded) await loadDeviceState();
         const rows = (await env.DB.prepare(`SELECT install_id, device_code, COALESCE(name,'') AS name,
             first_seen, last_seen, COALESCE(blocked,0) AS blocked
@@ -518,7 +518,8 @@ export async function start(cfg = loadConfig()) {
         return json({ ok: true, limit: deviceState.limit, active: deviceState.active.size, blocked: deviceState.blocked.size, devices: rows });
       }
       if (url.pathname === '/api/local/devices/limit' && req.method === 'POST') {
-        if (!(await requireAuth(req, res))) return;
+        // (بند 1) إدارة الأجهزة للمالك بس — الكاشير/المدير 403.
+        if (!(await requireOwner(req, res))) return;
         const chunksD = [];
         for await (const c of req) chunksD.push(c);
         let bodyD = {};
@@ -612,7 +613,8 @@ export async function start(cfg = loadConfig()) {
         return json({ ok: true, actions: rows, tail });
       }
       if (url.pathname === '/api/local/devices/rename' && req.method === 'POST') {
-        if (!(await requireAuth(req, res))) return;
+        // (بند 1) إدارة الأجهزة للمالك بس — الكاشير/المدير 403.
+        if (!(await requireOwner(req, res))) return;
         const chunksR = [];
         for await (const c of req) chunksR.push(c);
         let bodyR = {};
@@ -625,7 +627,8 @@ export async function start(cfg = loadConfig()) {
         return json({ ok: true, install_id: target, name });
       }
       if (url.pathname === '/api/local/devices/block' && req.method === 'POST') {
-        if (!(await requireAuth(req, res))) return;
+        // (بند 1) إدارة الأجهزة للمالك بس — الكاشير/المدير 403.
+        if (!(await requireOwner(req, res))) return;
         const chunksB = [];
         for await (const c of req) chunksB.push(c);
         let bodyB = {};

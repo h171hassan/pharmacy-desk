@@ -2124,7 +2124,7 @@ async function checkout(env, user, b, held = false) {
       const lim = roleLimit(st, "price_change_max_percent", user.role);
       if (lim !== null && dev > lim && !can(user, "manager")) {
         const ap = st.price_change_approval_required === "1" ? await verifyApproval(env, b.approval_pin) : null;
-        if (!ap) return err("\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0633\u0639\u0631 " + dev.toFixed(1) + "% \u064A\u062A\u062C\u0627\u0648\u0632 \u062D\u062F \u062F\u0648\u0631\u0643 (" + lim + "%) \u2014 \u064A\u062D\u062A\u0627\u062C PIN \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u062F\u064A\u0631", 403);
+        if (!ap) return err("\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0633\u0639\u0631 " + dev.toFixed(1) + "% \u064A\u062A\u062C\u0627\u0648\u0632 \u062D\u062F \u062F\u0648\u0631\u0643 (" + lim + "%) \u2014 \u064A\u062D\u062A\u0627\u062C \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u062F\u064A\u0631", 403);
       }
     }
     subtotal += qtyUnits * price;
@@ -2146,7 +2146,7 @@ async function checkout(env, user, b, held = false) {
   const discLim = roleLimit(st, "max_discount_percent", user.role);
   if (!held && manualDisc > 0 && discLim !== null && subtotal > 0 && manualDisc / subtotal * 100 > discLim && !can(user, "manager")) {
     const ap = st.discount_approval_required === "1" ? await verifyApproval(env, b.approval_pin) : null;
-    if (!ap) return err("\u0627\u0644\u062E\u0635\u0645 \u0627\u0644\u064A\u062F\u0648\u064A \u064A\u062A\u062C\u0627\u0648\u0632 \u062D\u062F \u062F\u0648\u0631\u0643 (" + discLim + "% \u0645\u0646 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629) \u2014 \u0642\u0644\u0651\u0644 \u0627\u0644\u062E\u0635\u0645 \u0623\u0648 \u0623\u062F\u062E\u0644 PIN \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u062F\u064A\u0631", 403);
+    if (!ap) return err("\u0627\u0644\u062E\u0635\u0645 \u0627\u0644\u064A\u062F\u0648\u064A \u064A\u062A\u062C\u0627\u0648\u0632 \u062D\u062F \u062F\u0648\u0631\u0643 (" + discLim + "% \u0645\u0646 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629) \u2014 \u0642\u0644\u0651\u0644 \u0627\u0644\u062E\u0635\u0645 \u0623\u0648 \u0623\u062F\u062E\u0644 \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u062F\u064A\u0631", 403);
   }
   let offerA = offerDisc, manualA = manualDisc, couponA = couponDisc, loyaltyA = loyaltyDisc;
   const rawDisc = offerA + manualA + couponA + loyaltyA;
@@ -2198,7 +2198,7 @@ async function checkout(env, user, b, held = false) {
         let approver = null;
         if (wantsOverride) approver = await verifyApprover(env, b.approval_pin || b.manager_pin, b.approval_password || b.manager_password);
         if (!approver) return errX(
-          "\u062A\u062C\u0627\u0648\u0632 \u0627\u0644\u062D\u062F \u0627\u0644\u0627\u0626\u062A\u0645\u0627\u0646\u064A \u0644\u0644\u0639\u0645\u064A\u0644" + (wantsOverride ? " \u2014 \u0645\u0648\u0627\u0641\u0642\u0629 \u0627\u0644\u0645\u062F\u064A\u0631 \u0645\u0637\u0644\u0648\u0628\u0629: PIN \u0623\u0648 \u0643\u0644\u0645\u0629 \u0645\u0631\u0648\u0631 \u0627\u0644\u0645\u062F\u064A\u0631/\u0627\u0644\u0645\u0627\u0644\u0643" : ""),
+          "\u062A\u062C\u0627\u0648\u0632 \u0627\u0644\u062D\u062F \u0627\u0644\u0627\u0626\u062A\u0645\u0627\u0646\u064A \u0644\u0644\u0639\u0645\u064A\u0644" + (wantsOverride ? " \u2014 \u0645\u0648\u0627\u0641\u0642\u0629 \u0627\u0644\u0645\u062F\u064A\u0631 \u0645\u0637\u0644\u0648\u0628\u0629: \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0623\u0648 \u0643\u0644\u0645\u0629 \u0645\u0631\u0648\u0631 \u0627\u0644\u0645\u062F\u064A\u0631/\u0627\u0644\u0645\u0627\u0644\u0643" : ""),
           wantsOverride ? 403 : 400,
           {
             code: wantsOverride ? "credit_override_invalid" : "credit_limit_exceeded",
@@ -3659,10 +3659,10 @@ async function _handlerFetch(req, env) {
     if (gate) return gate;
     if (path === "/api/login/pin" && req.method === "POST") {
       const u = await one(rawEnv, `SELECT * FROM users WHERE email=? AND active=1`, (b.email || "").trim().toLowerCase());
-      if (!u || !u.pin_hash || !await verifyPw(String(b.pin || ""), u.pin_hash)) return err("\u0627\u0644\u0628\u0631\u064A\u062F \u0623\u0648 PIN \u063A\u064A\u0631 \u0635\u062D\u064A\u062D", 401);
+      if (!u || !u.pin_hash || !await verifyPw(String(b.pin || ""), u.pin_hash)) return err("\u0627\u0644\u0628\u0631\u064A\u062F \u0623\u0648 \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u063A\u064A\u0631 \u0635\u062D\u064A\u062D", 401);
       const tenv = tenantEnv(rawEnv, u.tenant_id || 1);
       const st = await getSettings(tenv);
-      if (st.cashier_pin_enabled !== "1") return err("\u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0640PIN \u0645\u062A\u0648\u0642\u0641 \u0641\u064A \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A", 403);
+      if (st.cashier_pin_enabled !== "1") return err("\u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0640\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0645\u062A\u0648\u0642\u0641 \u0641\u064A \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A", 403);
       if (!u.is_super && (u.tenant_id || 1) !== 1) {
         const ut = await one(rawEnv, `SELECT * FROM tenants WHERE id=?`, u.tenant_id).catch(() => null);
         if (ut && !tenantState(ut).valid) return tenantLockErr(ut);
@@ -4092,7 +4092,7 @@ async function _handlerFetch(req, env) {
           const changed = ["price_box", "price_strip", "price_tablet"].some((f) => Math.abs(num(b[f]) - num(cur?.[f])) > 1e-3);
           if (changed && st.price_change_approval_required === "1" && !can(user, "manager")) {
             const ap = await verifyApprover(env, b.approval_pin, b.approval_password);
-            if (!ap) return err("\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0633\u0639\u0631 \u064A\u062D\u062A\u0627\u062C PIN \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u062F\u064A\u0631 \u062D\u0633\u0628 \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A", 403);
+            if (!ap) return err("\u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0633\u0639\u0631 \u064A\u062D\u062A\u0627\u062C \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u062F\u064A\u0631 \u062D\u0633\u0628 \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A", 403);
           }
         }
         if (!(await one(env, `SELECT id FROM ${table} WHERE id=?`, id).catch(() => null))) {
@@ -4321,7 +4321,7 @@ async function _handlerFetch(req, env) {
       const retLim = roleLimit(st, "return_max_amount", user.role);
       if (retLim !== null && retLim > 0 && total > retLim && !can(user, "manager")) {
         const ap = await verifyApprover(env, b.approval_pin, b.approval_password);
-        if (!ap) return err("\u0642\u064A\u0645\u0629 \u0627\u0644\u0645\u0631\u062A\u062C\u0639 \u062A\u062A\u062C\u0627\u0648\u0632 \u062D\u062F \u062F\u0648\u0631\u0643 (" + retLim + " \u062C) \u2014 \u064A\u062D\u062A\u0627\u062C PIN \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u062F\u064A\u0631", 403);
+        if (!ap) return err("\u0642\u064A\u0645\u0629 \u0627\u0644\u0645\u0631\u062A\u062C\u0639 \u062A\u062A\u062C\u0627\u0648\u0632 \u062D\u062F \u062F\u0648\u0631\u0643 (" + retLim + " \u062C) \u2014 \u064A\u062D\u062A\u0627\u062C \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u062F\u064A\u0631", 403);
       }
       const rmRaw = String(b.refund_method || "").toLowerCase();
       const refundMethod = ["cash", "card", "wallet", "credit"].includes(rmRaw) ? rmRaw : "cash";
@@ -4394,7 +4394,7 @@ async function _handlerFetch(req, env) {
       const lim = roleLimit(st, "cancel_invoice_max_amount", user.role);
       if (lim !== null && lim > 0 && sale.total > lim && !can(user, "manager")) {
         const ap = await verifyApprover(env, b.approval_pin, b.approval_password);
-        if (!ap) return err("\u0642\u064A\u0645\u0629 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u062A\u062A\u062C\u0627\u0648\u0632 \u062D\u062F \u0627\u0644\u0625\u0644\u063A\u0627\u0621 \u0644\u062F\u0648\u0631\u0643 (" + lim + " \u062C) \u2014 \u064A\u062D\u062A\u0627\u062C PIN \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u062F\u064A\u0631", 403);
+        if (!ap) return err("\u0642\u064A\u0645\u0629 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u062A\u062A\u062C\u0627\u0648\u0632 \u062D\u062F \u0627\u0644\u0625\u0644\u063A\u0627\u0621 \u0644\u062F\u0648\u0631\u0643 (" + lim + " \u062C) \u2014 \u064A\u062D\u062A\u0627\u062C \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u062F\u064A\u0631", 403);
       }
       const items = await all(env, `SELECT * FROM sale_items WHERE sale_id=?`, sale.id);
       for (const it of items) {
@@ -4642,7 +4642,7 @@ async function _handlerFetch(req, env) {
       const r = await run(env, `INSERT INTO users(name,email,password_hash,role,phone,branch_id,job_title,salary,commission_percent,hire_date) VALUES(?,?,?,?,?,?,?,?,?,?)`, b.name, (b.email || "").trim().toLowerCase(), await hashPw(b.password), b.role, b.phone || "", b.branch_id || user.branch_id || 1, b.job_title || "", num(b.salary), num(b.commission_percent), b.hire_date || "");
       for (const bid of b.branch_ids?.length ? b.branch_ids : [b.branch_id || 1]) await run(env, `INSERT OR IGNORE INTO user_branches(user_id,branch_id) VALUES(?,?)`, r.meta.last_row_id, bid);
       if (b.pin) {
-        if (!/^\d{4,8}$/.test(String(b.pin))) return err("PIN \u0645\u0646 4 \u0625\u0644\u0649 8 \u0623\u0631\u0642\u0627\u0645");
+        if (!/^\d{4,8}$/.test(String(b.pin))) return err("\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0645\u0646 4 \u0625\u0644\u0649 8 \u0623\u0631\u0642\u0627\u0645");
         await run(env, `UPDATE users SET pin_hash=? WHERE id=?`, await hashPw(String(b.pin)), r.meta.last_row_id);
       }
       await audit(env, user, "create_user", "users", r.meta.last_row_id, b.name);
@@ -4689,7 +4689,7 @@ async function _handlerFetch(req, env) {
       await audit(env, user, "update_user", "users", um[1], (b.name || target.name || "") + " [" + sets.map((c, i) => c.replace("=?", "") + "=" + String(vals[i])).join(", ") + "]");
       if (b.password) await run(env, `UPDATE users SET password_hash=? WHERE id=?`, await hashPw(b.password), um[1]);
       if (b.pin) {
-        if (!/^\d{4,8}$/.test(String(b.pin))) return err("PIN \u0645\u0646 4 \u0625\u0644\u0649 8 \u0623\u0631\u0642\u0627\u0645");
+        if (!/^\d{4,8}$/.test(String(b.pin))) return err("\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0645\u0646 4 \u0625\u0644\u0649 8 \u0623\u0631\u0642\u0627\u0645");
         await run(env, `UPDATE users SET pin_hash=? WHERE id=?`, await hashPw(String(b.pin)), um[1]);
         await audit(env, user, "set_user_pin", "users", um[1], "");
       }
@@ -5564,9 +5564,9 @@ async function _handlerFetch(req, env) {
       const stC = await getSettings(env);
       const pinIn = String(b.pin || "").trim();
       if (String(stC.attendance_require_pin) === "1" || pinIn !== "") {
-        if (!pinIn) return err("\u0623\u062F\u062E\u0644 \u0631\u0642\u0645 PIN \u0644\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062D\u0636\u0648\u0631", 400);
+        if (!pinIn) return err("\u0623\u062F\u062E\u0644 \u0631\u0642\u0645 \u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0644\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062D\u0636\u0648\u0631", 400);
         const urow = await one(env, `SELECT pin_hash FROM users WHERE id=?`, user.id);
-        if (!urow?.pin_hash || !await verifyPw(pinIn, urow.pin_hash)) return err("PIN \u063A\u064A\u0631 \u0635\u062D\u064A\u062D", 403);
+        if (!urow?.pin_hash || !await verifyPw(pinIn, urow.pin_hash)) return err("\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u063A\u064A\u0631 \u0635\u062D\u064A\u062D", 403);
       }
       const ex = await one(env, `SELECT * FROM attendance WHERE user_id=? AND work_date=date('now')`, user.id);
       if (!ex) {
@@ -6387,7 +6387,7 @@ async function _handlerFetch(req, env) {
       for (const r of keepSecrets) await saveSetting(env, r.key, r.value).catch(() => {
       });
       await audit(env, user, "backup_restore", "backup", bk.id, bk.period + " rows=" + restored);
-      return json2({ ok: true, restored, note: "\u062A\u0645 \u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639. \u0643\u0644\u0645\u0627\u062A \u0627\u0644\u0645\u0631\u0648\u0631 \u0648PIN \u0644\u0627 \u062A\u064F\u0633\u062A\u0639\u0627\u062F \u0645\u0646 \u0627\u0644\u0646\u0633\u062E\u0629 (\u0645\u062D\u0630\u0648\u0641\u0629 \u0645\u0646\u0647\u0627 \u0623\u0635\u0644\u064B\u0627) \u2014 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u0628\u0643\u0644\u0645\u0627\u062A\u0647\u0627 \u0643\u0645\u0627 \u0647\u064A \u0625\u0646 \u0648\u064F\u062C\u062F\u062A" });
+      return json2({ ok: true, restored, note: "\u062A\u0645 \u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639. \u0643\u0644\u0645\u0627\u062A \u0627\u0644\u0645\u0631\u0648\u0631 \u0648\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0644\u0627 \u062A\u064F\u0633\u062A\u0639\u0627\u062F \u0645\u0646 \u0627\u0644\u0646\u0633\u062E\u0629 (\u0645\u062D\u0630\u0648\u0641\u0629 \u0645\u0646\u0647\u0627 \u0623\u0635\u0644\u064B\u0627) \u2014 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u0628\u0643\u0644\u0645\u0627\u062A\u0647\u0627 \u0643\u0645\u0627 \u0647\u064A \u0625\u0646 \u0648\u064F\u062C\u062F\u062A" });
     }
     if (path === "/api/export/products.csv") {
       if (!can(user, "pharmacist")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);

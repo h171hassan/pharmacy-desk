@@ -27,3 +27,8 @@
 ملحوظة التقارير `profit_note` كانت إنجليزي جوه رد `/api/reports`. اتحولت لعربي
 يوضّح إن الرقم إجمالي على أسعار البنود والضريبة جوه السعر، وإن الرقم المحاسبي
 هو صافي الربح من دفتر الأستاذ.
+
+## 17 - band 1/4/6
+- devices owner-only
+- rx-requests unblocked locally
+- limit rejection not permanent

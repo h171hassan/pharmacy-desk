@@ -73,17 +73,46 @@ const list = await req('/api/local/devices', { cookie: sessionCookie });
 ok('قائمة الأجهزة للمالك', list.status === 200, String(list.status) + ' ' + list.text.slice(0, 120));
 ok('الحد 3', list.json?.limit === 3, String(list.json?.limit));
 ok('٤ صفوف في السجل (مفيش حذف)', (list.json?.devices || []).length === 4, String((list.json?.devices || []).length));
-ok('واحد منهم متوقف', (list.json?.devices || []).filter((d) => Number(d.blocked) === 1).length === 1);
+// (بند 6) الرفض بسبب الحد مش حجب دائم — مفيش جهاز متوقف تلقائي.
+ok('مفيش حجب تلقائي بعد الرفض', (list.json?.devices || []).filter((d) => Number(d.blocked) === 1).length === 0,
+   String((list.json?.devices || []).filter((d) => Number(d.blocked) === 1).length));
 const noAuth = await req('/api/local/devices');
 ok('القائمة محتاجة تسجيل دخول', noAuth.status === 401, String(noAuth.status));
+
+// ---- (بند 1) إدارة الأجهزة للمالك بس ----
+const mkUser = async (role, email) => {
+  await fetch(`${base}/api/users`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: sessionCookie },
+    body: JSON.stringify({ name: role, email, password: 'secret1234', role }),
+  });
+};
+await mkUser('cashier', 'cashier@dev.local');
+await mkUser('manager', 'manager@dev.local');
+const loginAs = async (email) => {
+  const r = await fetch(`${base}/api/login`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password: 'secret1234' }),
+  });
+  return (r.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
+};
+const cashierCookie = await loginAs('cashier@dev.local');
+const managerCookie = await loginAs('manager@dev.local');
+const cashierList = await req('/api/local/devices', { cookie: cashierCookie });
+ok('الكاشير ممنوع من قائمة الأجهزة (403)', cashierList.status === 403, String(cashierList.status));
+const managerList = await req('/api/local/devices', { cookie: managerCookie });
+ok('المدير ممنوع من قائمة الأجهزة (403)', managerList.status === 403, String(managerList.status));
+const cashierLimit = await req('/api/local/devices/limit', { cookie: cashierCookie, method: 'POST', body: { limit: 50 } });
+ok('الكاشير ممنوع يرفع الحد (403)', cashierLimit.status === 403, String(cashierLimit.status));
+const cashierBlock = await req('/api/local/devices/block', { cookie: cashierCookie, method: 'POST', body: { install_id: 'INS-B', blocked: true } });
+ok('الكاشير ممنوع يحجب جهاز (403)', cashierBlock.status === 403, String(cashierBlock.status));
 
 // ---- زوّد الحد لـ5 ثم افتح الجهاز الرابع ----
 const raise = await req('/api/local/devices/limit', { cookie: sessionCookie, method: 'POST', body: { limit: 5 } });
 ok('زوّدنا الحد لـ5', raise.status === 200 && raise.json?.limit === 5, raise.text.slice(0, 120));
-const unblock = await req('/api/local/devices/block', { cookie: sessionCookie, method: 'POST', body: { install_id: 'INS-D', blocked: false } });
-ok('الجهاز الرابع اتفتح', unblock.status === 200 && unblock.json?.active === 4, unblock.text.slice(0, 120));
+// (بند 6) رفع الحد لوحده كفاية — من غير أي فك حجب يدوي.
 const fourthNow = await req('/api/license/status', { device: 'INS-D' });
-ok('الجهاز الرابع بقى شغال', fourthNow.status === 200, String(fourthNow.status));
+ok('الجهاز المرفوض دخل بعد رفع الحد', fourthNow.status === 200, String(fourthNow.status));
 
 // ---- خفض الحد مابيشيلش أجهزة موجودة، بس بيمنع الجديد ----
 const lower = await req('/api/local/devices/limit', { cookie: sessionCookie, method: 'POST', body: { limit: 2 } });
