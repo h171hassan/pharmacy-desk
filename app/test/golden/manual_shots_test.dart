@@ -610,11 +610,41 @@ void main() {
           expiresAt: '2027-01-09',
           activations: 1,
         ),
-        version: '1.0.8 (8)',
+        version: '1.1.0 (9)',
         installId: 'INS-7F3C-2026-9A21-4E8B-0D6C',
         deviceCode: 'DC1-ZYJ6-PN07-R9Z3-N9XQ',
       ),
       '15_license_trial',
+    );
+  });
+
+  testWidgets('٢٣ — الترخيص: مفتاح شهري مدفوع (الخطة والانتهاء والأيام)', (tester) async {
+    await shoot(
+      tester,
+      LicenseStatusScreen(
+        user: const SessionUser(
+          id: 1,
+          name: 'حسن',
+          email: 'owner@nour.local',
+          role: 'owner',
+          pharmacyName: 'صيدلية النور',
+          branchId: 1,
+          branchList: [(id: 1, name: 'الفرع الرئيسي')],
+        ),
+        license: LicenseStatus(
+          raw: const {},
+          valid: true,
+          plan: 'monthly',
+          clientName: 'صيدلية النور',
+          daysLeft: 31,
+          expiresAt: '2027-01-26',
+          activations: 1,
+        ),
+        version: '1.1.0 (9)',
+        installId: 'INS-7F3C-2026-9A21-4E8B-0D6C',
+        deviceCode: 'DC1-ZYJ6-PN07-R9Z3-N9XQ',
+      ),
+      '23_license_monthly',
     );
   });
 
