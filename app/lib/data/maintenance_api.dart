@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../app/i18n.dart';
+
 /// خطأ من مسارات الصيانة — الرسالة جاهزة للعرض بالعربي.
 class MaintenanceException implements Exception {
   MaintenanceException(this.message, {this.code = '', this.retryAfter = 0, this.status = 0});
@@ -47,7 +49,7 @@ class MaintenanceApi {
               .post(uri, headers: headers, body: jsonEncode(body ?? <String, dynamic>{}))
               .timeout(const Duration(seconds: 20));
     } catch (e) {
-      throw MaintenanceException('مش قادر أوصل للسيرفر — اتأكد إنه شغال وإن الجهازين على نفس الشبكة');
+      throw MaintenanceException(tr('مش قادر أوصل للسيرفر — اتأكد إنه شغال وإن الجهازين على نفس الشبكة'));
     }
     Map<String, dynamic> data = <String, dynamic>{};
     if (res.body.isNotEmpty) {
@@ -63,7 +65,7 @@ class MaintenanceApi {
     throw MaintenanceException(
       (data['error'] as String?)?.trim().isNotEmpty == true
           ? data['error'] as String
-          : 'حصل خطأ في السيرفر (${res.statusCode})',
+          : trf('حصل خطأ في السيرفر ({code})', {'code': res.statusCode}),
       code: (data['code'] as String?) ?? '',
       retryAfter: (data['retry_after'] as num?)?.toInt() ?? 0,
       status: res.statusCode,

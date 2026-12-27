@@ -62,6 +62,9 @@ const Map<String, String> kEnglishStrings = {
   'عنوان السيرفر غير صحيح. اكتبه زي 192.168.1.10:8787':
       'Invalid server address. Type it like 192.168.1.10:8787',
   'اكتب عنوان السيرفر الأول': 'Type the server address first',
+  'مش قادر أوصل للسيرفر — اتأكد إنه شغال وإن الجهازين على نفس الشبكة':
+      'Cannot reach the server — check that it is running and both devices are on the same network',
+  'حصل خطأ في السيرفر ({code})': 'Server error ({code})',
   // ===== حساب الصيانة ولوحة الصيانة =====
   'دخول الصيانة':
       'Maintenance login',
