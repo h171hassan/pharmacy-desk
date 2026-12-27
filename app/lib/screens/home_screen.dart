@@ -673,7 +673,7 @@ class HomeScreen extends StatelessWidget {
           _row(tr('الانتهاء'), lic?.expiryLabel ?? '—'),
           _row(
             tr('اسم الجهاز'),
-            settings.deviceName.isEmpty ? tr('غير محدد') : settings.deviceName,
+            settings.deviceDisplayName,
           ),
         ],
       ),

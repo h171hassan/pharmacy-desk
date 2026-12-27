@@ -11,6 +11,13 @@ import 'local_db.dart';
 import 'models.dart';
 
 /// إعدادات التطبيق المخزنة على الجهاز (تفعيل + جلسة + عنوان السيرفر).
+/// الاسم الافتراضي للجهاز حسب نوع النظام — بيُستخدم للعرض وللإرسال للسيرفر.
+String defaultDeviceName() {
+  if (Platform.isAndroid) return tr('جهاز أندرويد');
+  if (Platform.isIOS) return tr('جهاز آيفون');
+  return tr('جهاز ويندوز');
+}
+
 class AppSettings {
   AppSettings({
     required this.installId,
@@ -43,6 +50,14 @@ class AppSettings {
   String serverUrl;
   String tenantSlug;
   String deviceName;
+
+  /// (عيب من اللقطات) كارت الترخيص كان لسه بيقول «غير محدد» على جهاز اتثبت
+  /// قبل ما نحط الاسم الافتراضي. الحساب هنا بيضمن إن العرض دايمًا فيه اسم،
+  /// حتى لو القيمة المحفوظة فاضية.
+  String get deviceDisplayName {
+    final v = deviceName.trim();
+    return v.isNotEmpty ? v : defaultDeviceName();
+  }
 
   /// وضع الجهاز: 'main' = جهاز السيرفر (اللي بيفعّل النسخة)، 'sub' = جهاز فرعي
   /// بيتصل بالسيرفر وبياخد الترخيص منه، '' = لسه ما اتحددش (أول تشغيل).
@@ -155,9 +170,7 @@ class AppSettings {
     // فاضية للأبد، والمستخدم يقدر يغيّره من شاشة الأجهزة.
     var deviceName = p.getString(_kDeviceName) ?? '';
     if (deviceName.trim().isEmpty) {
-      deviceName = Platform.isAndroid
-          ? tr('جهاز أندرويد')
-          : (Platform.isIOS ? tr('جهاز آيفون') : tr('جهاز ويندوز'));
+      deviceName = defaultDeviceName();
       await p.setString(_kDeviceName, deviceName);
     }
     return AppSettings(

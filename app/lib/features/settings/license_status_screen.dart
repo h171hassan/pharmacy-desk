@@ -263,7 +263,11 @@ class _LicenseStatusScreenState extends State<LicenseStatusScreen> {
           ? '—'
           : user.branchList.where((b) => b.id == user.branchId).map((b) => b.name).join()),
       (tr('إصدار التطبيق'), widget.version),
-    ];
+    ]
+        // (عيب من اللقطات) الصفوف الفاضية كانت بتتعرض بشرطة «—» —
+        // الأفضل تتشال خالص لحد ما يبقى ليها قيمة.
+        .where((r) => r.$2.trim().isNotEmpty && r.$2.trim() != '—')
+        .toList();
     return Scaffold(
       appBar: AppBar(title: Text(tr('التفعيل والدخول'))),
       body: ListView(

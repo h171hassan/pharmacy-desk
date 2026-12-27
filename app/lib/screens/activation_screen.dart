@@ -125,7 +125,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
       builder: (ctx) => _DiagnosticsDialog(
         serverUrl: _server.text.trim(),
         slug: _target == LicenseTarget.pharmacy ? (_selected?.slug ?? '') : '',
-        deviceName: _device.text.trim(),
+        deviceName: _device.text.trim().isEmpty ? defaultDeviceName() : _device.text.trim(),
         installId: widget.settings.installId,
         keyLength: LicenseKeyParser.normalize(_key.text).length,
         hasLicense: widget.settings.licenseJson != null,
@@ -163,7 +163,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
       try {
         await widget.onOwnerContinue(
           serverUrl: _server.text.trim(),
-          deviceName: _device.text.trim(),
+          deviceName: _device.text.trim().isEmpty ? defaultDeviceName() : _device.text.trim(),
         );
         // لو الشاشة لسه موجودة (النداء مرجّعش تنقّل) بنفكّ الزرار بدل ما يفضل لافف.
         if (mounted) setState(() => _busy = false);
@@ -206,7 +206,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
     try {
       final lic = await widget.onActivate(
         licenseKey: _key.text,
-        deviceName: _device.text.trim(),
+        deviceName: _device.text.trim().isEmpty ? defaultDeviceName() : _device.text.trim(),
         serverUrl: _server.text,
         tenantSlug: slug,
         ownerLicense: _target == LicenseTarget.owner,
