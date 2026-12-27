@@ -490,13 +490,15 @@ class _MaintenanceDashboardScreenState extends State<MaintenanceDashboardScreen>
     final lic = (d['license'] as Map?) ?? const {};
     if (lic['locked'] == true) {
       final trialLeft = lic['trial_days_left'];
-      if (trialLeft != null && (trialLeft as num) > 0) return tr('مفتوح — التجربة لسه شغالة');
+      if (trialLeft != null && (trialLeft as num) > 0) {
+        return trf('الجهاز على التجربة — باقي {days} يوم', {'days': trialLeft});
+      }
       return tr('مقفول — التجربة انتهت ومفيش مفتاح');
     }
-    if (lic['licensed'] == true) return tr('مفعّل بمفتاح');
+    if (lic['licensed'] == true) return tr('الترخيص مفعّل');
     final trialLeft = lic['trial_days_left'];
     if (trialLeft != null) {
-      return trf('تجربة — باقي {days} يوم', {'days': trialLeft});
+      return trf('الجهاز على التجربة — باقي {days} يوم', {'days': trialLeft});
     }
     return tr('مفتوح بدون مفتاح');
   }

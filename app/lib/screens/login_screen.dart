@@ -142,7 +142,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   runSpacing: 8,
                   alignment: WrapAlignment.center,
                   children: [
-                    InfoPill(text: lic.statusLabel, icon: Icons.verified_rounded),
+                    InfoPill(text: lic.stateBadge, icon: Icons.verified_rounded),
                     InfoPill(
                       text: trf('خطة: {plan}', {'plan': lic.planLabel}),
                       icon: Icons.workspace_premium_outlined,
@@ -271,7 +271,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Text(
                 _ownerMode
                     ? tr('دخول المالك العام — من غير تفعيل جهاز')
-                    : trf('الجهاز مفعّل · {name}', {'name': lic?.clientName ?? ''}),
+                    : (lic?.stateLine ?? tr('الترخيص غير مفعّل')),
                 style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
           ],
         ),

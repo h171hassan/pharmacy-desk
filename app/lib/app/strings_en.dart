@@ -2430,4 +2430,13 @@ const Map<String, String> kEnglishStrings = {
   'تجربة — باقي {days} يوم': 'Trial — {days} days left',
   'مفتوح بدون مفتاح': 'Open without a key',
   'مقفول — التجربة انتهت': 'Locked — the trial ended',
+  'تجربة': 'Trial',
+  'التجربة انتهت': 'Trial ended',
+  'التجربة انتهت — محتاج مفتاح تفعيل': 'Trial ended — an activation key is required',
+  'الترخيص منتهي — محتاج مفتاح تجديد': 'License expired — a renewal key is required',
+  'الجهاز محتاج تفعيل': 'This device needs activation',
+  'الترخيص غير مفعّل': 'License not activated',
+  'الجهاز على التجربة — باقي {days} يوم': 'Device is on trial — {days} days left',
+  'الترخيص مفعّل': 'License activated',
+  'الترخيص مفعّل · {name}': 'License activated · {name}',
 };

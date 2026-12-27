@@ -195,6 +195,35 @@ class LicenseStatus {
     return tr('مفعّل');
   }
 
+  /// شارة الحالة المختصرة: «تجربة» / «مفعّل» / «التجربة انتهت».
+  String get stateBadge {
+    final trialPlan = plan.toLowerCase() == 'trial';
+    if (trialEnded || (expired && trialPlan)) return tr('التجربة انتهت');
+    if (!valid) {
+      if (expired) return tr('منتهي');
+      if (deviceActivationRequired) return tr('محتاج تفعيل الجهاز');
+      return tr('غير مفعّل');
+    }
+    return trialPlan ? tr('تجربة') : tr('مفعّل');
+  }
+
+  /// السطر التحتاني اللي بيشرح الحالة بنفس المصطلح في كل الشاشات.
+  String get stateLine {
+    final trialPlan = plan.toLowerCase() == 'trial';
+    if (trialEnded || (expired && trialPlan)) {
+      return tr('التجربة انتهت — محتاج مفتاح تفعيل');
+    }
+    if (!valid) {
+      if (expired) return tr('الترخيص منتهي — محتاج مفتاح تجديد');
+      if (deviceActivationRequired) return tr('الجهاز محتاج تفعيل');
+      return tr('الترخيص غير مفعّل');
+    }
+    if (trialPlan) {
+      return trf('الجهاز على التجربة — باقي {days} يوم', {'days': daysLeft ?? 0});
+    }
+    return clientName.isEmpty ? tr('الترخيص مفعّل') : trf('الترخيص مفعّل · {name}', {'name': clientName});
+  }
+
   static bool _b(Object? v) => v == true || v == 1 || v == '1' || v == 'true';
   static String _s(Object? v) => v == null ? '' : v.toString();
   static int? _i(Object? v) {
