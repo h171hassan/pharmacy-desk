@@ -204,9 +204,13 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
             mainAxisSize: MainAxisSize.min,
             textDirection: TextDirection.ltr,
             children: [
-              Text(bidiLtr(_from)),
+              Flexible(
+                  child: Text(bidiLtr(_from),
+                      softWrap: false, overflow: TextOverflow.ellipsis)),
               Text(' ${tr('إلى')} '),
-              Text(bidiLtr(_to)),
+              Flexible(
+                  child: Text(bidiLtr(_to),
+                      softWrap: false, overflow: TextOverflow.ellipsis)),
             ],
           ),
           onPressed: _pickRange,
