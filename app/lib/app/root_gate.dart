@@ -222,6 +222,13 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   /// أول تشغيل: بنسأل «الجهاز ده إيه؟» قبل أي حاجة تانية.
   Future<void> _chooseRole(String role) async {
     await _settings.saveDeviceRole(role);
+    // التليفون مايشغّلش سيرفر: لو اختار «رئيسي» على الموبايل، بنوديه على شاشة
+    // عنوان السيرفر على طول بدل ما يدوّر على سيرفر مش موجود.
+    if (role == 'main' && (Platform.isAndroid || Platform.isIOS)) {
+      if (!mounted) return;
+      setState(() => _stage = _Stage.connect);
+      return;
+    }
     await _checkLicense();
   }
 

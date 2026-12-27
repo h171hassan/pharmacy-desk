@@ -2439,4 +2439,6 @@ const Map<String, String> kEnglishStrings = {
   'الجهاز على التجربة — باقي {days} يوم': 'Device is on trial — {days} days left',
   'الترخيص مفعّل': 'License activated',
   'الترخيص مفعّل · {name}': 'License activated · {name}',
+  'السيرفر لازم يكون جهاز الويندوز اللي عليه PharmaDesk — التليفون مايشغّلش سيرفر. اختار ده بس لو انت على جهاز السيرفر.': 'The server must be the Windows PC running PharmaDesk — a phone cannot host the server. Pick this only on the server machine.',
+  'أو اكتب عنوان جهاز الكاشير': 'Or type the cashier machine address',
 };

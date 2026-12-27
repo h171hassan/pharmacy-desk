@@ -197,7 +197,19 @@ class _LocalConnectScreenState extends State<LocalConnectScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(tr('عنوان جهاز الكاشير'),
+                  // (UX) البحث على الشبكة أول حاجة وأوضح زرار — أسهل بكتير
+                  // من إن العميل يكتب IP بنفسه.
+                  FilledButton.icon(
+                    key: const ValueKey('connect-discover'),
+                    onPressed: _busy || _discovering ? null : _discover,
+                    icon: _discovering
+                        ? const SizedBox(
+                            width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.wifi_find_outlined, size: 18),
+                    label: Text(_discovering ? tr('بيدوّر…') : tr('ابحث على الشبكة')),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(tr('أو اكتب عنوان جهاز الكاشير'),
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 8),
                   TextField(
@@ -232,29 +244,12 @@ class _LocalConnectScreenState extends State<LocalConnectScreen> {
                         )),
                   ],
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _busy || _discovering ? null : _discover,
-                          icon: _discovering
-                              ? const SizedBox(
-                                  width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Icon(Icons.wifi_find_outlined, size: 18),
-                          label: Text(_discovering ? tr('بيدوّر…') : tr('ابحث على الشبكة')),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: _busy ? null : _connect,
-                          child: _busy
-                              ? const SizedBox(
-                                  width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                              : Text(tr('اتصال')),
-                        ),
-                      ),
-                    ],
+                  FilledButton(
+                    onPressed: _busy ? null : _connect,
+                    child: _busy
+                        ? const SizedBox(
+                            width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(tr('اتصال')),
                   ),
                   if (_found != null) ...[
                     const SizedBox(height: 10),

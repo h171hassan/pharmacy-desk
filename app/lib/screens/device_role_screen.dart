@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../app/i18n.dart';
@@ -62,7 +64,10 @@ class DeviceRoleScreen extends StatelessWidget {
                     key: const ValueKey('role-main'),
                     icon: Icons.dns_rounded,
                     title: tr('جهاز رئيسي (السيرفر)'),
-                    body: tr('عليه بيانات الصيدلية، وهو اللي بيتفعّل بكود الاشتراك والمفتاح. الأجهزة التانية بتتصل بيه.'),
+                    body: (Platform.isAndroid || Platform.isIOS)
+                        // (عيب UX) التليفون مايشغّلش سيرفر — لازم الكلام يبقى صريح.
+                        ? tr('السيرفر لازم يكون جهاز الويندوز اللي عليه PharmaDesk — التليفون مايشغّلش سيرفر. اختار ده بس لو انت على جهاز السيرفر.')
+                        : tr('عليه بيانات الصيدلية، وهو اللي بيتفعّل بكود الاشتراك والمفتاح. الأجهزة التانية بتتصل بيه.'),
                     selected: current == 'main',
                     onTap: () => onPick('main'),
                   ),
