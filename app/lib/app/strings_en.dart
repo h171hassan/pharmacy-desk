@@ -659,7 +659,6 @@ const Map<String, String> kEnglishStrings = {
       '{name}: no stock in your branch — pull products or check the batches',
   'مفيش سجل حضور النهاردة': 'No attendance recorded today',
   'معرّف التثبيت على الجهاز': 'Install ID on this device',
-  'نسخ': 'Copy',
   'اتنسخ معرّف التثبيت': 'Install ID copied',
   'النسخة المحلية بتشتغل بحساب الصيدلية': 'The local edition runs on the pharmacy account',
   'مفيش واجهة منصة هنا. سجّل الخروج وادخل بحساب الصيدلية اللي اتعمل وقت الإعداد.':
