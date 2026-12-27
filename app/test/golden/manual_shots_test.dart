@@ -597,8 +597,9 @@ void main() {
           expiresAt: '2027-01-09',
           activations: 1,
         ),
-        version: '1.0.7 (7)',
+        version: '1.0.8 (8)',
         installId: 'INS-7F3C-2026-9A21-4E8B-0D6C',
+        deviceCode: 'DC1-ZYJ6-PN07-R9Z3-N9XQ',
       ),
       '15_license_trial',
     );

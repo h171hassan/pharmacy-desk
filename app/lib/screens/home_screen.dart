@@ -704,6 +704,7 @@ class HomeScreen extends StatelessWidget {
                 license: license,
                 version: versionLabel,
                 installId: installId,
+                deviceCode: license?.raw['device_code']?.toString() ?? '',
               ),
             ),
           );

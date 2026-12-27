@@ -70,7 +70,7 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.0.7';
+export const VERSION = '1.0.8';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -103,6 +103,13 @@ export function migrateDatabase(cfg) {
       db.exec('ALTER TABLE products ADD COLUMN row_version INTEGER DEFAULT 1');
       console.log('migrated: products.row_version');
     }
+    // خريطة معرّف التثبيت (INS) → كود الجهاز (DC1): العميل بيبعت الـINS في
+    // هيدر x-device-id، وبكده نقدر نولّد مفتاح من أي واحد فيهم.
+    db.exec(`CREATE TABLE IF NOT EXISTS install_devices(
+      install_id TEXT PRIMARY KEY,
+      device_code TEXT NOT NULL,
+      first_seen TEXT DEFAULT CURRENT_TIMESTAMP,
+      last_seen TEXT DEFAULT CURRENT_TIMESTAMP)`);
     // النسخة المحلية مالهاش «مالك عام»: أي مستخدم متسجل is_super=1 (من إصدار
     // قديم من الإعداد) بيتحوّل مالك صيدلية عادي، وإلا الواجهة ترفض دخوله.
     const fixed = db.prepare('UPDATE users SET is_super=0 WHERE COALESCE(is_super,0)<>0').run();
@@ -357,6 +364,8 @@ export async function start(cfg = loadConfig()) {
             // كود الصيدلية الحقيقي (اللي الفواتير والباركود بيستخدموه) — مش كود ثابت.
             code: tenantCode,
             pharmacy_code: tenantCode,
+            // كود الجهاز نفسه اللي أداة التوليد بتاخده — يتعرض جنب معرّف التثبيت.
+            device_code: st.device_code,
             local: st,
           },
         });
@@ -369,6 +378,24 @@ export async function start(cfg = loadConfig()) {
       if (BLOCKED.some((re) => re.test(url.pathname))) {
         res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
         return res.end(JSON.stringify({ ok: false, code: 'not_in_local_edition', error: 'المسار ده مش موجود في النسخة المحلية' }));
+      }
+      // سجّل معرّف التثبيت اللي الجهاز بيبعته مع كل طلب، واربطه بكود الجهاز.
+      const devHdr = String(req.headers['x-device-id'] || '').trim();
+      if (devHdr && devHdr.length <= 64) {
+        try {
+          await env.DB.prepare(`INSERT INTO install_devices(install_id,device_code) VALUES(?,?)
+            ON CONFLICT(install_id) DO UPDATE SET device_code=excluded.device_code, last_seen=CURRENT_TIMESTAMP`)
+            .bind(devHdr, deviceCodeFromFingerprint(fingerprint)).run();
+        } catch {}
+      }
+      // تحويل معرّف التثبيت (INS) لكود الجهاز (DC1) — عشان توليد المفتاح
+      // يقبل أي واحد فيهم من غير ما نطلب من العميل يبعت الاتنين.
+      const insM = url.pathname.match(/^\/api\/local\/license\/install\/(.+)$/);
+      if (insM && req.method === 'GET') {
+        const ins = decodeURIComponent(insM[1]).trim();
+        const row = await env.DB.prepare('SELECT device_code FROM install_devices WHERE install_id=?').bind(ins).first().catch(() => null);
+        if (!row) return json({ ok: false, error: 'معرّف التثبيت ده لسه ما اتصلش بالسيرفر — افتح البرنامج على الجهاز مرة واحدة وابعت كود الجهاز (DC1) بدلًا منه' }, 404);
+        return json({ ok: true, install_id: ins, device_code: row.device_code });
       }
       // --- مسارات محلية بسيطة مش موجودة في حزمة السحابة -------------------
       // الحضور: تسجيل دخول/خروج الموظف وقائمة اليوم.

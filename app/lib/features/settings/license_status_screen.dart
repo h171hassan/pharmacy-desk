@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../app/bidi.dart';
 import '../../app/i18n.dart';
 
 import '../../app/theme.dart';
@@ -14,6 +15,7 @@ class LicenseStatusScreen extends StatelessWidget {
     required this.license,
     required this.version,
     this.installId = '',
+    this.deviceCode = '',
   });
 
   final SessionUser user;
@@ -22,6 +24,9 @@ class LicenseStatusScreen extends StatelessWidget {
 
   /// معرّف التثبيت على الجهاز ده — بيتقال للمالك لو احتاج يدعمه.
   final String installId;
+
+  /// كود الجهاز (DC1-…) اللي أداة توليد المفاتيح بتاخده — ده اللي يتبعت للمالك.
+  final String deviceCode;
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +87,43 @@ class LicenseStatusScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (deviceCode.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            PharmCard(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(tr('كود الجهاز (ده اللي يتبعت للمالك)'),
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                      ),
+                      IconButton(
+                        tooltip: tr('نسخ كود الجهاز'),
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: deviceCode));
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(tr('اتنسخ كود الجهاز'))),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                      ),
+                    ],
+                  ),
+                  SelectableText(bidiLtr(deviceCode),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                  const SizedBox(height: 4),
+                  Text(tr('ابعت الكود ده للمالك عشان يولّد مفتاح التفعيل — معرّف التثبيت تحت للسجل بس.'),
+                      style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
+                ],
+              ),
+            ),
+          ],
           if (installId.isNotEmpty) ...[
             const SizedBox(height: 12),
             PharmCard(

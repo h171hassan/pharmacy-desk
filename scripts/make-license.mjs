@@ -51,9 +51,27 @@ function hashFromDeviceCode(text) {
 }
 
 const deviceCodeArg = arg('device-code');
+const installIdArg = arg('install-id');
+const serverArg = arg('server');
 const fpArg = arg('fingerprint');
 let devHash;
-if (deviceCodeArg) {
+if (installIdArg) {
+  // معرّف التثبيت (INS) مش مشتق من بصمة الجهاز، فمحتاجين السيرفر يحوّله
+  // لكود الجهاز (DC1) من الخريطة اللي بناها من طلبات الأجهزة.
+  if (!serverArg) {
+    console.error('معرّف التثبيت (INS) مش بيتحول لوحده. هات كود الجهاز (DC1-…) من شاشة الترخيص/القفل،');
+    console.error('أو مرّر --server http://<عنوان السيرفر>:8787 عشان السكربت يجيب الكود من السيرفر.');
+    process.exit(2);
+  }
+  const res = await fetch(`${serverArg.replace(/\/$/, '')}/api/local/license/install/${encodeURIComponent(installIdArg)}`);
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body?.device_code) {
+    console.error('السيرفر مش عارف معرّف التثبيت ده:', body?.error || res.status);
+    process.exit(2);
+  }
+  devHash = hashFromDeviceCode(body.device_code);
+  if (!devHash) { console.error('السيرفر رجّع كود جهاز مش مظبوط:', body.device_code); process.exit(2); }
+} else if (deviceCodeArg) {
   devHash = hashFromDeviceCode(deviceCodeArg);
   if (!devHash) {
     console.error('كود الجهاز مش مظبوط. الصيغة: DC1-XXXX-XXXX-XXXX-XXXX (١٦ حرف).');
@@ -62,7 +80,7 @@ if (deviceCodeArg) {
 } else if (fpArg) {
   devHash = deviceHash(fpArg);
 } else {
-  console.error('محتاج --device-code DC1-XXXX-XXXX-XXXX-XXXX (اللي على شاشة القفل) أو --fingerprint للنص الخام.');
+  console.error('محتاج --device-code DC1-XXXX-XXXX-XXXX-XXXX (اللي على شاشة القفل/الترخيص)، أو --install-id INS-… مع --server، أو --fingerprint للنص الخام.');
   process.exit(2);
 }
 const serial = Number(arg('serial') || 1);
