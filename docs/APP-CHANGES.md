@@ -69,3 +69,11 @@
   مابيتغيّرش بالسحب.)
 - **الإجماليات**: قائمة الفواتير وإجماليها بتتقرا من القاعدة المحلية، فبعد
   السحب بتبقى شاملة كل الأجهزة.
+
+## v1.1.0 — شاشات الترخيص بمدة (PHL2)
+- **شاشة القفل** (`lib/screens/local_lock_screen.dart`): بعد كارت كود الجهاز بقى فيه قسم «اختار مدة الترخيص» — ٥ كروت (`ValueKey('lock-plan-M')` … `lock-plan-P`) بالاسم والسعر والأيام. اختيار كارت بينادي `GET /api/local/license/request?plan=<code>` وبيعرض كارت «كود الطلب» (`ValueKey('lock-request-code')`) بزرار نسخ (`lock-copy-request`) ونص «ابعت الكود ده للمالك…». الخطط بتيجي من `GET /api/local/license/plans` وفيها قائمة افتراضية لو السيرفر مش راد.
+- **شاشة الترخيص** (`lib/features/settings/license_status_screen.dart`): بتعرض الخطة وتاريخ الانتهاء مع الأيام المتبقية عن طريق `LicenseStatus.expiryLabel`، جنب DC1 وINS.
+- **الموديل** (`lib/data/models.dart`): `planLabel` بيفهم `quarterly` / `half_yearly` / `perpetual` / `local`.
+- **عميل الـAPI** (`lib/data/api_client.dart` → `localLicenseStatus`): الخطة والانتهاء والأيام بتتاخد من المفتاح، و`expired` بيتحدد لما المفتاح موجود ومنتهي.
+- **الترجمة**: كل نص جديد له مدخل في `lib/app/strings_en.dart` (اختبار التغطية بيرفض غير كده).
+- **النسخة**: `1.1.0+9`.
