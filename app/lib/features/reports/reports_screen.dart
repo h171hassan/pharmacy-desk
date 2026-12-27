@@ -197,7 +197,8 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           ),
         ActionChip(
           avatar: const Icon(Icons.date_range, size: 18),
-          label: Text(dateRange(_from, _to)),
+          // اتجاه LTR مقصود: التواريخ والفاصل لازم يفضلوا بالترتيب ده في واجهة عربي.
+          label: Text(dateRange(_from, _to), textDirection: TextDirection.ltr),
           onPressed: _pickRange,
         ),
       ],

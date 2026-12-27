@@ -205,10 +205,7 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       enabled: !_busy,
                       obscureText: true,
                       textDirection: TextDirection.ltr,
-                      decoration: InputDecoration(
-                        hintText: '••••••••',
-                        errorText: _passwordError,
-                      ),
+                      decoration: InputDecoration(errorText: _passwordError),
                     ),
                     const SizedBox(height: 6),
                     FieldLabel(tr('تليفون الصيدلية (اختياري)')),
