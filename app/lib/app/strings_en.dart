@@ -2420,4 +2420,8 @@ const Map<String, String> kEnglishStrings = {
   'جهاز أندرويد': 'Android device',
   'جهاز ويندوز': 'Windows PC',
   'جهاز آيفون': 'iPhone',
+  'ربح البيع (في لوحة التحكم): سعر البنود ناقص التكلفة، والضريبة جوه السعر، وقبل أي خصم أو مصروف.': 'Sales margin (dashboard): item price minus cost, tax still inside the price, before any discount or expense.',
+  'مجمل الربح (الكارت اللي فوق): نفس البيع لكن بعد خصومات الفواتير، وقبل المصروفات.': 'Gross profit (the card above): the same sales after invoice discounts, before expenses.',
+  'صافي الربح: بعد كل المصروفات وتكلفة البضاعة المسجلة في دفتر الأستاذ.': 'Net profit: after all expenses and the cost of goods recorded in the ledger.',
+  'عشان كده الأرقام مش بتتساوى: الفرق بين الأول والتاني هو خصومات الفواتير، والفرق بين التاني والتالت هو المصروفات وتكلفة البضاعة. الأول لتقييم التسعير، والتاني للربح التشغيلي، والتالت للحساب المحاسبي.': 'That is why the figures differ: the gap between the first and second is invoice discounts, and between the second and third it is expenses and cost of goods. The first prices the items, the second tracks operating profit, the third is the accounting figure.',
 };

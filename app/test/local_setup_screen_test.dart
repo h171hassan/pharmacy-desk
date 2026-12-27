@@ -51,7 +51,7 @@ void main() {
 
     await tester.enterText(find.byKey(const ValueKey('setup-pharmacy')), 'صيدلية النور');
     await tester.enterText(find.byKey(const ValueKey('setup-email')), 'owner@nour.co');
-    await tester.enterText(find.byKey(const ValueKey('setup-password')), 'secret123');
+    await tester.enterText(find.byKey(const ValueKey('setup-password')), 'secret1234');
     // الشاشة طويلة (٦ حقول بعناوين فوقها) — لازم ننزّل للزرار قبل الدوس عليه.
     await tester.ensureVisible(find.byKey(const ValueKey('setup-submit')));
     await tester.pumpAndSettle();

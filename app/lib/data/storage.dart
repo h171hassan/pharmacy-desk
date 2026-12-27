@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../app/app_config.dart';
+import '../app/i18n.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -155,8 +156,8 @@ class AppSettings {
     var deviceName = p.getString(_kDeviceName) ?? '';
     if (deviceName.trim().isEmpty) {
       deviceName = Platform.isAndroid
-          ? 'جهاز أندرويد'
-          : (Platform.isIOS ? 'جهاز آيفون' : 'جهاز ويندوز');
+          ? tr('جهاز أندرويد')
+          : (Platform.isIOS ? tr('جهاز آيفون') : tr('جهاز ويندوز'));
       await p.setString(_kDeviceName, deviceName);
     }
     return AppSettings(

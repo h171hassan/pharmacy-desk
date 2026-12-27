@@ -216,16 +216,21 @@ void main() {
     expect(cashier, isNot(contains('طلبات أونلاين والتوصيل')));
     expect(cashier, isNot(contains('الشكاوى والتواصل')));
     expect(cashier, isNot(contains('الفروع المركزية')));
-    // الروشتات اتشالت من القائمة كلها: مسارها سحابي ومقفول محليًا، فكانت
-    // بتفتح على «مسار مش موجود».
+    // (بند ٨) الروشتات رجعت للقائمة: السيرفر المحلي فيه /api/rx-requests،
+    // والكاشير مش من حقه يشوفها (الصيدلي وأعلى).
     expect(cashier, isNot(contains('الروشتات')));
+    expect(cashier, isNot(contains('أوامر الشراء')));
     // الكاشير مايشوفش أرقام تقارير المدير.
     expect(cashier, isNot(contains('التقارير والجرد')));
 
+    expect(HomeScreen.moduleTitlesFor('pharmacist'), contains('الروشتات'));
     for (final role in ['pharmacist', 'manager', 'owner']) {
       final titles = HomeScreen.moduleTitlesFor(role);
-      expect(titles, isNot(contains('الروشتات')));
+      expect(titles, contains('الروشتات'));
       expect(titles, isNot(contains('طلبات أونلاين والتوصيل')));
+    }
+    for (final role in ['manager', 'owner']) {
+      expect(HomeScreen.moduleTitlesFor(role), contains('أوامر الشراء'));
     }
     expect(HomeScreen.moduleTitlesFor('manager'), contains('التقارير والجرد'));
     expect(HomeScreen.moduleTitlesFor('owner'), contains('التقارير والجرد'));
