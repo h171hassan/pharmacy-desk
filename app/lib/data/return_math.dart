@@ -156,10 +156,10 @@ class ReturnMath {
     final lines = <ReturnLine>[];
     final errors = <String>[];
     // (بند ٢) بنخطّط على السطور الملمومة — مش على أول سطر بس.
-    final merged = mergeReturnableLines(sold);
+    final mergedLines = mergeReturnableLines(sold);
 
     requestedByProduct.forEach((productId, qty) {
-      final line = merged.where((l) => l.productId == productId).toList();
+      final line = mergedLines.where((l) => l.productId == productId).toList();
       if (line.isEmpty) {
         errors.add(tr('الصنف مش في الفاتورة'));
         return;
