@@ -61,6 +61,13 @@ Future<void> waitStable(
   throw TestFailure('العنصر مش ثابت على الشاشة: ${label.isEmpty ? finder.toString() : label}');
 }
 
+/// بيقفل الكيبورد اللي على الجهاز — الكيبورد بيغطي أزرار أسفل الشاشة
+/// فالضغط عليهم «بيطيح» من غير ما يحصل حاجة.
+Future<void> hideKeyboard(WidgetTester tester) async {
+  tester.binding.focusManager.primaryFocus?.unfocus();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 /// بيطبع كل النصوص الظاهرة على الشاشة — للتشخيص لما اختبار يفشل.
 Future<List<String>> visibleTexts(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 200));

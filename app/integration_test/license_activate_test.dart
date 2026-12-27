@@ -68,6 +68,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('local-lock-key')));
     await tester.enterText(find.byKey(const ValueKey('local-lock-key')), key);
     await tester.pump(const Duration(milliseconds: 400));
+    await hideKeyboard(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('local-lock-activate')));
     await tester.tap(find.byKey(const ValueKey('local-lock-activate')));
     // السيرفر قبل التطبيق: هل المفتاح اتفعّل عليه فعلًا؟
@@ -99,11 +100,17 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('login-email')), e2eEmail);
     await tester.enterText(find.byKey(const ValueKey('login-password')), e2ePassword);
     await tester.pump(const Duration(milliseconds: 400));
+    // الكيبورد بيغطي زرار الدخول — لازم يتقفل الأول.
+    await hideKeyboard(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byKey(const ValueKey('login-submit')));
     await waitStable(tester, find.byKey(const ValueKey('module-1')), label: 'الرئيسية بعد الدخول');
     await shot(binding, 'C5_home');
 
     // ---- شاشة الترخيص: نفس كود المدة اللي شغال عليها ----
+    await tester.ensureVisible(find.byKey(const ValueKey('module-1')));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byKey(const ValueKey('module-1')));
     final licenseCode = await waitForCode(tester, const ValueKey('license-code'));
     expectSubscriptionCode(licenseCode);
