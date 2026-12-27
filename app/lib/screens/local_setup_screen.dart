@@ -166,10 +166,7 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
                       key: const ValueKey('setup-pharmacy'),
                       controller: _pharmacy,
                       enabled: !_busy,
-                      decoration: InputDecoration(
-                        hintText: tr('مثال: صيدلية النور'),
-                        errorText: _nameError,
-                      ),
+                      decoration: InputDecoration(errorText: _nameError),
                     ),
                     const SizedBox(height: 6),
                     FieldLabel(tr('اسم الفرع')),

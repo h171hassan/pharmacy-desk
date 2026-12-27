@@ -52,6 +52,9 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('setup-pharmacy')), 'صيدلية النور');
     await tester.enterText(find.byKey(const ValueKey('setup-email')), 'owner@nour.co');
     await tester.enterText(find.byKey(const ValueKey('setup-password')), 'secret123');
+    // الشاشة طويلة (٦ حقول بعناوين فوقها) — لازم ننزّل للزرار قبل الدوس عليه.
+    await tester.ensureVisible(find.byKey(const ValueKey('setup-submit')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('setup-submit')));
     await tester.pumpAndSettle();
     expect(done, 1);
@@ -71,6 +74,9 @@ void main() {
   testWidgets('بيانات ناقصة: رسالة واضحة من غير ما يتبعت', (tester) async {
     var done = 0;
     await tester.pumpWidget(_wrap(LocalSetupScreen(api: _api(_server()), onDone: () => done++)));
+    await tester.pumpAndSettle();
+    // الشاشة طويلة (٦ حقول بعناوين فوقها) — لازم ننزّل للزرار قبل الدوس عليه.
+    await tester.ensureVisible(find.byKey(const ValueKey('setup-submit')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('setup-submit')));
     await tester.pumpAndSettle();
