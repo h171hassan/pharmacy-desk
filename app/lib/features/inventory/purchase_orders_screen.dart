@@ -424,10 +424,9 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
     // FilledButton.icon بيلف الزرار في _RenderInputPadding بارتفاع أدنى ٥٤،
     // ولما العرض يبقى غير محدود بيرمي assertion ويطلع الشريط فاضي. الزرار
     // العادي بنفس الشكل (أيقونة + نص جوه Row مصغّر) مابيعملش كده.
-    // مقاس صريح للزرار: أي parent مهما بعت constraints غير محدودة، الزرار
-    // نفسه ليه عرض وارتفاع معروفين — فمفيش infinite width توقع الـlayout.
+    // الزرار بعرض الشريط في عمود رأسي: مفيش Row خالص، فمفيش overflow
+    // ومفيش constraints أفقية لا نهائية على زرار Material.
     final saveButton = SizedBox(
-      width: 190,
       height: 46,
       child: FilledButton(
         key: const ValueKey('po-save'),
@@ -437,17 +436,17 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
           children: [
             const Icon(Icons.save_rounded, size: 18),
             const SizedBox(width: 8),
-            Text(_saving ? tr('جاري الحفظ…') : tr('حفظ الأمر')),
+            Flexible(
+              child: Text(_saving ? tr('جاري الحفظ…') : tr('حفظ الأمر'),
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
           ],
         ),
       ),
     );
-    // عرض محدود صريح: أي widget جوه الشريط بياخد عرضه من هنا، فمستحيل
-    // توصل constraints لا نهائية لزرار Material (ده اللي كان بيوقع الشريط).
     return LayoutBuilder(
       builder: (ctx, c) {
         final width = c.maxWidth.isFinite ? c.maxWidth : MediaQuery.sizeOf(context).width;
-        final wide = width >= 260;
         return SizedBox(
           width: width,
           child: Container(
@@ -458,25 +457,20 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
             padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.of(context).padding.bottom),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_error != null) ...[
                   Text(_error!, style: TextStyle(color: PharmColors.dangerOf(context), fontSize: 12)),
                   const SizedBox(height: 6),
                 ],
-                if (wide)
-                  Row(
-                    children: [
-                      Expanded(child: total),
-                      const SizedBox(width: 8),
-                      saveButton,
-                    ],
-                  )
-                else ...[
-                  total,
-                  const SizedBox(height: 6),
-                  saveButton,
-                ],
+                Text(
+                  '${tr('الإجمالي')}: ${_total.toStringAsFixed(2)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                saveButton,
               ],
             ),
           ),
