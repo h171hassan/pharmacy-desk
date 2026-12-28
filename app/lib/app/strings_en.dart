@@ -2465,4 +2465,13 @@ const Map<String, String> kEnglishStrings = {
   'المرتجع محتاج مزامنة الفاتورة الأول — سطر «{name}» لسه مالوش معرّف على السيرفر': 'The return needs the invoice synced first — the line "{name}" has no server id yet',
   'محتاج إذن الكاميرا — من إعدادات التطبيق > الأذونات > الكاميرا.': 'Camera permission needed — Settings > Permissions > Camera.',
   'الفاتورة محتاجة تحديث قبل المرتجع — اضغط تحديث الفواتير وبعدين جرّب تاني.': 'The invoice needs a refresh before returning — tap refresh invoices, then try again.',
+  'الصلاحيات': 'Permissions',
+  'مين يشوف الربح': 'Who can see profit',
+  'المالك بس': 'Owner only',
+  'المدير والمالك': 'Manager and owner',
+  'الصيدلي وأعلى': 'Pharmacist and above',
+  'مين يعدّل سعر البند': 'Who can edit a line price',
+  'مين يلغي فاتورة': 'Who can cancel an invoice',
+  'مين يعمل مرتجع': 'Who can make a return',
+  'الكل': 'Everyone',
 };

@@ -53,6 +53,31 @@ List<_Group> _schema = [
     _Field('receipt_show_tax', tr('إظهار الضريبة في الإيصال'), type: 'bool'),
     _Field('receipt_footer', tr('تذييل الإيصال')),
   ]),
+  // (ميزة ٦) صلاحيات أدق — السيرفر هو اللي بينفّذها، والشاشة بتحدد السياسة.
+  _Group(tr('الصلاحيات'), [
+    _Field('see_profit_min_role', tr('مين يشوف الربح'), type: 'select', options: [
+      ['owner', tr('المالك بس')],
+      ['manager', tr('المدير والمالك')],
+      ['pharmacist', tr('الصيدلي وأعلى')],
+      ['cashier', tr('الكل')],
+    ]),
+    _Field('price_change_min_role', tr('مين يعدّل سعر البند'), type: 'select', options: [
+      ['owner', tr('المالك بس')],
+      ['manager', tr('المدير والمالك')],
+      ['pharmacist', tr('الصيدلي وأعلى')],
+      ['cashier', tr('الكل')],
+    ]),
+    _Field('cancel_invoice_min_role', tr('مين يلغي فاتورة'), type: 'select', options: [
+      ['owner', tr('المالك بس')],
+      ['manager', tr('المدير والمالك')],
+    ]),
+    _Field('return_min_role', tr('مين يعمل مرتجع'), type: 'select', options: [
+      ['owner', tr('المالك بس')],
+      ['manager', tr('المدير والمالك')],
+      ['pharmacist', tr('الصيدلي وأعلى')],
+      ['cashier', tr('الكل')],
+    ]),
+  ]),
   _Group(tr('المخزون'), [
     _Field('fefo_required', tr('إجباري FEFO (الأقرب صلاحية أولًا)'), type: 'bool'),
     _Field('expiry_alert_days', tr('تنبيه الصلاحية قبل'), type: 'select', options: [

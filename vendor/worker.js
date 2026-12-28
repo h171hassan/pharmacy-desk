@@ -1123,6 +1123,10 @@ var SETTINGS_DEFAULTS = {
   notify_shift_variance: "1",
   absence_deduction_per_day: "",
   attendance_require_pin: "0",
+  // (ميزة ٦) صلاحيات أدق — الدور الأدنى لكل عملية، والقرار في السيرفر مش الواجهة.
+  see_profit_min_role: "owner",
+  price_change_min_role: "manager",
+  cancel_invoice_min_role: "manager",
   notify_channel: "internal",
   notify_whatsapp_number: "",
   notify_webhook_url: "",
@@ -2126,6 +2130,11 @@ async function checkout(env, user, b, held = false) {
     const qty = Math.round(qtyUnits * factor * 1e4) / 1e4;
     const price = it.unit_price !== void 0 && it.unit_price !== null && String(it.unit_price).trim() !== "" ? numIn(it.unit_price, "\u0633\u0639\u0631 \u0627\u0644\u0628\u064A\u0639", { min: 0 }) : defPrice;
     if (Math.abs(price - defPrice) > 1e-3) {
+      // (ميزة ٦) تعديل السعر نفسه محتاج دور — مش بس نسبة.
+      const minPriceRole = ["cashier", "pharmacist", "manager", "owner"].includes(st.price_change_min_role) ? st.price_change_min_role : "manager";
+      if (!can(user, minPriceRole)) {
+        return err("\u062a\u0639\u062f\u064a\u0644 \u0633\u0639\u0631 \u0627\u0644\u0628\u0646\u062f \u0645\u062d\u062a\u0627\u062c \u062f\u0648\u0631 " + minPriceRole + " \u0623\u0648 \u0623\u0639\u0644\u0649 \u062d\u0633\u0628 \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a", 403, { code: "price_change_forbidden" });
+      }
       const dev = defPrice ? Math.abs(price - defPrice) / defPrice * 100 : 100;
       const lim = roleLimit(st, "price_change_max_percent", user.role);
       if (lim !== null && dev > lim && !can(user, "manager")) {
@@ -3840,8 +3849,17 @@ async function _handlerFetch(req, env) {
       const [meta, dash, bres] = await Promise.all([appMeta(env).catch(() => null), dashboard(env).catch(() => null), _raw.batch(_stmts).catch(() => null)]);
       const RR = /* @__PURE__ */ __name((k) => bres && bres[k] && bres[k].results || [], "RR");
       const settings = Object.fromEntries(RR(0).map((r) => [r.key, r.value]));
+      // (ميزة ٦) الربح للمالك (أو الدور المحدد في الإعدادات) — القرار هنا في
+      // السيرفر، والواجهة بتعرض «—» لما الرقم ييجي null.
+      if (dash) {
+        const stP = Object.fromEntries(RR(0).map((r) => [r.key, r.value]));
+        const minP = ["cashier", "pharmacist", "manager", "owner"].includes(stP.see_profit_min_role) ? stP.see_profit_min_role : "owner";
+        if (!can(user, minP)) {
+          dash.profit = null;
+          dash.profit_hidden = true;
+        }
+      }
       if (dash && user.role === "cashier") {
-        dash.profit = null;
         dash.stock = { batches: dash.stock.batches, value: null };
       }
       const _inst = RR(12)[0] || null;
@@ -3872,8 +3890,13 @@ async function _handlerFetch(req, env) {
     }
     if (path === "/api/dashboard") {
       const dash = await dashboard(env);
-      if (user.role === "cashier") {
+      const stD = await getSettings(env);
+      const minD = ["cashier", "pharmacist", "manager", "owner"].includes(stD.see_profit_min_role) ? stD.see_profit_min_role : "owner";
+      if (!can(user, minD)) {
         dash.profit = null;
+        dash.profit_hidden = true;
+      }
+      if (user.role === "cashier") {
         dash.stock = { batches: dash.stock.batches, value: null };
       }
       return json2({ ok: true, dashboard: dash });
@@ -4562,6 +4585,7 @@ async function _handlerFetch(req, env) {
         profit: await one(env, `SELECT COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) p,COALESCE(SUM(si.cost_strip*(si.qty_strips-si.returned_qty)),0) cogs FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb}`, from, to, ...sbp),
         profit_note: PROFIT_NOTE,
         profit_basis: "sales_after_line_discounts",
+        profit_hidden: !can(user, (["cashier", "pharmacist", "manager", "owner"].includes((await getSettings(env)).see_profit_min_role) ? (await getSettings(env)).see_profit_min_role : "owner")),
         profit_ledger: await (async () => {
           const jb = brId ? " AND COALESCE(e.branch_id,1)=?" : "";
           const jp = brId ? [brId] : [];
