@@ -424,16 +424,22 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
     // FilledButton.icon بيلف الزرار في _RenderInputPadding بارتفاع أدنى ٥٤،
     // ولما العرض يبقى غير محدود بيرمي assertion ويطلع الشريط فاضي. الزرار
     // العادي بنفس الشكل (أيقونة + نص جوه Row مصغّر) مابيعملش كده.
-    final saveButton = FilledButton(
-      key: const ValueKey('po-save'),
-      onPressed: _saving || _lines.isEmpty || _supplier == null ? null : _save,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.save_rounded, size: 18),
-          const SizedBox(width: 8),
-          Text(_saving ? tr('جاري الحفظ…') : tr('حفظ الأمر')),
-        ],
+    // مقاس صريح للزرار: أي parent مهما بعت constraints غير محدودة، الزرار
+    // نفسه ليه عرض وارتفاع معروفين — فمفيش infinite width توقع الـlayout.
+    final saveButton = SizedBox(
+      width: 190,
+      height: 46,
+      child: FilledButton(
+        key: const ValueKey('po-save'),
+        onPressed: _saving || _lines.isEmpty || _supplier == null ? null : _save,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.save_rounded, size: 18),
+            const SizedBox(width: 8),
+            Text(_saving ? tr('جاري الحفظ…') : tr('حفظ الأمر')),
+          ],
+        ),
       ),
     );
     // عرض محدود صريح: أي widget جوه الشريط بياخد عرضه من هنا، فمستحيل
@@ -452,7 +458,7 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
             padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.of(context).padding.bottom),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (_error != null) ...[
                   Text(_error!, style: TextStyle(color: PharmColors.dangerOf(context), fontSize: 12)),
