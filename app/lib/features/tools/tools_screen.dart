@@ -297,11 +297,14 @@ class _ToolsScreenState extends State<ToolsScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _export('/api/export/products.csv'),
-                  icon: const Icon(Icons.table_view_outlined, size: 18),
-                  label: Text(tr('تصدير الأصناف CSV')),
-                ),
+                // (بند ٥ في تقرير v1.2.1) أدوات الكاشير على قد دوره: التصدير
+                // للمالك/المدير بس — الكاشير مايشوفش تصدير ولا باركود ولا مخازن.
+                if (_isOwner)
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _export('/api/export/products.csv'),
+                    icon: const Icon(Icons.table_view_outlined, size: 18),
+                    label: Text(tr('تصدير الأصناف CSV')),
+                  ),
                 if (widget.role == 'owner')
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _export('/api/export/backup.json'),
@@ -332,7 +335,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
               ),
           ]),
           const SizedBox(height: 12),
-          _card(tr('توليد باركود'), [
+          if (_isOwner) _card(tr('توليد باركود'), [
             Text(
               tr('بيولّد باركود للأصناف اللي مالها باركود.'),
               style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
@@ -348,7 +351,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             ),
           ]),
           const SizedBox(height: 12),
-          _card(tr('المخازن'), [
+          if (_isOwner) _card(tr('المخازن'), [
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton.icon(

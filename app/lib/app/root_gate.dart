@@ -987,7 +987,7 @@ class _BootErrorScreenState extends State<_BootErrorScreen> {
                 keyboardType: TextInputType.url,
                 decoration: InputDecoration(
                   hintText: '192.168.1.10:8787',
-                  helperText: tr('هتلاقي العنوان من ipconfig على جهاز الكاشير (IPv4).'),
+                  helperText: tr('العنوان بتلاقيه من ipconfig على جهاز الكاشير — سطر IPv4'),
                   helperMaxLines: 2,
                 ),
               ),

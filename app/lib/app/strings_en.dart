@@ -103,7 +103,7 @@ const Map<String, String> kEnglishStrings = {
   'مفيش رد من العنوان ده في ٥ ثواني. اتأكد إن جهاز الكاشير شغال والجهازين على نفس الشبكة.':
       'No reply from that address within 5 seconds. Check that the cashier machine is running and both devices are on the same network.',
   // ===== عنوان السيرفر على الموبايل =====
-  'هتلاقي العنوان من ipconfig على جهاز الكاشير (IPv4).':
+  'العنوان بتلاقيه من ipconfig على جهاز الكاشير — سطر IPv4':
       'Find the address with ipconfig on the cashier machine (IPv4).',
   'سيرفرات اتلقت على الشبكة:':
       'Servers found on the network:',
@@ -2460,4 +2460,8 @@ const Map<String, String> kEnglishStrings = {
   'صافي الربح من دفتر الأستاذ: بعد كل المصروفات وتكلفة البضاعة المسجلة في القيود — رقم محاسبي من الأستاذ، مش رقم ربح البيع.': 'Net profit from the ledger: after all expenses and the cost of goods recorded in the entries — an accounting figure from the ledger, not the sales-profit figure.',
   'تعريف السيرفر: {note}': 'Server definition: {note}',
   'من دفتر الأستاذ · تكلفة {amount}': 'From the ledger · cost {amount}',
+  'المرتجع محتاج دور {role} أو أعلى — دورك الحالي {mine}': 'Returns need the {role} role or higher — your role is {mine}',
+  'جنيه مصري (EGP)': 'Egyptian pound (EGP)',
+  'دولار (USD)': 'US dollar (USD)',
+  'العنوان بتلاقيه من ipconfig على جهاز الكاشير — سطر IPv4': 'Find the address from ipconfig on the cashier machine — the IPv4 line',
 };

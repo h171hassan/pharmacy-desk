@@ -110,7 +110,10 @@ class ReturnRepository {
   Future<List<InvoiceRow>> invoices({String query = '', bool todayOnly = false}) async {
     final db = await _db;
     if (db == null) return const [];
-    final where = <String>[];
+    // (بند ٣ في تقرير v1.2.1) الفاتورة كانت بتظهر مرتين: نسخة شبح من السحب
+    // + نسختنا المحلية. مبنعرضش إلا الفواتير الحقيقية، وبعدين بنلم أي نسخة
+    // مكررة لنفس الفاتورة (نفس client_uuid أو نفس الرقم) في صف واحد.
+    final where = <String>["COALESCE(s.status,'completed') NOT IN ('held','cancelled','void')"];
     final args = <Object?>[];
     if (todayOnly) {
       final now = DateTime.now();
@@ -131,7 +134,28 @@ class ReturnRepository {
       'ORDER BY s.created_at DESC LIMIT 200',
       args.isEmpty ? null : args,
     );
-    return rows.map((r) => InvoiceRow(row: r)).toList();
+    final seen = <String>{};
+    final out = <InvoiceRow>[];
+    for (final r in rows) {
+      final uuid = (r['client_uuid'] ?? '').toString().trim();
+      final no = (r['invoice_no'] ?? '').toString().trim();
+      final key = uuid.isNotEmpty ? 'u:$uuid' : (no.isNotEmpty ? 'n:$no' : '');
+      if (key.isNotEmpty && !seen.add(key)) {
+        // نسخة مكررة: لو الصف الحالي مربوط بالسيرفر واللي قبله لأ، بنستبدله.
+        final serverId = (r['server_id'] as num?)?.toInt() ?? 0;
+        if (serverId > 0) {
+          final at = out.indexWhere((x) {
+            final xu = (x.row['client_uuid'] ?? '').toString().trim();
+            final xn = (x.row['invoice_no'] ?? '').toString().trim();
+            return uuid.isNotEmpty ? xu == uuid : xn == no;
+          });
+          if (at >= 0) out[at] = InvoiceRow(row: r);
+        }
+        continue;
+      }
+      out.add(InvoiceRow(row: r));
+    }
+    return out;
   }
 
   /// إجمالي الفواتير المكتملة **كلها** اللي مطابقة لنفس فلتر القائمة
@@ -139,7 +163,7 @@ class ReturnRepository {
   Future<double> invoicesTotal({String query = '', bool todayOnly = false}) async {
     final db = await _db;
     if (db == null) return 0;
-    final where = <String>["s.status = 'completed'"];
+    final where = <String>["COALESCE(s.status,'completed') NOT IN ('held','cancelled','void')"];
     final args = <Object?>[];
     if (todayOnly) {
       final now = DateTime.now();

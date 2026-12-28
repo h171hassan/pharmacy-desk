@@ -72,7 +72,9 @@ ok('جهاز قديم متأثرش', stillOk.status === 200, String(stillOk.stat
 const list = await req('/api/local/devices', { cookie: sessionCookie });
 ok('قائمة الأجهزة للمالك', list.status === 200, String(list.status) + ' ' + list.text.slice(0, 120));
 ok('الحد 3', list.json?.limit === 3, String(list.json?.limit));
-ok('٤ صفوف في السجل (مفيش حذف)', (list.json?.devices || []).length === 4, String((list.json?.devices || []).length));
+// (بند ٢ في تقرير v1.2.1) الجهاز المرفوض لبلوغ الحد **مش بيتسجل**، عشان ما
+// يتحسبش نشط بعد إعادة تشغيل السيرفر ويعدّي الحد.
+ok('٣ صفوف في السجل (المرفوض مش متسجل)', (list.json?.devices || []).length === 3, String((list.json?.devices || []).length));
 // (بند 6) الرفض بسبب الحد مش حجب دائم — مفيش جهاز متوقف تلقائي.
 ok('مفيش حجب تلقائي بعد الرفض', (list.json?.devices || []).filter((d) => Number(d.blocked) === 1).length === 0,
    String((list.json?.devices || []).filter((d) => Number(d.blocked) === 1).length));
@@ -129,6 +131,31 @@ const blockB = await req('/api/local/devices/block', { cookie: sessionCookie, me
 ok('إيقاف جهاز يدوي', blockB.status === 200 && blockB.json?.blocked === true, blockB.text.slice(0, 120));
 const bAfter = await req('/api/license/status', { device: 'INS-B' });
 ok('الجهاز الموقوف اترفض', bAfter.status === 403, String(bAfter.status));
+
+// ---- (بند ٢) مفيش تجاوز للحد: جهاز جديد مايدخلش والعدد كامل، وفك الحجب
+// والعدد كامل بيترفض، والسجل مافيهوش صفوف شبح بتتحسب نشطة بعد إعادة التشغيل.
+const listFull = await req('/api/local/devices', { cookie: sessionCookie });
+const activeFull = listFull.json?.active ?? 0;
+const limitFull = listFull.json?.limit ?? 0;
+const rowsFull = (listFull.json?.devices || []).length;
+const blockedFull = (listFull.json?.devices || []).filter((d) => Number(d.blocked)).length;
+ok('السجل = نشطين + موقوفين (مفيش صف شبح)', rowsFull === activeFull + blockedFull,
+    `rows=${rowsFull} active=${activeFull} blocked=${blockedFull}`);
+const extraDev = await req('/api/license/status', { device: 'INS-F' });
+ok('جهاز جديد مرفوض والعدد كامل', extraDev.status === 403, String(extraDev.status));
+const listAfterExtra = await req('/api/local/devices', { cookie: sessionCookie });
+ok('الرفض ما زادش النشطين', (listAfterExtra.json?.active ?? -1) === activeFull,
+    `before=${activeFull} after=${listAfterExtra.json?.active}`);
+ok('الرفض ما زادش صفوف السجل', (listAfterExtra.json?.devices || []).length === rowsFull,
+    `before=${rowsFull} after=${(listAfterExtra.json?.devices || []).length}`);
+const unblockFull = await req('/api/local/devices/block', { cookie: sessionCookie, method: 'POST', body: { install_id: 'INS-B', blocked: false } });
+ok('فك الحجب والعدد كامل مرفوض (409)', unblockFull.status === 409, `${unblockFull.status} ${unblockFull.text.slice(0, 120)}`);
+const raiseAgain = await req('/api/local/devices/limit', { cookie: sessionCookie, method: 'POST', body: { limit: activeFull + 1 } });
+ok('زوّدنا الحد فوق النشطين', raiseAgain.status === 200 && raiseAgain.json?.limit === activeFull + 1, raiseAgain.text.slice(0, 80));
+const unblockOk = await req('/api/local/devices/block', { cookie: sessionCookie, method: 'POST', body: { install_id: 'INS-B', blocked: false } });
+ok('بعد رفع الحد فك الحجب عدّى', unblockOk.status === 200 && unblockOk.json?.blocked === false, `${unblockOk.status} ${unblockOk.text.slice(0, 120)}`);
+const afterUnblock = await req('/api/license/status', { device: 'INS-B' });
+ok('الجهاز اتفك حجبه ودخل', afterUnblock.status === 200, String(afterUnblock.status));
 
 server.close();
 console.log(`\n${pass} PASS / ${fail} FAIL`);

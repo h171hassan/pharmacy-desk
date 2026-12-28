@@ -1,10 +1,8 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
@@ -260,23 +258,12 @@ class _NewRxSheetState extends State<_NewRxSheet> {
       if (widget.pickImageBytes != null) {
         bytes = await widget.pickImageBytes!();
       } else {
-        // (بند ٩) اختيار المصدر: تصوير بكاميرا الجهاز أو صورة من المعرض/الملفات.
-        // الكاميرا متاحة على الموبايل بس؛ على الويندوز بنروح للملفات على طول.
-        final source = await _pickSource();
-        if (source == null) return;
-        if (source == _RxSource.camera) {
-          final shot = await ImagePicker().pickImage(
-            source: ImageSource.camera,
-            maxWidth: 2000,
-            imageQuality: 85,
-          );
-          if (shot == null) return;
-          bytes = await shot.readAsBytes();
-        } else {
-          final files = await FilePicker.pickFiles(type: FileType.image);
-          if (files.isEmpty) return;
-          bytes = await files.first.readAsBytes();
-        }
+        // (بند ٤ في تقرير v1.2.1) اختيار «كاميرا» كان ساكت ما بيعملش حاجة على
+        // أندرويد (صلاحية الكاميرا مش موجودة). اتشال بدل ما يفضل زرار ميت —
+        // الصورة بتتاختار من المعرض/الملفات وبتشتغل.
+        final files = await FilePicker.pickFiles(type: FileType.image);
+        if (files.isEmpty) return;
+        bytes = await files.first.readAsBytes();
       }
       if (bytes == null || bytes.isEmpty) return;
       final uri = RxImage.toDataUri(Uint8List.fromList(bytes));
@@ -286,33 +273,6 @@ class _NewRxSheetState extends State<_NewRxSheet> {
       if (!mounted) return;
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     }
-  }
-
-  /// مصدر صورة الروشتة.
-  Future<_RxSource?> _pickSource() async {
-    final cameraOk = Platform.isAndroid || Platform.isIOS;
-    if (!cameraOk) return _RxSource.files;
-    final choice = await showModalBottomSheet<_RxSource>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: Text(tr('تصوير الروشتة بالكاميرا')),
-              onTap: () => Navigator.pop(ctx, _RxSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text(tr('اختيار صورة من الجهاز')),
-              onTap: () => Navigator.pop(ctx, _RxSource.files),
-            ),
-          ],
-        ),
-      ),
-    );
-    return choice;
   }
 
   Future<void> _save() async {
@@ -558,6 +518,3 @@ class _ReviewRxSheetState extends State<_ReviewRxSheet> {
     );
   }
 }
-
-/// مصدر صورة الروشتة (بند ٩).
-enum _RxSource { camera, files }

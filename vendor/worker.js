@@ -4891,6 +4891,8 @@ async function _handlerFetch(req, env) {
     if (rxm && req.method === "GET") {
       if (!can(user, "pharmacist")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
       const r = await one(env, `SELECT * FROM rx_requests WHERE id=?`, rxm[1]);
+      // (بند ٦) رقم روشتة وهمي كان بيرجع 200 بجسم فاضي — الصح 404.
+      if (!r) return err("\u0627\u0644\u0631\u0648\u0634\u062a\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", 404);
       return json2({ ok: true, rx: r });
     }
     if (rxm && req.method === "PUT") {
@@ -5569,7 +5571,9 @@ async function _handlerFetch(req, env) {
       // (بند ١١) GET /api/attendance كان 404 — قراءة سجل الحضور للشهر/اليوم/الموظف.
       const month = url.searchParams.get("month") || "";
       const date = url.searchParams.get("date") || "";
-      const uid = Number(url.searchParams.get("user_id") || 0);
+      // (بند ٦) الكاشير كان بيشوف حضور كل الموظفين — غير المالك/المدير بيشوف صفوفه بس.
+      const canSeeAll = can(user, "manager");
+      const uid = canSeeAll ? Number(url.searchParams.get("user_id") || 0) : user.id;
       const where = [];
       const args = [];
       if (/^\d{4}-\d{2}$/.test(month)) { where.push("substr(a.work_date,1,7)=?"); args.push(month); }

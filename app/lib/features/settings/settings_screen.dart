@@ -35,7 +35,12 @@ List<_Group> _schema = [
     _Field('commercial_register', tr('السجل التجاري')),
     _Field('tax_number', tr('الرقم الضريبي')),
     _Field('license_number', tr('رقم ترخيص الصيدلية')),
-    _Field('currency', tr('العملة')),
+    // (بند ٦) العملة كانت بتتعرض EGP في مكان و«ج.م» في مكان تاني — بقت اختيار
+    // واحد مخزّن ككود (EGP) ومعروض بالعربي.
+    _Field('currency', tr('العملة'), type: 'select', options: [
+      ['EGP', tr('جنيه مصري (EGP)')],
+      ['USD', tr('دولار (USD)')],
+    ]),
   ]),
   _Group(tr('الضرائب والفواتير'), [
     _Field('tax_rate', tr('نسبة الضريبة %'), type: 'number'),

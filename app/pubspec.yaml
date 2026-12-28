@@ -1,7 +1,7 @@
 name: pharmacy_native
 description: "نظام الصيدلية — تطبيق أصلي (Flutter) للاندرويد وويندوز"
 publish_to: 'none'
-version: 1.2.1+13
+version: 1.2.2+14
 
 environment:
   sdk: ^3.14.0
@@ -24,8 +24,6 @@ dependencies:
   excel: ^4.0.6
   url_launcher: ^6.3.3
   file_picker: ^13.6.3
-  # (بند ٩) تصوير الروشتة بكاميرا الجهاز (أندرويد) — بيستخدم كاميرا النظام.
-  image_picker: ^1.1.2
   image: 4.3.0
 
 dev_dependencies:

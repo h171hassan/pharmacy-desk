@@ -8,7 +8,6 @@ import '../../app/theme.dart';
 import '../../data/local_db.dart';
 import '../../data/auto_sync.dart';
 import '../../data/pricing_math.dart';
-import '../../data/pharmacy_code.dart';
 import '../../data/print_service.dart';
 import '../../data/receipt_from_records.dart';
 import '../../data/return_math.dart';
@@ -291,18 +290,28 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (returns.isNotEmpty) _returnsSection(row, returns),
-          if (_canReturn)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  await _openReturn(row);
-                },
-                icon: const Icon(Icons.assignment_return_outlined, size: 18),
-                label: Text(tr('مرتجع')),
-              ),
+          // (بند ٤) مدخل المرتجع كان بيختفي خالص لو الدور أقل من الحد، فمفيش
+          // أي طريق للمرتجع من الأندرويد. بقى ظاهر دايمًا، ولو الدور مش مسموح
+          // بيقول السبب بدل ما يختفي.
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: OutlinedButton.icon(
+              key: const ValueKey('invoice-return'),
+              onPressed: () async {
+                if (!_canReturn) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(trf('المرتجع محتاج دور {role} أو أعلى — دورك الحالي {mine}',
+                        {'role': _returnMinRole, 'mine': widget.role})),
+                  ));
+                  return;
+                }
+                Navigator.pop(ctx);
+                await _openReturn(row);
+              },
+              icon: const Icon(Icons.assignment_return_outlined, size: 18),
+              label: Text(tr('مرتجع')),
             ),
+          ),
           if (row.hasCreditDue)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -345,18 +354,26 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   /// الضريبة) — نفس اللي الكاشير بيطبع بيها.
   Future<ReceiptProfile> _profileFor(InvoiceRow row) async {
     var settings = <String, dynamic>{};
+    // (بند ٣) اسم الصيدلية على الإيصال كان بييجي من كاش سيرفر قديم متكاش.
+    // بنقرا الإعدادات من السيرفر الحالي الأول، والكاش بديل أوفلاين بس.
     try {
-      final bundle = await SettingsRepository().cached();
-      if (bundle != null) settings = bundle.settings;
+      final fresh = await SettingsRepository().fetch();
+      settings = fresh.settings;
     } catch (_) {
-      // مفيش إعدادات مخزنة — الافتراضي.
+      try {
+        final bundle = await SettingsRepository().cached();
+        if (bundle != null) settings = bundle.settings;
+      } catch (_) {
+        // مفيش إعدادات مخزنة — الافتراضي.
+      }
     }
+    // (بند ٦) كود الصيدلية المحلي (PH…) مش بيانات تتحط على إيصال العميل —
+    // بنطبع كود الترخيص/الضريبة الحقيقي بس لو موجود في الإعدادات.
     var code = '';
-    try {
-      code = await PharmacyCode.current();
-    } catch (_) {
-      // مفيش كود محلي.
-    }
+    final realCode = (settings['license_number'] ?? settings['pharmacy_code'] ?? '')
+        .toString()
+        .trim();
+    if (realCode.isNotEmpty) code = realCode;
     var branch = '';
     final branchId = (row.row['branch_id'] as num?)?.toInt();
     if (branchId != null) {

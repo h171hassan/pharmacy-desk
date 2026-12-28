@@ -70,7 +70,7 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.2.2';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -289,12 +289,10 @@ export async function start(cfg = loadConfig()) {
         }
         if (!deviceState.active.has(devHdr)) {
           if (deviceState.active.size >= deviceState.limit) {
-            // (بند ٦) الرفض بسبب الحد مش حجب دائم: بنسجّل الجهاز من غير blocked،
-            // فأول ما الحد يترفع يدخل عادي. الحجب بيبقى بقرار المالك بس.
-            try {
-              await env.DB.prepare(`INSERT INTO install_devices(install_id,device_code,blocked,name) VALUES(?,?,0,?)
-                ON CONFLICT(install_id) DO UPDATE SET name=COALESCE(excluded.name, install_devices.name)`).bind(devHdr, deviceCodeFromFingerprint(fingerprint), devName || null).run();
-            } catch {}
+            // (بند ٢ في تقرير v1.2.1) الجهاز المرفوض **مايتسجلش** كجهاز نشط:
+            // قبل كده كان بيتحفظ بـblocked=0، فأول إعادة تشغيل كان بيتحسب ضمن
+            // النشطين ويعدّي الحد (وصل 6 والحد 3). دلوقتي بيرفض وخلاص، وأول ما
+            // المالك يرفع الحد الجهاز بيحاول تاني ويدخل.
             return json({ ok: false, code: 'device_limit', limit: deviceState.limit, active: deviceState.active.size, error: deviceLimitMessage(deviceState.active.size) }, 403);
           }
           try {
@@ -623,6 +621,9 @@ export async function start(cfg = loadConfig()) {
         const name = String(bodyR.name || '').trim().slice(0, 60);
         if (!target) return json({ ok: false, error: 'محتاج install_id' }, 400);
         if (!name) return json({ ok: false, error: 'اكتب اسم للجهاز' }, 400);
+        // (بند ٦) تسمية جهاز وهمي كانت بترجع 200 من غير أي تغيير — 404.
+        const exists = await env.DB.prepare('SELECT install_id FROM install_devices WHERE install_id=?').bind(target).first().catch(() => null);
+        if (!exists) return json({ ok: false, error: 'الجهاز ده مش موجود في السجل' }, 404);
         await env.DB.prepare('UPDATE install_devices SET name=? WHERE install_id=?').bind(name, target).run();
         return json({ ok: true, install_id: target, name });
       }
@@ -636,10 +637,33 @@ export async function start(cfg = loadConfig()) {
         const target = String(bodyB.install_id || '').trim();
         if (!target) return json({ ok: false, error: 'محتاج install_id' }, 400);
         const wantBlocked = bodyB.blocked !== false;
+        if (!deviceState.loaded) await loadDeviceState();
+        // (بند ٢) فك الحجب والعدد كامل كان بيعدّي الحد. بنرفض الفك برسالة
+        // بتقول الأرقام الصح، وبنسيب المالك يرفع الحد أو يقفل جهاز تاني.
+        if (!wantBlocked && !deviceState.active.has(target) && deviceState.active.size >= deviceState.limit) {
+          return json({
+            ok: false,
+            code: 'device_limit',
+            limit: deviceState.limit,
+            active: deviceState.active.size,
+            error: `مش هينفع نفك الحجب: الحد ${deviceState.limit} جهاز و${deviceState.active.size} شغالين بالفعل. ` +
+              'زوّد الحد الأول أو اقفل جهاز تاني.',
+          }, 409);
+        }
+        // (بند ٦) حجب جهاز وهمي كان بيرجع 200 — 404.
+        const existsB = await env.DB.prepare('SELECT install_id FROM install_devices WHERE install_id=?').bind(target).first().catch(() => null);
+        if (!existsB) return json({ ok: false, error: 'الجهاز ده مش موجود في السجل' }, 404);
         await env.DB.prepare('UPDATE install_devices SET blocked=? WHERE install_id=?').bind(wantBlocked ? 1 : 0, target).run();
         deviceState.loaded = false;
         await loadDeviceState();
-        return json({ ok: true, install_id: target, blocked: wantBlocked, active: deviceState.active.size, limit: deviceState.limit });
+        return json({
+          ok: true,
+          install_id: target,
+          blocked: wantBlocked,
+          active: deviceState.active.size,
+          limit: deviceState.limit,
+          message: wantBlocked ? 'الجهاز اتوقف — مش هيدخل السيرفر تاني لحد ما تشغّله.' : 'الجهاز اشتغل تاني.',
+        });
       }
       // --- مسارات محلية بسيطة مش موجودة في حزمة السحابة -------------------
       // الحضور والانصراف: **مش** بنعمل شيم محلي هنا. الحزمة عندها المسار الصح
