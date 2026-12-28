@@ -38,6 +38,10 @@ void main() {
     // ---- الرئيسية → أوامر الشراء (module-17) ----
     await waitStable(tester, find.byKey(const ValueKey('module-17')),
         label: 'الرئيسية وأوامر الشراء', timeout: const Duration(seconds: 120));
+    // الشاشة الرئيسية بقت أطول (تنبيهات + حالة النسخ الاحتياطي)، فبننزل للقسم
+    // قبل ما ندوس عليه — وإلا الضغطة تقع بره الشاشة.
+    await tester.ensureVisible(find.byKey(const ValueKey('module-17')));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('module-17')));
     await waitStable(tester, find.text('أمر شراء جديد'),
         label: 'شاشة أوامر الشراء', timeout: const Duration(seconds: 60));

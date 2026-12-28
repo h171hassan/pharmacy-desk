@@ -61,6 +61,8 @@ void main() {
     await shot(binding, 'A1_home_alerts');
 
     // ---- ميزة ٥: التقارير ----
+    await tester.ensureVisible(find.byKey(const ValueKey('module-9')));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const ValueKey('module-9')));
     await waitStable(tester, find.text('التقارير والجرد'),
         label: 'شاشة التقارير', timeout: const Duration(seconds: 90));
@@ -76,6 +78,8 @@ void main() {
     await tester.pageBack();
     await waitStable(tester, find.byKey(const ValueKey('module-3')),
         label: 'الرئيسية بعد التقارير', timeout: const Duration(seconds: 60));
+    await tester.ensureVisible(find.byKey(const ValueKey('module-3')));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const ValueKey('module-3')));
     await waitStable(tester, find.byKey(const ValueKey('pos-search')),
         label: 'شاشة الكاشير', timeout: const Duration(seconds: 60));
@@ -103,6 +107,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await waitStable(tester, find.byKey(const ValueKey('module-2')),
         label: 'الرئيسية قبل الأصناف', timeout: const Duration(seconds: 60));
+    await tester.ensureVisible(find.byKey(const ValueKey('module-2')));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const ValueKey('module-2')));
     await tester.pump(const Duration(seconds: 2));
     // أول صنف في القايمة → تفاصيله → زر «طباعة ملصق».
