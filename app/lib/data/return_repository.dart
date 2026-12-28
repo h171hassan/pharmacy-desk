@@ -326,7 +326,10 @@ class ReturnRepository {
         // لو لسه مش معروف، الواجهة بتمنع التنفيذ برسالة واضحة قبل ما نوصل هنا
         // (شوف `_openReturn`)، عشان ما نبعتش null والسيرفر يرد 400.
         payloadItems.add({
+          // (بند ٢ v1.2.4) بنبعت الصنف كمان: لو معرّف السطر مش متاح على الجهاز
+          // السيرفر بيطابق السطر بالصنف جوه نفس الفاتورة بدل ما يرد 400.
           'sale_item_id': serverItemIds[line.productId],
+          'product_id': line.productId,
           'qty_strips': line.qtyStrips,
         });
       }

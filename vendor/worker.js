@@ -4364,7 +4364,19 @@ async function _handlerFetch(req, env) {
       let total = 0;
       const items = [];
       for (const it of b.items || []) {
-        const si = await one(env, `SELECT * FROM sale_items WHERE id=? AND sale_id=?`, it.sale_item_id, s.id);
+        // (بند ٢ v1.2.4) لو العميل مابعتش sale_item_id (أو بعته null/0) بنطابق
+        // السطر بالصنف جوه نفس الفاتورة: لو الصنف ليه سطر واحد بس ناخده، ولو
+        // أكتر من سطر نرفض برسالة واضحة بدل 400 مبهم.
+        let si = null;
+        const sid = num(it.sale_item_id);
+        if (sid > 0) {
+          si = await one(env, `SELECT * FROM sale_items WHERE id=? AND sale_id=?`, sid, s.id);
+        }
+        if (!si && num(it.product_id) > 0) {
+          const cands = await all(env, `SELECT * FROM sale_items WHERE sale_id=? AND product_id=?`, s.id, num(it.product_id));
+          const open = (cands || []).filter((x) => num(x.qty_strips) - num(x.returned_qty) > 0);
+          if (open.length === 1) si = open[0];
+        }
         if (!si) return err("\u0628\u0646\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F");
         const q = Math.min(numIn(it.qty_strips, "\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0631\u062A\u062C\u0639", { min: 1e-4 }), si.qty_strips - si.returned_qty);
         if (q <= 0) continue;
