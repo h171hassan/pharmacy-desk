@@ -1,0 +1,66 @@
+name: windows-shots
+
+# لقطات من **تطبيق الويندوز شغال فعلًا** (Wine + Xvfb) — قاعدة الإثبات الجديدة:
+# أي بند «اتصلح» لازم معاه لقطة من التطبيق شغال، مش اختبار وحدة.
+#
+# بياخد حزمة الويندوز المحمولة من artifact تشغيل release-trial (أو release)،
+# بيشغّلها تحت Wine مع Xvfb، وبيسجّل لقطات للشاشات المطلوبة.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'رقم تشغيل release-trial اللي فيه artifact pharmadesk-windows-trial'
+        required: false
+        default: ''
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: تنزيل حزمة الويندوز من التشغيل
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -e
+          RID="$RUN_ID"
+          if [ -z "$RID" ]; then
+            RID=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/release-trial.yml/runs?per_page=1&status=success" \
+              | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["workflow_runs"][0]["id"])')
+          fi
+          echo "run=$RID"
+          AID=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/runs/$RID/artifacts" \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); a=[x for x in d["artifacts"] if x["name"].startswith("pharmadesk-windows")]; print(a[0]["id"] if a else "")')
+          test -n "$AID"
+          curl -sL -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o win.zip
+          mkdir -p pkg && unzip -q win.zip -d pkg
+          find pkg -maxdepth 3 -type f | head -30
+
+      - name: تجهيز Wine + Xvfb
+        run: |
+          set -e
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq wine64 xvfb x11-utils imagemagick fonts-dejavu \
+            || sudo apt-get install -y -qq wine xvfb x11-utils imagemagick fonts-dejavu
+          wine --version || wine64 --version
+
+      - name: تشغيل التطبيق وتصوير الشاشات
+        run: bash scripts/windows-shots.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-shots
+          path: app/screenshots/windows/*.png
+          if-no-files-found: warn
+
+      - name: سجل الهارنس
+        if: always()
+        run: tail -80 /tmp/win.log || true

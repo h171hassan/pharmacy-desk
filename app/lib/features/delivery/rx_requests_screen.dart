@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/i18n.dart';
@@ -258,12 +260,30 @@ class _NewRxSheetState extends State<_NewRxSheet> {
       if (widget.pickImageBytes != null) {
         bytes = await widget.pickImageBytes!();
       } else {
-        // (بند ٤ في تقرير v1.2.1) اختيار «كاميرا» كان ساكت ما بيعملش حاجة على
-        // أندرويد (صلاحية الكاميرا مش موجودة). اتشال بدل ما يفضل زرار ميت —
-        // الصورة بتتاختار من المعرض/الملفات وبتشتغل.
-        final files = await FilePicker.pickFiles(type: FileType.image);
-        if (files.isEmpty) return;
-        bytes = await files.first.readAsBytes();
+        // (بند ٥ في تقرير v1.2.2) الكاميرا رجعت بصلاحية حقيقية: بنطلب إذن
+        // الكاميرا وقت الاستخدام، ولو المستخدم رفض بنقول له السبب وبنفتح
+        // المعرض. الإشعارات ليها صلاحية مستقلة بتتطلب من مكانها.
+        final camera = await _askCameraOrGallery();
+        if (camera == null) return;
+        if (camera) {
+          final status = await Permission.camera.request();
+          if (!status.isGranted) {
+            if (!mounted) return;
+            setState(() => _error = tr('محتاج إذن الكاميرا — من إعدادات التطبيق > الأذونات > الكاميرا.'));
+            return;
+          }
+          final shot = await ImagePicker().pickImage(
+            source: ImageSource.camera,
+            maxWidth: 2000,
+            imageQuality: 85,
+          );
+          if (shot == null) return;
+          bytes = await shot.readAsBytes();
+        } else {
+          final files = await FilePicker.pickFiles(type: FileType.image);
+          if (files.isEmpty) return;
+          bytes = await files.first.readAsBytes();
+        }
       }
       if (bytes == null || bytes.isEmpty) return;
       final uri = RxImage.toDataUri(Uint8List.fromList(bytes));
@@ -273,6 +293,32 @@ class _NewRxSheetState extends State<_NewRxSheet> {
       if (!mounted) return;
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     }
+  }
+
+  /// كاميرا ولا معرض؟ (بند ٥) — true = كاميرا، false = معرض، null = إلغاء.
+  Future<bool?> _askCameraOrGallery() async {
+    return showModalBottomSheet<bool>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const ValueKey('rx-camera'),
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(tr('تصوير الروشتة بالكاميرا')),
+              onTap: () => Navigator.pop(ctx, true),
+            ),
+            ListTile(
+              key: const ValueKey('rx-gallery'),
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(tr('اختيار صورة من الجهاز')),
+              onTap: () => Navigator.pop(ctx, false),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _save() async {
