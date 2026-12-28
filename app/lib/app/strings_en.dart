@@ -2512,4 +2512,6 @@ const Map<String, String> kEnglishStrings = {
 
   'صنف #{id}': 'Item #{id}',
 
+  'بادئة الفواتير (فاضي = كود الصيدلية)': 'Invoice prefix (empty = pharmacy code)',
+
 };

@@ -287,7 +287,13 @@ export async function start(cfg = loadConfig()) {
       if (devHdr && devHdr.length <= 64) {
         if (!deviceState.loaded) await loadDeviceState();
         if (deviceState.blocked.has(devHdr)) {
-          return json({ ok: false, code: 'device_limit', limit: deviceState.limit, active: deviceState.active.size, error: deviceLimitMessage(deviceState.active.size) }, 403);
+          // (بند ٩ v1.2.4) الجهاز المحجوب يدويًا كان بياخد رسالة «تجاوز حد
+          // الأجهزة» — رسالة غلط. دلوقتي رسالة مخصوصة برمز مختلف.
+          return json({
+            ok: false,
+            code: 'device_blocked',
+            error: 'الجهاز ده متوقف من إعدادات الأجهزة — كلّم المالك يشغّله تاني.',
+          }, 403);
         }
         if (!deviceState.active.has(devHdr)) {
           if (deviceState.active.size >= deviceState.limit) {

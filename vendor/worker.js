@@ -1079,7 +1079,7 @@ var SETTINGS_DEFAULTS = {
   price_change_approval_required: "1",
   tax_rate: "0",
   tax_included: "1",
-  invoice_prefix: "INV",
+  invoice_prefix: "",
   next_invoice_number: "1",
   invoice_number_padding: "6",
   receipt_show_tax: "1",

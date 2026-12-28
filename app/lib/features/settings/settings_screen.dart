@@ -45,7 +45,8 @@ List<_Group> _schema = [
   _Group(tr('الضرائب والفواتير'), [
     _Field('tax_rate', tr('نسبة الضريبة %'), type: 'number'),
     _Field('tax_included', tr('السعر شامل الضريبة'), type: 'bool'),
-    _Field('invoice_prefix', tr('بادئة الفواتير')),
+    // (بند ٩ v1.2.4) فاضي = كود الصيدلية (PH01) — نفس اللي بيطبع فعلًا.
+    _Field('invoice_prefix', tr('بادئة الفواتير (فاضي = كود الصيدلية)')),
     _Field('next_invoice_number', tr('رقم الفاتورة التالي'), type: 'number'),
     _Field('invoice_number_padding', tr('خانات الترقيم'), type: 'number'),
     // بادئة الباركود اللي السيرفر بيولّد بيها باركود الأصناف الجديدة.
