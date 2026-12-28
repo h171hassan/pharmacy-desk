@@ -109,7 +109,23 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
         final v = taxRaw.toString().trim().toLowerCase();
         _receiptShowTax = v == '1' || v == 'true' || v == 'yes';
       }
-      final settingsName = (invoiceSettings['pharmacy_name'] ?? '').toString().trim();
+      var settingsName = (invoiceSettings['pharmacy_name'] ?? '').toString().trim();
+      // (بند ٨ v1.2.4) لو الإعدادات لسه ماسحبتش، بناخد اسم الصيدلية من الترخيص
+      // المحفوظ بدل ما الإيصال يطبع «نظام الصيدلية» العام.
+      if (settingsName.isEmpty) {
+        try {
+          final db = await LocalDb.instance();
+          if (db != null) {
+            final lic = await db.query('license_state',
+                columns: ['client_name'], orderBy: 'id DESC', limit: 1);
+            if (lic.isNotEmpty) {
+              settingsName = (lic.first['client_name'] ?? '').toString().trim();
+            }
+          }
+        } catch (_) {
+          // مفيش ترخيص مخزن.
+        }
+      }
       if (settingsName.isNotEmpty) _settingsPharmacyName = settingsName;
       final settingsPhone = (invoiceSettings['phone'] ?? '').toString().trim();
       if (settingsPhone.isNotEmpty) _settingsPhone = settingsPhone;
