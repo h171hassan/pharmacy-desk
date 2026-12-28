@@ -427,44 +427,46 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
       icon: const Icon(Icons.save_rounded, size: 18),
       label: Text(_saving ? tr('جاري الحفظ…') : tr('حفظ الأمر')),
     );
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: PharmColors.mutedOf(context).withValues(alpha: 0.2))),
-      ),
-      padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.of(context).padding.bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_error != null) ...[
-            Text(_error!, style: TextStyle(color: PharmColors.dangerOf(context), fontSize: 12)),
-            const SizedBox(height: 6),
-          ],
-          LayoutBuilder(
-            builder: (ctx, c) {
-              if (c.maxWidth.isFinite && c.maxWidth >= 260) {
-                return Row(
-                  children: [
-                    Expanded(child: total),
-                    const SizedBox(width: 8),
-                    saveButton,
-                  ],
-                );
-              }
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+    // عرض محدود صريح: أي widget جوه الشريط بياخد عرضه من هنا، فمستحيل
+    // توصل constraints لا نهائية لزرار Material (ده اللي كان بيوقع الشريط).
+    return LayoutBuilder(
+      builder: (ctx, c) {
+        final width = c.maxWidth.isFinite ? c.maxWidth : MediaQuery.sizeOf(context).width;
+        final wide = width >= 260;
+        return SizedBox(
+          width: width,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: PharmColors.mutedOf(context).withValues(alpha: 0.2))),
+            ),
+            padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + MediaQuery.of(context).padding.bottom),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_error != null) ...[
+                  Text(_error!, style: TextStyle(color: PharmColors.dangerOf(context), fontSize: 12)),
+                  const SizedBox(height: 6),
+                ],
+                if (wide)
+                  Row(
+                    children: [
+                      Expanded(child: total),
+                      const SizedBox(width: 8),
+                      saveButton,
+                    ],
+                  )
+                else ...[
                   total,
                   const SizedBox(height: 6),
                   saveButton,
                 ],
-              );
-            },
+              ],
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
