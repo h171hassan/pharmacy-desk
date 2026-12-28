@@ -69,6 +69,8 @@ Future<void> hideKeyboard(WidgetTester tester) async {
 }
 
 /// بيطبع كل النصوص الظاهرة على الشاشة — للتشخيص لما اختبار يفشل.
+/// بيشمل `SelectableText` كمان: مستند الفاتورة/الإيصال كله `SelectableText`،
+/// و`Text` لوحده كان بيطلّع القايمة فاضية في اللقطات اللي جوه المستند.
 Future<List<String>> visibleTexts(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 200));
   final texts = <String>[];
@@ -76,7 +78,59 @@ Future<List<String>> visibleTexts(WidgetTester tester) async {
     final t = (e.widget as Text).data;
     if (t != null && t.trim().isNotEmpty) texts.add(t.trim());
   }
+  for (final e in find.byType(SelectableText).evaluate()) {
+    final t = (e.widget as SelectableText).data;
+    if (t != null && t.trim().isNotEmpty) texts.add(t.trim());
+  }
   return texts;
+}
+
+/// بيدخل بالحساب لو شاشة الدخول ظاهرة، وبيكمّل عادي لو التطبيق داخل بالفعل
+/// (الجلسة محفوظة بين تشغيلات flutter drive).
+Future<bool> ensureLoggedIn(
+  WidgetTester tester, {
+  required String email,
+  required String password,
+  Duration timeout = const Duration(seconds: 45),
+}) async {
+  final login = find.byKey(const ValueKey('login-email'));
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 250));
+    if (login.evaluate().isNotEmpty) {
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.enterText(login, email);
+      await tester.enterText(find.byKey(const ValueKey('login-password')), password);
+      await hideKeyboard(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
+      await tester.tap(find.byKey(const ValueKey('login-submit')));
+      await tester.pump(const Duration(milliseconds: 900));
+      return true;
+    }
+  }
+  return false;
+}
+
+/// بيسجّل خروج من الجلسة المحفوظة (لو فيه) عشان نقدر ندخل بحساب تاني.
+Future<bool> logoutIfNeeded(WidgetTester tester) async {
+  final logout = find.byTooltip('تسجيل الخروج');
+  final login = find.byKey(const ValueKey('login-email'));
+  final end = DateTime.now().add(const Duration(seconds: 30));
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 250));
+    if (login.evaluate().isNotEmpty) return true;
+    if (logout.evaluate().isNotEmpty) {
+      await tester.tap(logout.first);
+      await tester.pump(const Duration(milliseconds: 700));
+      final ok = find.widgetWithText(FilledButton, 'خروج');
+      if (ok.evaluate().isNotEmpty) {
+        await tester.tap(ok.last);
+        await tester.pump(const Duration(milliseconds: 1500));
+      }
+      return login.evaluate().isNotEmpty;
+    }
+  }
+  return false;
 }
 
 /// بينادي الهارنس ويرجّع الرد كـJSON.

@@ -33,13 +33,9 @@ void main() {
     app.main();
     await pickRoleIfAsked(tester, binding);
 
-    await waitStable(tester, find.byKey(const ValueKey('login-email')),
-        label: 'شاشة الدخول', timeout: const Duration(seconds: 90));
-    await tester.enterText(find.byKey(const ValueKey('login-email')), cashierEmail);
-    await tester.enterText(find.byKey(const ValueKey('login-password')), cashierPassword);
-    await hideKeyboard(tester);
-    await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
-    await tester.tap(find.byKey(const ValueKey('login-submit')));
+    // لازم نخرج من جلسة المالك الأول عشان ندخل بالكاشير.
+    await logoutIfNeeded(tester);
+    await ensureLoggedIn(tester, email: cashierEmail, password: cashierPassword);
 
     await waitStable(tester, find.byKey(const ValueKey('module-4')),
         label: 'الرئيسية والفواتير (كاشير)', timeout: const Duration(seconds: 120));

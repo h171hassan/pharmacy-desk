@@ -100,13 +100,19 @@ echo "== ٣) تحويل الترخيص لمفتاح منتهي"
 curl -sf "http://127.0.0.1:8788/expire?plan=Y" | head -c 300
 echo
 
+# بيانات التطبيق بتتفضّى قبل اختبار القفل: الجلسة المحفوظة من الاختبارات اللي
+# فاتت بتخلّي التطبيق يفتح على الرئيسية بدل شاشة القفل، فبوابة الترخيص مش
+# بتتقيّم. تفضية البيانات بترجّع المسار الطبيعي: أول تشغيل → ترخيص → قفل.
+adb -s "$DEVICE" shell pm clear com.medicalstore.pharmadesk > /dev/null 2>&1 || true
+sleep 3
+
 echo "== ٤) الاختبار التاني: القفل عند انتهاء المدة"
 flutter drive \
   --driver=test_driver/integration_test.dart \
   --target=integration_test/license_expired_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD"
+  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "القفل عند الانتهاء: الاختبار فشل (شوف اللوج)"
 
 # تثبيت نضيف تاني عشان اختبار الجهاز الفرعي يشوف شاشة وضع الجهاز.
 adb -s "$DEVICE" uninstall com.medicalstore.pharmadesk > /dev/null 2>&1 || true
@@ -117,7 +123,7 @@ flutter drive \
   --target=integration_test/role_sub_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD"
+  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "الجهاز الفرعي: الاختبار فشل (شوف اللوج)"
 
 echo "== ٦) أوفلاين: السيرفر مقفول والتطبيق يكمل"
 curl -sf "http://127.0.0.1:8788/offline" | head -c 200

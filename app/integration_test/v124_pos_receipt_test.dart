@@ -25,13 +25,8 @@ void main() {
     app.main();
     await pickRoleIfAsked(tester, binding);
 
-    await waitStable(tester, find.byKey(const ValueKey('login-email')),
-        label: 'شاشة الدخول', timeout: const Duration(seconds: 90));
-    await tester.enterText(find.byKey(const ValueKey('login-email')), e2eEmail);
-    await tester.enterText(find.byKey(const ValueKey('login-password')), e2ePassword);
-    await hideKeyboard(tester);
-    await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
-    await tester.tap(find.byKey(const ValueKey('login-submit')));
+    // الدخول: لو الجلسة محفوظة من تشغيل سابق بنكمّل بيها.
+    await ensureLoggedIn(tester, email: e2eEmail, password: e2ePassword);
 
     // ---- الرئيسية → الكاشير (module-3) ----
     await waitStable(tester, find.byKey(const ValueKey('module-3')),
