@@ -5,6 +5,7 @@ import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/payroll_repository.dart';
 import '../../widgets/common.dart';
+import '../../app/bidi.dart';
 
 /// بيانات موظف: راتبه ونسبته وفرعه ومبيعاته + بنود المرتب (جزاء/مكافأة/عمولة/سلفة).
 class EmployeeDetailScreen extends StatefulWidget {
@@ -86,7 +87,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
                       _kv(tr('الوظيفة'), e.jobTitle.isNotEmpty ? e.jobTitle : e.role),
                       _kv(tr('الفرع'), e.branchName.isEmpty ? '—' : e.branchName),
                       _kv(tr('الراتب الأساسي'), e.salary.toStringAsFixed(2)),
-                      _kv(tr('نسبة العمولة'), '${e.commissionPercent.toStringAsFixed(2)}%'),
+                      _kv(tr('نسبة العمولة'), percentText(e.commissionPercent, decimals: 2)),
                       _kv(tr('مبيعات الشهر'), e.salesMonth.toStringAsFixed(2)),
                       _kv(tr('الشهر'), widget.period),
                     ],

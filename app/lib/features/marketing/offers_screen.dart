@@ -6,6 +6,7 @@ import '../../data/marketing_repository.dart';
 import '../../data/party_models.dart';
 import '../../data/party_repository.dart';
 import '../../widgets/common.dart';
+import '../../app/bidi.dart';
 
 /// العروض والولاء — نفس تبويب الموقع: عروض، أكواد خصم، وتعديل نقاط الولاء.
 class OffersScreen extends StatefulWidget {
@@ -149,7 +150,7 @@ class _OffersScreenState extends State<OffersScreen> {
                       ],
                     ),
                   ),
-                  Text('${_str(o['discount_percent'])}%'),
+                  Text(percentText(double.tryParse(_str(o['discount_percent'])) ?? 0)),
                   const SizedBox(width: 8),
                   InfoPill(text: _str(o['category']).isEmpty ? tr('كل الأصناف') : _str(o['category'])),
                 ], empty: tr('مفيش عروض')),

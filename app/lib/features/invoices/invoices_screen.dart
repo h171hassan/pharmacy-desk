@@ -231,7 +231,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     ],
                   ),
                   Text(
-                    '${row.createdAt.replaceFirst('T', ' ').split('.').first} · ${row.statusLabel}'
+                    '${dateTimeText(row.createdAt)} · ${row.statusLabel}'
                     '${row.customerName.isEmpty ? ' · ${tr('عميل نقدي')}' : ' · ${row.customerName}'}'
                     '${row.hasReturns ? ' · ${trf('مرتجع {amount} ج.م', {'amount': bidiLtr(row.returnedTotal.toStringAsFixed(2))})}' : ''}',
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5),
