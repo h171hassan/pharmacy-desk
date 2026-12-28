@@ -29,7 +29,8 @@ if [ -f pkg/pharmadesk-windows-portable.zip ]; then
 fi
 find pkg -maxdepth 4 -type f \( -name '*.exe' -o -name 'server.mjs' \) | head -20 | tee -a "$LOG"
 
-EXE=$(find pkg -type f -name 'PharmaDesk.exe' | head -1)
+# اسم التطبيق في الحزمة المحمولة هو app/pharmacy_native.exe (مش PharmaDesk.exe).
+EXE=$(find pkg -type f \( -name 'PharmaDesk.exe' -o -name 'pharmacy_native.exe' \) | head -1)
 SETUP=$(find pkg -type f -iname '*Setup*.exe' | head -1)
 log "exe=$EXE setup=$SETUP"
 
@@ -48,16 +49,24 @@ if [ -z "$EXE" ] && [ -n "$SETUP" ]; then
   EXE=$(find "$WINEPREFIX/drive_c" -maxdepth 4 -name 'PharmaDesk.exe' 2>/dev/null | head -1)
   log "installed exe=$EXE"
 fi
-[ -n "$EXE" ] || fail "مفيش PharmaDesk.exe في الحزمة (المحتوى: $(ls pkg 2>/dev/null | tr '\n' ' '))"
-PKG=$(dirname "$EXE")
+[ -n "$EXE" ] || fail "مفيش exe في الحزمة (المحتوى: $(ls pkg 2>/dev/null | tr '\n' ' '))"
+APPDIR=$(dirname "$EXE")
+PKG="$APPDIR"
+# الحزمة المحمولة بتحط الـexe في app/ والسيرفر في الجذر — بنشغّل السيرفر من الجذر.
+if [ ! -f "$PKG/src/server.mjs" ] && [ -f "$APPDIR/../src/server.mjs" ]; then
+  PKG=$(cd "$APPDIR/.." && pwd)
+fi
+log "appdir=$APPDIR pkg=$PKG" 
 
 # ---- ٤) السيرفر ----
 if [ -f "$PKG/src/server.mjs" ]; then
   export PHARMADESK_CONFIG=/tmp/pd-win-config.json
   echo '{"dataDir":"/tmp/pd-win/data","port":8787}' > "$PHARMADESK_CONFIG"
   mkdir -p /tmp/pd-win/data
-  ( cd "$PKG" && node scripts/init-db.mjs >>"$LOG" 2>&1 || true )
-  ( cd "$PKG" && nohup node src/server.mjs >>"$LOG" 2>&1 & )
+  NODE_BIN=node
+  [ -x "$PKG/node/node.exe" ] && command -v wine >/dev/null && NODE_BIN="node"
+  ( cd "$PKG" && $NODE_BIN scripts/init-db.mjs >>"$LOG" 2>&1 || true )
+  ( cd "$PKG" && nohup $NODE_BIN src/server.mjs >>"$LOG" 2>&1 & )
   for i in $(seq 1 40); do
     if curl -sf http://127.0.0.1:8787/health >/dev/null 2>&1; then log "server up after ${i}s"; break; fi
     sleep 1
@@ -68,7 +77,7 @@ else
 fi
 
 # ---- ٥) التطبيق + اللقطات ----
-( cd "$PKG" && wine "$EXE" >>"$LOG" 2>&1 & )
+( cd "$APPDIR" && wine "$EXE" >>"$LOG" 2>&1 & )
 sleep 30
 
 shot() {
