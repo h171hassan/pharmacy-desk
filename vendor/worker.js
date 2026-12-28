@@ -4358,7 +4358,7 @@ async function _handlerFetch(req, env) {
     if (path === "/api/return" && req.method === "POST") {
       const st = await getSettings(env);
       const minRole = ["cashier", "pharmacist", "manager", "owner"].includes(st.return_min_role) ? st.return_min_role : "pharmacist";
-      if (!can(user, minRole)) return err("\u0627\u0644\u0645\u0631\u062A\u062C\u0639 \u064A\u062D\u062A\u0627\u062C \u062F\u0648\u0631 " + minRole + " \u0623\u0648 \u0623\u0639\u0644\u0649 \u062D\u0633\u0628 \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A", 403);
+      if (!can(user, minRole)) return err("\u0627\u0644\u0645\u0631\u062A\u062C\u0639 \u0645\u062D\u062A\u0627\u062C \u0635\u0644\u0627\u062D\u064A\u0629 \u0623\u0639\u0644\u0649 \u2014 \u062F\u0648\u0631\u0643 \u0627\u0644\u062D\u0627\u0644\u064A \u0645\u0627\u064A\u0633\u0645\u062D\u0634 \u0628\u0627\u0644\u0645\u0631\u062A\u062C\u0639. \u0627\u0637\u0644\u0628 \u0645\u0646 \u0627\u0644\u0645\u062F\u064A\u0631 \u0623\u0648 \u0627\u0644\u0645\u0627\u0644\u0643 \u064A\u0639\u0645\u0644\u0647.", 403);
       const s = await one(env, `SELECT * FROM sales WHERE id=?`, b.sale_id);
       if (!s || s.status === "held") return err("\u0641\u0627\u062A\u0648\u0631\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
       let total = 0;

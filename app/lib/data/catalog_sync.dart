@@ -527,9 +527,26 @@ class CatalogSync {
       final productServerId = (m['product_id'] as num?)?.toInt();
       if (serverId == null || productServerId == null) continue;
 
-      final productRows =
+      var productRows =
           await db.query('products', where: 'server_id = ?', whereArgs: [productServerId], limit: 1);
-      if (productRows.isEmpty) continue;
+      // (بند ٦ v1.2.4) التشغيلة كانت بتتشال لو الصنف مش في الكتالوج المحلي
+      // (صنف غير نشط أو لسه ماتسحبش)، فالمخزون المحلي يبان ناقص عن السيرفر
+      // (٩ شريط مقابل ١٠٧) والبيع يخصم من تشغيلة مش ظاهرة. بنعمل صف صنف
+      // مؤقت بـserver_id، وأول ما الكتالوج يتسحب بيتحدّث بنفس المعرّف.
+      if (productRows.isEmpty) {
+        final rawName = (m['product_name'] ?? m['name'] ?? '').toString().trim();
+        final stubId = await db.insert('products', {
+          'server_id': productServerId,
+          'name': rawName.isEmpty ? 'صنف #$productServerId' : rawName,
+          'is_active': 0,
+          'price_box': 0,
+          'price_strip': (m['cost_strip'] as num?)?.toDouble() ?? 0,
+          'stock_strips': 0,
+        });
+        productRows = [
+          {'id': stubId}
+        ];
+      }
       final localProductId = (productRows.first['id'] as num).toInt();
 
       final batch = Batch(
