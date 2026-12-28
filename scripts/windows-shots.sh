@@ -77,7 +77,10 @@ else
 fi
 
 # ---- ٥) التطبيق + اللقطات ----
-( cd "$APPDIR" && wine "$EXE" >>"$LOG" 2>&1 & )
+# مسار مطلق: wine بيشغّل من داخل فولدر التطبيق، فالمسار النسبي بيتلخبط.
+EXE_ABS="$(cd "$APPDIR" && pwd)/$(basename "$EXE")"
+log "exe_abs=$EXE_ABS"
+( cd "$APPDIR" && wine "$EXE_ABS" >>"$LOG" 2>&1 & )
 sleep 30
 
 shot() {
