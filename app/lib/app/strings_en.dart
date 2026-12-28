@@ -2510,4 +2510,6 @@ const Map<String, String> kEnglishStrings = {
   'في فرع تاني — {qty}': 'In another branch — {qty}',
   '{price} ج.م للشريط': 'EGP {price} per strip',
 
+  'صنف #{id}': 'Item #{id}',
+
 };

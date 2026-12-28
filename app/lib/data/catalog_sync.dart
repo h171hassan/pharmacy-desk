@@ -537,7 +537,9 @@ class CatalogSync {
         final rawName = (m['product_name'] ?? m['name'] ?? '').toString().trim();
         final stubId = await db.insert('products', {
           'server_id': productServerId,
-          'name': rawName.isEmpty ? 'صنف #$productServerId' : rawName,
+          'name': rawName.isEmpty
+              ? trf('صنف #{id}', {'id': '$productServerId'})
+              : rawName,
           'is_active': 0,
           'price_box': 0,
           'price_strip': (m['cost_strip'] as num?)?.toDouble() ?? 0,
