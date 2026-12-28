@@ -585,6 +585,7 @@ class LocalDb {
       CREATE TABLE IF NOT EXISTS sales (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         server_id INTEGER,
+        server_tag TEXT,
         invoice_no TEXT,
         client_uuid TEXT,
         status TEXT DEFAULT 'completed',
