@@ -176,6 +176,7 @@ void main() {
     await _settle(tester);
     expect(find.text('نسخة احتياطية كاملة JSON'), findsNothing,
         reason: 'نسخة JSON للمالك بس زي الموقع');
-    expect(find.text('تصدير الأصناف CSV'), findsOneWidget, reason: 'CSV لكل الأدوار زي الموقع');
+    // (بند ٥ في تقرير v1.2.1) أدوات الكاشير على قد دوره: التصدير للمالك/المدير بس.
+    expect(find.text('تصدير الأصناف CSV'), findsNothing, reason: 'الكاشير مالوش تصدير');
   });
 }

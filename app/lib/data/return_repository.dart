@@ -113,7 +113,7 @@ class ReturnRepository {
     // (بند ٣ في تقرير v1.2.1) الفاتورة كانت بتظهر مرتين: نسخة شبح من السحب
     // + نسختنا المحلية. مبنعرضش إلا الفواتير الحقيقية، وبعدين بنلم أي نسخة
     // مكررة لنفس الفاتورة (نفس client_uuid أو نفس الرقم) في صف واحد.
-    final where = <String>["COALESCE(s.status,'completed') NOT IN ('held','cancelled','void')"];
+    final where = <String>["s.status IN ('completed','partial_return')"];
     final args = <Object?>[];
     if (todayOnly) {
       final now = DateTime.now();
@@ -163,7 +163,7 @@ class ReturnRepository {
   Future<double> invoicesTotal({String query = '', bool todayOnly = false}) async {
     final db = await _db;
     if (db == null) return 0;
-    final where = <String>["COALESCE(s.status,'completed') NOT IN ('held','cancelled','void')"];
+    final where = <String>["s.status IN ('completed','partial_return')"];
     final args = <Object?>[];
     if (todayOnly) {
       final now = DateTime.now();
