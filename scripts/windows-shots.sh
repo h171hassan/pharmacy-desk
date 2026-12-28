@@ -116,6 +116,24 @@ if command -v xdotool >/dev/null; then
     xdotool key Return >>"$LOG" 2>&1 || true
     sleep 8
     shot "W4_after_login" || log "warn: W4 فاضية"
+    # أول تشغيل بيطلب إعداد الصيدلية — نملاه بقيم إنجليزي (xdotool مش بيكتب عربي).
+    PW="$(cat /tmp/pd-e2e/owner-password.txt)"
+    fill() { # fill X Y TEXT
+      xdotool mousemove "$1" "$2" click 1 >>"$LOG" 2>&1 || true
+      sleep 1
+      xdotool type --delay 35 "$3" >>"$LOG" 2>&1 || true
+      sleep 1
+    }
+    fill 650 216 'E2E Pharmacy'
+    fill 650 392 'E2E Owner'
+    fill 650 480 'owner@e2e.local'
+    fill 650 568 "$PW"
+    sleep 1
+    xdotool mousemove 650 708 click 1 >>"$LOG" 2>&1 || true
+    sleep 12
+    shot "W5_after_setup" || log "warn: W5 فاضية"
+    sleep 6
+    shot "W6_home_or_login" || log "warn: W6 فاضية"
   fi
 else
   log "warn: xdotool مش موجود — وقفنا عند الشاشة الأولى"
