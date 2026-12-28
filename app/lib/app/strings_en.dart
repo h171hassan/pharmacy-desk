@@ -103,8 +103,6 @@ const Map<String, String> kEnglishStrings = {
   'مفيش رد من العنوان ده في ٥ ثواني. اتأكد إن جهاز الكاشير شغال والجهازين على نفس الشبكة.':
       'No reply from that address within 5 seconds. Check that the cashier machine is running and both devices are on the same network.',
   // ===== عنوان السيرفر على الموبايل =====
-  'العنوان بتلاقيه من ipconfig على جهاز الكاشير — سطر IPv4':
-      'Find the address with ipconfig on the cashier machine (IPv4).',
   'سيرفرات اتلقت على الشبكة:':
       'Servers found on the network:',
   'لو البرنامج ده على نفس جهاز الكاشير (ويندوز): العنوان 127.0.0.1:8787 بيشتغل.':
