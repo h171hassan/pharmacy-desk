@@ -135,6 +135,18 @@ if command -v xdotool >/dev/null; then
     shot "W5_after_setup" || log "warn: W5 فاضية"
     sleep 6
     shot "W6_home_or_login" || log "warn: W6 فاضية"
+    # خطوة تانية في أول تشغيل: حساب الصيانة (اسم مستخدم + كلمة سر ١٢ حرف على الأقل).
+    xdotool mousemove 650 333 click 1 >>"$LOG" 2>&1 || true; sleep 1
+    xdotool type --delay 35 'e2eowner' >>"$LOG" 2>&1 || true; sleep 1
+    xdotool mousemove 650 393 click 1 >>"$LOG" 2>&1 || true; sleep 1
+    xdotool type --delay 35 'WineTest12345' >>"$LOG" 2>&1 || true; sleep 1
+    xdotool mousemove 650 470 click 1 >>"$LOG" 2>&1 || true; sleep 1
+    xdotool type --delay 35 'WineTest12345' >>"$LOG" 2>&1 || true; sleep 1
+    xdotool mousemove 650 529 click 1 >>"$LOG" 2>&1 || true
+    sleep 15
+    shot "W7_after_maintenance_account" || log "warn: W7 فاضية"
+    sleep 8
+    shot "W8_final_screen" || log "warn: W8 فاضية"
   fi
 else
   log "warn: xdotool مش موجود — وقفنا عند الشاشة الأولى"
