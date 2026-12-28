@@ -1,6 +1,6 @@
 ; PharmaDesk — مثبّت ويندوز (Inno Setup 6).
 ;
-;   ISCC.exe installer\pharmadesk.iss /DMyAppVersion=1.2.2 /DSourceDir=dist\pharmadesk-trial
+;   ISCC.exe installer\pharmadesk.iss /DMyAppVersion=1.2.3 /DSourceDir=dist\pharmadesk-trial
 ;
 ; بيعمل كل حاجة من غير أي أوامر: نسخ الملفات (ومعاها node.exe)، مجلد البيانات،
 ; فتح البورتات على الشبكة الخاصة، تسجيل السيرفر يشتغل مع بدء التشغيل،
@@ -8,7 +8,7 @@
 ; البيانات (C:\PharmaDeskData) مش بتتشال مع الإزالة إلا لو المستخدم علّم على كده.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.2.2"
+  #define MyAppVersion "1.2.3"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist\pharmadesk-trial"
