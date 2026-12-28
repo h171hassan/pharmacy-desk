@@ -97,7 +97,29 @@ shot() {
 shot "W1_launch" || fail "الشاشة الأولى طلعت فاضية — التطبيق مكتبش على Xvfb"
 sleep 6
 shot "W2_first_screen" || log "warn: W2 فاضية"
-shot "W3_after_login_wait" || log "warn: W3 فاضية"
+
+# ---- ننقر «جهاز رئيسي (السيرفر)» عشان نوصل لشاشة الدخول ونصوّرها ----
+# الإحداثيات من قياس لقطة الشاشة الأولى (نافذة التطبيق جوه Xvfb ١٢٨٠×٨٠٠).
+if command -v xdotool >/dev/null; then
+  xdotool mousemove 650 362 click 1 >>"$LOG" 2>&1 || true
+  sleep 4
+  shot "W3_after_main_device_click" || log "warn: W3 فاضية"
+  # خانة البريد في شاشة الدخول: ننقر ونكتب حساب الاختبار لو الباسورد موجود.
+  if [ -f /tmp/pd-e2e/owner-password.txt ]; then
+    xdotool mousemove 640 330 click 1 >>"$LOG" 2>&1 || true
+    sleep 1
+    xdotool type --delay 40 'owner@e2e.local' >>"$LOG" 2>&1 || true
+    sleep 1
+    xdotool key Tab >>"$LOG" 2>&1 || true
+    xdotool type --delay 40 "$(cat /tmp/pd-e2e/owner-password.txt)" >>"$LOG" 2>&1 || true
+    sleep 1
+    xdotool key Return >>"$LOG" 2>&1 || true
+    sleep 8
+    shot "W4_after_login" || log "warn: W4 فاضية"
+  fi
+else
+  log "warn: xdotool مش موجود — وقفنا عند الشاشة الأولى"
+fi
 
 kill $XVFB_PID 2>/dev/null || true
 log "done — $(ls -1 "$OUT"/W*.png 2>/dev/null | wc -l) shots"
