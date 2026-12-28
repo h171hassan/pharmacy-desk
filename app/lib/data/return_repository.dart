@@ -326,7 +326,7 @@ class ReturnRepository {
         if (serverItemId == null) {
           // (بند ٢) ممنوع نبعت مرتجع بسطر من غير sale_item_id — السيرفر بيرفضه
           // 400 ويفضل المخزون ناقص عندنا. بنوقف العملية برسالة واضحة.
-          throw StateError(tr('المرتجع محتاج مزامنة الفاتورة الأول — سطر «{name}» لسه مالوش معرّف على السيرفر', {'name': line.productName}));
+          throw StateError(trf('المرتجع محتاج مزامنة الفاتورة الأول — سطر «{name}» لسه مالوش معرّف على السيرفر', {'name': line.productName}));
         }
         payloadItems.add({
           'sale_item_id': serverItemId,
