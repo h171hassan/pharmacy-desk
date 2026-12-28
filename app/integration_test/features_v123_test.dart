@@ -98,6 +98,24 @@ void main() {
     expect(find.textContaining('E2E بديل ب'), findsWidgets,
         reason: 'البديل اللي عليه رصيد مش في الشيت');
 
+    // ---- ميزة ٣: ملصق السعر/الباركود من شاشة الصنف ----
+    Navigator.of(tester.element(find.byType(Scaffold).first)).pop();
+    await tester.pump(const Duration(seconds: 1));
+    await waitStable(tester, find.byKey(const ValueKey('module-2')),
+        label: 'الرئيسية قبل الأصناف', timeout: const Duration(seconds: 60));
+    await tester.tap(find.byKey(const ValueKey('module-2')));
+    await tester.pump(const Duration(seconds: 2));
+    // أول صنف في القايمة → تفاصيله → زر «طباعة ملصق».
+    final firstProduct = find.byType(ListTile);
+    expect(firstProduct, findsWidgets, reason: 'قايمة الأصناف فاضية');
+    await tester.tap(firstProduct.first);
+    await waitStable(tester, find.byKey(const ValueKey('print-label')),
+        label: 'شاشة الصنف وزر الملصق', timeout: const Duration(seconds: 60));
+    await tester.tap(find.byKey(const ValueKey('print-label')));
+    await waitStable(tester, find.byKey(const ValueKey('label-print')),
+        label: 'شيت الملصق', timeout: const Duration(seconds: 30));
+    await shot(binding, 'F3_label_sheet');
+
     if (shotFailures.isNotEmpty) {
       // بنفشل عشان اللقطات جزء من الإثبات، بس بعد ما نسجّل السبب.
       fail('لقطات فشلت: ${shotFailures.join(' | ')}');
