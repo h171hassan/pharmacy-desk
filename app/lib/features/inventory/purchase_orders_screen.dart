@@ -411,6 +411,9 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
   /// شريط الحفظ الثابت.
   Widget _footer() {
     return Container(
+      // عرض كامل صريح: الشريط بيتحط جوه Column، ولو جه بعرض غير محدود
+      // (زي ما حصل على ويندوز) الزرار كان بياخد infinite width ويقع الـlayout.
+      width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: PharmColors.mutedOf(context).withValues(alpha: 0.2))),
@@ -425,6 +428,7 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
             const SizedBox(height: 6),
           ],
           Row(
+            mainAxisSize: MainAxisSize.max,
             children: [
               // Expanded مش Spacer: النص الطويل (إجمالي كبير) ميزقش الزرار
               // بره الشريط، والزرار يفضل مقاسه معروف على أي عرض شاشة.
