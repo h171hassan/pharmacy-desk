@@ -18,6 +18,18 @@ String defaultDeviceName() {
   return tr('جهاز ويندوز');
 }
 
+/// (بند ٣ v1.2.4) وسم السيرفر المتصل — بيربط صفوف الفواتير بالسيرفر اللي
+/// جت منه، عشان قايمة الفواتير ماتخلطش صفوف كاش من سيرفر قديم.
+String serverTagOf(AppSettings s) {
+  var url = s.serverUrl.trim();
+  while (url.endsWith('/')) {
+    url = url.substring(0, url.length - 1);
+  }
+  final tenant = s.tenantSlug.trim();
+  if (url.isEmpty) return '';
+  return tenant.isEmpty ? url : url + '|' + tenant;
+}
+
 class AppSettings {
   AppSettings({
     required this.installId,

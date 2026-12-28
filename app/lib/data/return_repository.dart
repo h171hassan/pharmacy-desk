@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 import 'api_client.dart';
 import 'local_db.dart';
 import 'return_math.dart';
+import 'storage.dart';
 import '../app/i18n.dart';
 
 
@@ -115,6 +116,14 @@ class ReturnRepository {
     // مكررة لنفس الفاتورة (نفس client_uuid أو نفس الرقم) في صف واحد.
     final where = <String>["s.status IN ('completed','partial_return')"];
     final args = <Object?>[];
+    // (بند ٣ v1.2.4) القايمة تخص السيرفر المتصل بس: صفوف السيرفر القديم (لها
+    // server_id ومفيهاش وسم) ماتظهرش، والفاتورة المحلية اللي لسه ماتزامنتش
+    // (server_id فاضي) تفضل ظاهرة.
+    final tag = serverTagOf(await AppSettings.load());
+    if (tag.isNotEmpty) {
+      where.add("(s.server_tag = ? OR (s.server_tag IS NULL AND COALESCE(s.server_id,0) = 0))");
+      args.add(tag);
+    }
     if (todayOnly) {
       final now = DateTime.now();
       where.add('created_at >= ?');
@@ -165,6 +174,11 @@ class ReturnRepository {
     if (db == null) return 0;
     final where = <String>["s.status IN ('completed','partial_return')"];
     final args = <Object?>[];
+    final tag = serverTagOf(await AppSettings.load());
+    if (tag.isNotEmpty) {
+      where.add("(s.server_tag = ? OR (s.server_tag IS NULL AND COALESCE(s.server_id,0) = 0))");
+      args.add(tag);
+    }
     if (todayOnly) {
       final now = DateTime.now();
       where.add('s.created_at >= ?');

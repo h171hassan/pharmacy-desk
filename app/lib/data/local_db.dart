@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 27,
+        version: 28,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -105,6 +105,7 @@ class LocalDb {
           if (from < 25) await _addSaleCreditColumns(db);
           if (from < 26) await _addSaleReceiptTotalsColumns(db);
           if (from < 27) await _addProductRowVersion(db);
+          if (from < 28) await _addSaleServerTag(db);
         },
         ),
       );
@@ -118,6 +119,20 @@ class LocalDb {
 
 
 
+
+  /// v28 (بند ٣ v1.2.4): وسم السيرفر على الفاتورة — عشان قايمة الفواتير تعرض
+  /// فواتير السيرفر المتصل بس، وماتختلطش بصفوف كاش من سيرفر قديم.
+  static Future<void> _addSaleServerTag(Database db) async {
+    for (final sql in const [
+      'ALTER TABLE sales ADD COLUMN server_tag TEXT',
+    ]) {
+      try {
+        await db.execute(sql);
+      } catch (_) {
+        // العمود موجود بالفعل.
+      }
+    }
+  }
 
   /// v21: أرصدة الصنف من السيرفر (فرعي / كل الفروع) بالشريط والعلبة.
   static Future<void> _addProductStockColumns(Database db) async {

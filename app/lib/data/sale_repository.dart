@@ -14,6 +14,7 @@ import 'product_models.dart';
 import 'stock_math.dart';
 import 'api_client.dart';
 import 'sync_engine.dart';
+import 'storage.dart';
 
 
 /// نتيجة إنشاء فاتورة.
@@ -174,7 +175,9 @@ class SaleRepository {
         ]);
       }
 
+      final saleTag = serverTagOf(await AppSettings.load());
       final saleId = await txn.insert('sales', {
+        'server_tag': saleTag,
         'invoice_no': invoiceNo,
         'client_uuid': clientUuid,
         'status': 'completed',

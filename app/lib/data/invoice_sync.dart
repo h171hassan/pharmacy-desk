@@ -4,6 +4,7 @@ import 'api_client.dart';
 import 'local_db.dart';
 import 'sync_cursor.dart';
 import '../app/i18n.dart';
+import 'storage.dart';
 
 /// نتيجة سحب الفواتير والمرتجعات من السيرفر.
 class InvoicePullReport {
@@ -186,6 +187,8 @@ class InvoiceSync {
           whereArgs: [uuid],
           limit: 1);
     }
+    // (بند ٣ v1.2.4) الفاتورة اللي بتيجي من السيرفر بتتوسم بالسيرفر المتصل.
+    values['server_tag'] = serverTagOf(await AppSettings.load());
     int localId;
     if (found.isNotEmpty) {
       localId = (found.first['id'] as num).toInt();
