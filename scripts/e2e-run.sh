@@ -51,6 +51,10 @@ flutter drive \
   --dart-define=SERVER_URL="$SERVER" \
   --dart-define=E2E_PASSWORD="$PASSWORD" || echo "ميزات v1.2.3: الاختبار فشل (شوف اللوج)"
 
+# أمر الشراء محتاج مورد في القاعدة — بنجهّزه قبل الاختبار.
+curl -sf "http://127.0.0.1:8788/seed-supplier" | head -c 200 || true
+echo
+
 echo "== ٤ج) أمر شراء ٤ علب من الواجهة (بند ١ في تقرير v1.2.2)"
 flutter drive \
   --driver=test_driver/integration_test.dart \

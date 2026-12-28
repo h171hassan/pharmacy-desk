@@ -193,6 +193,23 @@ const helper = createServer(async (req, res) => {
       }
       return send(200, { ok: !!(idA && idB), a: idA, b: idB, a_res: a, b_res: b, batch });
     }
+    if (url.pathname === '/seed-supplier') {
+      // أمر الشراء محتاج مورد — الاختبار بيجهّز واحد قبل ما يفتح الشاشة.
+      const login = await fetch(`${base}/api/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD }),
+      });
+      if (!login.ok) return send(200, { ok: false, error: 'login failed' });
+      const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
+      const r = await fetch(`${base}/api/suppliers`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({ name: 'E2E Supplier', phone: '01000000000' }),
+      });
+      const t = await r.text();
+      return send(200, { ok: r.ok, status: r.status, body: t.slice(0, 200) });
+    }
     if (url.pathname === '/offline') {
       // قطع الاتصال: بنقفل السيرفر فعليًا — التطبيق بيشوف رفض اتصال حقيقي.
       await new Promise((r) => server.close(r));

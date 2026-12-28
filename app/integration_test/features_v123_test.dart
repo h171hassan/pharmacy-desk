@@ -12,18 +12,18 @@ import 'package:pharmacy_native/main.dart' as app;
 
 import 'e2e_helpers.dart';
 
-Future<bool> _tryScrollTo(WidgetTester tester, String text) async {
-  try {
-    await tester.scrollUntilVisible(
-      find.text(text),
-      280,
-      scrollable: find.byType(Scrollable).first,
-      maxScrolls: 40,
-    );
-    await tester.pump(const Duration(milliseconds: 500));
-    return true;
-  } catch (_) {
-    return false;
+/// بيسحب الشاشة لتحت ويصوّر — أوثق من scrollUntilVisible لأن شاشة التقارير
+/// فيها أكتر من Scrollable، والسحب بيمشي على اللي تحت الإصبع فعلًا.
+Future<void> _dragShots(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+  String prefix, {
+  int count = 4,
+}) async {
+  for (var i = 1; i <= count; i++) {
+    await tester.drag(find.byType(Scaffold).last, const Offset(0, -380));
+    await tester.pump(const Duration(milliseconds: 700));
+    await shot(binding, '${prefix}_$i');
   }
 }
 
@@ -67,15 +67,13 @@ void main() {
     await waitStable(tester, find.text('التقارير والجرد'),
         label: 'شاشة التقارير', timeout: const Duration(seconds: 90));
     await shot(binding, 'R1_reports_profit');
-    if (await _tryScrollTo(tester, 'الأصناف وتصنيف ABC')) {
-      await shot(binding, 'R2_reports_top_items');
-    }
-    if (await _tryScrollTo(tester, 'رواكد (مفيش بيع ٩٠ يوم)')) {
-      await shot(binding, 'R3_reports_dead_stock');
-    }
+    // أعلى الأصناف + الرواكد + الربح بالتشغيلة: بنسحب الشاشة ونصوّر كل شاشة.
+    await _dragShots(tester, binding, 'R2_reports_scroll', count: 5);
 
     // ---- ميزة ٢: بدائل عند نفاد الصنف ----
-    await tester.pageBack();
+    // رجوع للرئيسية من غير pageBack (مفيش زرار رجوع من نوع Cupertino هنا).
+    Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
+    await tester.pump(const Duration(seconds: 1));
     await waitStable(tester, find.byKey(const ValueKey('module-3')),
         label: 'الرئيسية بعد التقارير', timeout: const Duration(seconds: 60));
     await tester.ensureVisible(find.byKey(const ValueKey('module-3')));
