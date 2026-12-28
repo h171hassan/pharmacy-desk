@@ -1125,6 +1125,7 @@ var SETTINGS_DEFAULTS = {
   attendance_require_pin: "0",
   // (ميزة ٦) صلاحيات أدق — الدور الأدنى لكل عملية، والقرار في السيرفر مش الواجهة.
   see_profit_min_role: "owner",
+  alerts_min_role: "owner",
   price_change_min_role: "manager",
   cancel_invoice_min_role: "manager",
   notify_channel: "internal",
@@ -3887,6 +3888,31 @@ async function _handlerFetch(req, env) {
         agents: RR(9),
         shift: RR(10)[0] || null
       });
+    }
+    // (ميزة ١) تنبيهات ذكية للمالك عند فتح البرنامج: صلاحية قريبة، نقص مخزون،
+    // وديون عملاء متأخرة — كل صف فيه معرّف عشان الواجهة توديك على الصنف/العميل.
+    if (path === "/api/alerts" && req.method === "GET") {
+      const st = await getSettings(env);
+      const minRole = ["cashier", "pharmacist", "manager", "owner"].includes(st.alerts_min_role) ? st.alerts_min_role : "owner";
+      if (!can(user, minRole)) return json2({ ok: true, hidden: true, expiry: [], low: [], debts: [] });
+      const days = [30, 60, 90].includes(+st.expiry_alert_days) ? +st.expiry_alert_days : 90;
+      const expiry = await all(env, `SELECT b.id batch_id,b.product_id,p.name,b.batch_no,b.expiry_date,
+          CAST(julianday(b.expiry_date)-julianday(date('now')) AS INTEGER) days_left,b.qty_strips
+        FROM batches b JOIN products p ON p.id=b.product_id
+        WHERE b.qty_strips>0 AND b.expiry_date<=date('now','+'||?||' days')
+        ORDER BY b.expiry_date ASC LIMIT 50`, days).catch(() => []);
+      const low = await all(env, `SELECT p.id product_id,p.name,p.min_stock,
+          COALESCE(SUM(b.qty_strips),0) stock_strips,
+          MAX(1,COALESCE(NULLIF(p.strips_per_box,0),1)) strips_per_box
+        FROM products p LEFT JOIN batches b ON b.product_id=p.id AND b.qty_strips>0
+        WHERE p.active=1 AND COALESCE(NULLIF(p.min_stock,''),0)>0
+        GROUP BY p.id HAVING (COALESCE(SUM(b.qty_strips),0)/MAX(1,COALESCE(NULLIF(p.strips_per_box,0),1)))<=COALESCE(NULLIF(p.min_stock,''),0)
+        ORDER BY stock_strips ASC LIMIT 50`).catch(() => []);
+      const debts = await all(env, `SELECT c.id customer_id,c.name,c.phone,ROUND(COALESCE(c.balance,0),2) balance,
+          (SELECT MAX(s.created_at) FROM sales s WHERE s.customer_id=c.id AND COALESCE(s.paid_credit,0)>COALESCE(s.credit_paid,0)) last_credit_sale
+        FROM customers c WHERE COALESCE(c.balance,0)>0
+        ORDER BY balance DESC LIMIT 50`).catch(() => []);
+      return json2({ ok: true, hidden: false, expiry_days: days, expiry, low, debts });
     }
     if (path === "/api/dashboard") {
       const dash = await dashboard(env);

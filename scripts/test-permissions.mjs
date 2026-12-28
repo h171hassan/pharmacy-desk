@@ -109,6 +109,27 @@ try {
     ok('المالك بيلغي فاتورة', cancelOwner.status === 200, `${cancelOwner.status} ${cancelOwner.text.slice(0, 120)}`);
   }
 
+  // ---- (ميزة ١) تنبيهات ذكية: صلاحية قريبة + نقص + ديون ----
+  await post('/api/products', { name: 'صنف قرب ينتهي', price_strip: 5, strips_per_box: 1, min_stock: 0 });
+  const soon = await post('/api/products', { name: 'صنف قرب ينتهي', price_strip: 5, strips_per_box: 1 });
+  const soonId = soon.json?.id;
+  await post('/api/batches', { product_id: soonId, batch_no: 'EXP1', expiry_date: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10), qty_strips: 3, cost_strip: 2 });
+  await post('/api/customers', { name: 'عميل مديون', phone: '01000000009', credit_limit: 500 });
+  // بيع آجل بسيط عشان يبقى على العميل رصيد
+  const cust = await j('/api/customers', { headers: H });
+  const custId = ((cust.json?.rows || [])[0] || {}).id;
+  if (custId) {
+    await post('/api/checkout', { branch_id: 1, customer_id: custId, items: [{ product_id: pid, qty_units: 1, unit: 'strip' }], paid_credit: 20 });
+  }
+  const alertsOwner = await j('/api/alerts', { headers: H });
+  ok('تنبيهات: المالك بيشوفها', alertsOwner.status === 200 && alertsOwner.json?.hidden !== true, alertsOwner.text.slice(0, 120));
+  ok('تنبيهات: فيه صلاحية قريبة', (alertsOwner.json?.expiry || []).length >= 1, JSON.stringify(alertsOwner.json?.expiry || []).slice(0, 120));
+  ok('تنبيهات: صف الصلاحية فيه معرّف الصنف', ((alertsOwner.json?.expiry || [])[0] || {}).product_id > 0, JSON.stringify((alertsOwner.json?.expiry || [])[0] || {}));
+  ok('تنبيهات: فيه ديون عملاء', (alertsOwner.json?.debts || []).length >= 1, JSON.stringify(alertsOwner.json?.debts || []).slice(0, 120));
+  await post('/api/settings', { alerts_min_role: 'owner' });
+  const alertsCashier = await j('/api/alerts', { headers: { cookie: cashier.cookie } });
+  ok('تنبيهات: الكاشير مخفي عنه', alertsCashier.json?.hidden === true, JSON.stringify(alertsCashier.json?.hidden));
+
   server.close();
 } finally {
   writeFileSync(licenseFile, licenseBackup);
