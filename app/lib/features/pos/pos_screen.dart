@@ -286,7 +286,18 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       }
     }
     if (!mounted) return;
-    final available = subs.where((r) => r.sellable > 0).toList();
+    // (ميزة ٢) البديل بيتشال بس لو مفيش رصيد في أي مكان. اللي رصيده على
+    // السيرفر بس (مش على الجهاز) بيتعرض معلّم «في فرع تاني» ومش بيتحط في
+    // الفاتورة من هنا — عشان ما نبيعش حاجة مش موجودة على الجهاز فعلًا.
+    bool onDevice(ProductRow r) => r.batches.isNotEmpty && r.sellable > 0;
+    final available = subs.where((r) => r.sellable > 0).toList()
+      ..sort((a, b) {
+        final aLocal = onDevice(a) ? 0 : 1;
+        final bLocal = onDevice(b) ? 0 : 1;
+        if (aLocal != bLocal) return aLocal.compareTo(bLocal);
+        return a.product.name.compareTo(b.product.name);
+      });
+    final anyOnDevice = available.any(onDevice);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -304,8 +315,10 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                 const SizedBox(height: 4),
                 Text(
                   available.isEmpty
-                      ? tr('مفيش بديل بنفس المادة الفعالة عنده رصيد دلوقتي.')
-                      : tr('نفس المادة الفعالة وفيها رصيد — دوس على أي واحد يتحط في الفاتورة.'),
+                      ? tr('مفيش بديل بنفس المادة الفعالة عنده رصيد في أي فرع دلوقتي.')
+                      : anyOnDevice
+                          ? tr('نفس المادة الفعالة وفيها رصيد — دوس على أي واحد يتحط في الفاتورة.')
+                          : tr('البدائل موجودة في فرع تاني بس — مش على الجهاز ده دلوقتي.'),
                   style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(ctx)),
                 ),
                 const SizedBox(height: 8),
@@ -322,21 +335,46 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                   ListTile(
                     key: ValueKey('substitute-${sub.product.id}'),
                     dense: true,
-                    title: Text(sub.product.name, style: const TextStyle(fontSize: 13)),
+                    enabled: onDevice(sub),
+                    title: Row(
+                      children: [
+                        Expanded(
+                          child: Text(sub.product.name, style: const TextStyle(fontSize: 13)),
+                        ),
+                        if (!onDevice(sub))
+                          Container(
+                            key: ValueKey('substitute-other-branch-${sub.product.id}'),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: PharmColors.mutedOf(ctx).withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              trf('في فرع تاني — {qty}', {
+                                'qty': formatPacks(sub.sellable,
+                                    stripsPerBox: sub.product.unitsPerBox.toDouble(),
+                                    unitsPerStrip: sub.product.unitsPerStrip.toDouble()),
+                              }),
+                              style: TextStyle(fontSize: 10.5, color: PharmColors.mutedOf(ctx)),
+                            ),
+                          ),
+                      ],
+                    ),
                     subtitle: Text(
-                        trf('{qty} · {price} ج.م للشريط', {
-                          'qty': formatPacks(sub.sellable.toDouble(),
-                              stripsPerBox: sub.product.unitsPerBox.toDouble(),
-                              unitsPerStrip: sub.product.unitsPerStrip.toDouble()),
+                        trf('{price} ج.م للشريط', {
                           'price': sub.product.priceStrip.toStringAsFixed(2),
                         }),
                         style: const TextStyle(fontSize: 11)),
-                    trailing: Icon(Icons.add_shopping_cart_rounded,
-                        size: 18, color: PharmColors.primaryOf(ctx)),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _add(sub, unit: SellUnit.box);
-                    },
+                    trailing: Icon(
+                        onDevice(sub) ? Icons.add_shopping_cart_rounded : Icons.storefront_outlined,
+                        size: 18,
+                        color: onDevice(sub) ? PharmColors.primaryOf(ctx) : PharmColors.mutedOf(ctx)),
+                    onTap: onDevice(sub)
+                        ? () {
+                            Navigator.pop(ctx);
+                            _add(sub, unit: SellUnit.box);
+                          }
+                        : null,
                   ),
               ],
             ),

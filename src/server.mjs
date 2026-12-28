@@ -706,9 +706,13 @@ export async function start(cfg = loadConfig()) {
         const pid = Number(altM[1]);
         const prd = await env.DB.prepare('SELECT active_ingredient FROM products WHERE id=?').bind(pid).first().catch(() => null);
         const ing = String(prd?.active_ingredient || '').trim();
+        // بنرجّع الرصيد كمان: البديل اللي مش على الجهاز بيتعلّم «في فرع تاني»
+        // بدل ما يتشال من القايمة ويبان كأن مفيش بديل.
         const rows = ing
-          ? (await env.DB.prepare(`SELECT id,name,active_ingredient,price_box,price_strip,active FROM products
-              WHERE active_ingredient=? AND id<>? AND COALESCE(active,1)=1 ORDER BY name LIMIT 50`).bind(ing, pid).all()).results || []
+          ? (await env.DB.prepare(`SELECT p.id,p.name,p.active_ingredient,p.price_box,p.price_strip,p.active,
+                COALESCE((SELECT SUM(b.qty_strips) FROM batches b WHERE b.product_id=p.id),0) AS stock_strips
+              FROM products p
+              WHERE p.active_ingredient=? AND p.id<>? AND COALESCE(p.active,1)=1 ORDER BY p.name LIMIT 50`).bind(ing, pid).all()).results || []
           : [];
         return json({ ok: true, alternatives: rows });
       }

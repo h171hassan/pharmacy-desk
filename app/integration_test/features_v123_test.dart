@@ -99,12 +99,15 @@ void main() {
     expect(header, findsWidgets, reason: 'شيت البدائل ما فتحش');
     // الشيت لازم يعرض بدائل بنفس المادة الفعالة؛ لو مفيش رصيد في أي بديل
     // بيكتبها بصراحة — الحالتين إثبات إن الشيت شغال والرسالة صح.
+    // الشيت لازم يعرض البديل (من رصيد السيرفر حتى لو مش على الجهاز) ويعلّمه
+    // «في فرع تاني»، أو يقول «مفيش بديل» لو مفيش رصيد في أي مكان.
     final hasAlt = find.textContaining('E2E بديل ب').evaluate().isNotEmpty;
     final saysNone = find.textContaining('مفيش بديل').evaluate().isNotEmpty;
+    final otherBranch = find.textContaining('في فرع تاني').evaluate().isNotEmpty;
     expect(hasAlt || saysNone, isTrue,
         reason: 'الشيت مفتحش على قايمة بدائل ولا رسالة «مفيش بديل»');
     // ignore: avoid_print
-    print('SUBSTITUTES: hasAlt=$hasAlt saysNone=$saysNone');
+    print('SUBSTITUTES: hasAlt=$hasAlt saysNone=$saysNone otherBranch=$otherBranch');
 
     // ---- ميزة ٣: ملصق السعر/الباركود من شاشة الصنف ----
     Navigator.of(tester.element(find.byType(Scaffold).first)).pop();

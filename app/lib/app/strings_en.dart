@@ -2503,4 +2503,11 @@ const Map<String, String> kEnglishStrings = {
 
   'طباعة ملصق': 'Print label',
 
+  'مفيش بديل بنفس المادة الفعالة عنده رصيد في أي فرع دلوقتي.':
+      'No alternative with the same active ingredient has stock in any branch right now.',
+  'البدائل موجودة في فرع تاني بس — مش على الجهاز ده دلوقتي.':
+      'The alternatives are in another branch only — not on this device right now.',
+  'في فرع تاني — {qty}': 'In another branch — {qty}',
+  '{price} ج.م للشريط': 'EGP {price} per strip',
+
 };
