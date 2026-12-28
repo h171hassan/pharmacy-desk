@@ -91,8 +91,12 @@ void main() {
 
     test('الصلاحيات اللي لسه محتاجينها موجودة', () {
       expect(manifest.contains('android.permission.INTERNET'), isTrue);
-      expect(manifest.contains('android.permission.POST_NOTIFICATIONS'), isFalse,
+      // (بند ٥ في تقرير v1.2.2) الإشعارات والكاميرا بقوا مطلوبين بكود حقيقي:
+      // الكاميرا لتصوير الروشتة، والإشعارات لتنبيهات النظام.
+      expect(manifest.contains('android.permission.POST_NOTIFICATIONS'), isTrue,
           reason: 'إشعارات النظام');
+      expect(manifest.contains('android.permission.CAMERA'), isTrue,
+          reason: 'كاميرا الروشتة');
       expect(manifest.contains('BLUETOOTH_CONNECT'), isTrue, reason: 'طابعة بلوتوث');
     });
 

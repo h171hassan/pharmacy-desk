@@ -632,6 +632,18 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   Future<void> _openReturn(InvoiceRow row) async {
     final lines = await widget.returns.returnableLines(row.id);
     if (!mounted) return;
+    // (بند ٢) لو الفاتورة على السيرفر وسطورها لسه بلا معرّف، المرتجع هيترفض
+    // 400 من السيرفر. بنقول للمستخدم يحدّث الفواتير الأول بدل ما يضيع المخزون.
+    if (row.serverId != null) {
+      final items = await widget.returns.itemsOf(row.id);
+      final missing = items.any((i) => (i['server_id'] as num?) == null);
+      if (missing && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('الفاتورة محتاجة تحديث قبل المرتجع — اضغط تحديث الفواتير وبعدين جرّب تاني.')),
+        ));
+        return;
+      }
+    }
     if (lines.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('مفيش سطور قابلة للمرتجع'))));
       return;

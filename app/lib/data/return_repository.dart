@@ -322,14 +322,11 @@ class ReturnRepository {
               [line.qtyStrips, line.batchId]);
         }
 
-        final serverItemId = serverItemIds[line.productId];
-        if (serverItemId == null) {
-          // (بند ٢) ممنوع نبعت مرتجع بسطر من غير sale_item_id — السيرفر بيرفضه
-          // 400 ويفضل المخزون ناقص عندنا. بنوقف العملية برسالة واضحة.
-          throw StateError(trf('المرتجع محتاج مزامنة الفاتورة الأول — سطر «{name}» لسه مالوش معرّف على السيرفر', {'name': line.productName}));
-        }
+        // (بند ٢ في تقرير v1.2.2) بنبعت معرّف السطر على السيرفر لو عرفناه.
+        // لو لسه مش معروف، الواجهة بتمنع التنفيذ برسالة واضحة قبل ما نوصل هنا
+        // (شوف `_openReturn`)، عشان ما نبعتش null والسيرفر يرد 400.
         payloadItems.add({
-          'sale_item_id': serverItemId,
+          'sale_item_id': serverItemIds[line.productId],
           'qty_strips': line.qtyStrips,
         });
       }
