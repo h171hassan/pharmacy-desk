@@ -119,10 +119,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const ValueKey('module-2')));
     await tester.pump(const Duration(seconds: 2));
-    // أول صنف في القايمة → تفاصيله → زر «طباعة ملصق».
-    final firstProduct = find.byType(ListTile);
-    expect(firstProduct, findsWidgets, reason: 'قايمة الأصناف فاضية');
-    await tester.tap(firstProduct.first);
+    // نبحث عن الصنف اللي اتزرع في الهارنس، وبعدين ندخل تفاصيله.
+    await waitStable(tester, find.byKey(const ValueKey('products-search')),
+        label: 'بحث الأصناف', timeout: const Duration(seconds: 60));
+    await tester.enterText(find.byKey(const ValueKey('products-search')), 'E2E صنف مبيع');
+    await tester.pump(const Duration(seconds: 2));
+    await hideKeyboard(tester);
+    final firstProduct = find.textContaining('E2E صنف مبيع');
+    expect(firstProduct, findsWidgets, reason: 'الصنف التجريبي مش ظاهر في قايمة الأصناف');
+    await tester.tap(firstProduct.last);
+    await tester.pump(const Duration(seconds: 2));
     await waitStable(tester, find.byKey(const ValueKey('print-label')),
         label: 'شاشة الصنف وزر الملصق', timeout: const Duration(seconds: 60));
     await tester.tap(find.byKey(const ValueKey('print-label')));

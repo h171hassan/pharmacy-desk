@@ -214,6 +214,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             child: TextField(
+              key: const ValueKey('products-search'),
               controller: _search,
               onChanged: (_) => _load(),
               decoration: InputDecoration(
