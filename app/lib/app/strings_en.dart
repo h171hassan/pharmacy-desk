@@ -2491,4 +2491,16 @@ const Map<String, String> kEnglishStrings = {
   'النسخة الاحتياطية التلقائية فشلت': 'The automatic backup failed',
   'اتأكد إن مجلد البيانات عليه مساحة، وجرّب نسخة يدوية من لوحة الصيانة.': 'Check the data folder has free space, and try a manual backup from maintenance.',
   'السبب: {error}': 'Reason: {error}',
+  'مم': 'mm',
+  'مفيش طابعة متصلة': 'No printer is connected',
+  'معاينة المحتوى': 'Content preview',
+  'مفيش باركود للصنف': 'This item has no barcode',
+  'الباركود بيترسم على الطابعة نفسها (Code 128) — الخانة دي بتوضح الرقم اللي هيتطبع.':
+      'The barcode is drawn by the printer itself (Code 128) — this box shows the number that will be printed.',
+  'بيطبع…': 'Printing…',
+  'اطبع': 'Print',
+  'اتبعث الملصق للطباعة ({copies})': 'Label sent to the printer ({copies})',
+
+  'طباعة ملصق': 'Print label',
+
 };

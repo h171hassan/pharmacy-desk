@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../app/i18n.dart';
 
 import '../../app/qty_format.dart';
 import '../../app/theme.dart';
+import '../../data/label_print.dart';
+import '../../data/storage.dart';
+import 'label_print_sheet.dart';
 import '../../data/product_models.dart';
 import '../../data/product_repository.dart';
 import '../../data/settings_repository.dart';
@@ -72,6 +76,21 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   List<BatchLike> get _likes => _batches.map((b) => b.toLike()).toList();
 
+  /// (ميزة ٣) ملصق الصنف: بنقرا إعدادات الطباعة، والشيت بيورّي المحتوى قبل
+  /// ما يتبعت. لو الطابعة مش متصلة بنقول للمستخدم بصراحة بدل ما نبلع الخطأ.
+  Future<void> _printLabel(Product product) async {
+    final settings = await AppSettings.load();
+    if (!mounted) return;
+    await showLabelSheet(
+      context,
+      product: product,
+      settings: settings,
+      onPrint: (data) => LabelPrinter(settings, onSystemText: (text) async {
+        await Clipboard.setData(ClipboardData(text: text));
+      }).print(data),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final product = _product;
@@ -79,6 +98,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       appBar: AppBar(
         title: Text(product?.name ?? tr('الصنف')),
         actions: [
+          // (ميزة ٣) طباعة ملصق سعر/باركود بمقاسات الطابعات الشايعة.
+          if (product != null)
+            IconButton(
+              key: const ValueKey('print-label'),
+              tooltip: tr('طباعة ملصق'),
+              icon: const Icon(Icons.print_outlined),
+              onPressed: () => _printLabel(product),
+            ),
           if (product != null)
             IconButton(
               tooltip: tr('تعديل الصنف'),
