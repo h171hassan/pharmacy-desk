@@ -675,7 +675,18 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      // (بند ٧ v1.2.4) رسالة الرفض بتظهر كاملة (عربي من السيرفر) ومش مخفية
+      // ورا الشيت، وبنعرضها ٦ ثواني عشان تتقرا.
+      final msg = e is ApiException && e.message.trim().isNotEmpty
+          ? e.message.trim()
+          : trf('تعذر تنفيذ المرتجع: {error}', {'error': '$e'});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          duration: const Duration(seconds: 6),
+          backgroundColor: PharmColors.dangerOf(context),
+        ),
+      );
     }
   }
 }

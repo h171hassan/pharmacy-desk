@@ -2514,4 +2514,6 @@ const Map<String, String> kEnglishStrings = {
 
   'بادئة الفواتير (فاضي = كود الصيدلية)': 'Invoice prefix (empty = pharmacy code)',
 
+  'تعذر تنفيذ المرتجع: {error}': 'Could not complete the return: {error}',
+
 };
