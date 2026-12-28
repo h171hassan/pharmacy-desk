@@ -119,7 +119,7 @@ class ReturnRepository {
     // (بند ٣ v1.2.4) القايمة تخص السيرفر المتصل بس: صفوف السيرفر القديم (لها
     // server_id ومفيهاش وسم) ماتظهرش، والفاتورة المحلية اللي لسه ماتزامنتش
     // (server_id فاضي) تفضل ظاهرة.
-    final tag = serverTagOf(await AppSettings.load());
+    final tag = await currentServerTag();
     if (tag.isNotEmpty) {
       where.add("(s.server_tag = ? OR (s.server_tag IS NULL AND COALESCE(s.server_id,0) = 0))");
       args.add(tag);
@@ -174,7 +174,7 @@ class ReturnRepository {
     if (db == null) return 0;
     final where = <String>["s.status IN ('completed','partial_return')"];
     final args = <Object?>[];
-    final tag = serverTagOf(await AppSettings.load());
+    final tag = await currentServerTag();
     if (tag.isNotEmpty) {
       where.add("(s.server_tag = ? OR (s.server_tag IS NULL AND COALESCE(s.server_id,0) = 0))");
       args.add(tag);

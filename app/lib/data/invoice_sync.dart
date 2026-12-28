@@ -188,7 +188,7 @@ class InvoiceSync {
           limit: 1);
     }
     // (بند ٣ v1.2.4) الفاتورة اللي بتيجي من السيرفر بتتوسم بالسيرفر المتصل.
-    values['server_tag'] = serverTagOf(await AppSettings.load());
+    values['server_tag'] = await currentServerTag();
     int localId;
     if (found.isNotEmpty) {
       localId = (found.first['id'] as num).toInt();

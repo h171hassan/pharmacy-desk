@@ -175,7 +175,7 @@ class SaleRepository {
         ]);
       }
 
-      final saleTag = serverTagOf(await AppSettings.load());
+      final saleTag = await currentServerTag();
       final saleId = await txn.insert('sales', {
         'server_tag': saleTag,
         'invoice_no': invoiceNo,

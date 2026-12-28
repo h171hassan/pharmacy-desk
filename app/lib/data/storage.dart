@@ -30,6 +30,16 @@ String serverTagOf(AppSettings s) {
   return tenant.isEmpty ? url : url + '|' + tenant;
 }
 
+/// نفس [serverTagOf] بس بترجع فاضي لو الإعدادات مش متاحة (اختبارات وحدة
+/// بتشغّل الكود من غير shared_preferences).
+Future<String> currentServerTag() async {
+  try {
+    return serverTagOf(await AppSettings.load());
+  } catch (_) {
+    return '';
+  }
+}
+
 class AppSettings {
   AppSettings({
     required this.installId,
