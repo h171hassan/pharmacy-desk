@@ -104,8 +104,9 @@ if command -v xdotool >/dev/null; then
   xdotool mousemove 650 362 click 1 >>"$LOG" 2>&1 || true
   sleep 4
   shot "W3_after_main_device_click" || log "warn: W3 فاضية"
-  # خانة البريد في شاشة الدخول: ننقر ونكتب حساب الاختبار لو الباسورد موجود.
-  if [ -f /tmp/pd-e2e/owner-password.txt ]; then
+  # إعداد أول مرة على ويندوز: بنعمل صيدلية اختبار بكلمة مرور معروفة
+  # (مش محتاجين ملف باسورد المحاكي — ويندوز بيعمل قاعدته بنفسه).
+  if true; then
     xdotool mousemove 640 330 click 1 >>"$LOG" 2>&1 || true
     sleep 1
     xdotool type --delay 40 'owner@e2e.local' >>"$LOG" 2>&1 || true
@@ -117,7 +118,7 @@ if command -v xdotool >/dev/null; then
     sleep 8
     shot "W4_after_login" || log "warn: W4 فاضية"
     # أول تشغيل بيطلب إعداد الصيدلية — نملاه بقيم إنجليزي (xdotool مش بيكتب عربي).
-    PW="$(cat /tmp/pd-e2e/owner-password.txt)"
+    PW="${WINE_TEST_PW:-WineTest1234}"
     fill() { # fill X Y TEXT
       xdotool mousemove "$1" "$2" click 1 >>"$LOG" 2>&1 || true
       sleep 1
