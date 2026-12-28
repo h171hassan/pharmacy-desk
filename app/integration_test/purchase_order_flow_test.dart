@@ -53,12 +53,9 @@ void main() {
         label: 'نموذج أمر الشراء', timeout: const Duration(seconds: 30));
     await shot(binding, 'P1_po_form_empty');
 
-    // أول صنف في الكتالوج المحلي (مش بنفترض اسم معين).
-    final products = await harness('/api?login=1&path=${Uri.encodeComponent('/api/products')}');
-    final rows = (products['rows'] as List?) ?? const [];
-    final first = rows.isEmpty ? null : (rows.first as Map);
-    final name = (first?['name'] ?? '').toString();
-    expect(name.isNotEmpty, isTrue, reason: 'مفيش أصناف على السيرفر للاختبار');
+    // (v1.2.4) الصنف اللي بيزرعه الهارنس قبل الاختبار — مش بنقرا القايمة من
+    // الـAPI عشان الاستجابة بتتقص لـ٤٠٠ حرف.
+    const name = 'E2E صنف مبيع';
 
     await tester.enterText(find.byKey(const ValueKey('po-search')), name);
     await tester.pump(const Duration(milliseconds: 600));
