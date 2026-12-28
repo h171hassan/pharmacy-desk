@@ -225,6 +225,8 @@ export async function start(cfg = loadConfig()) {
   // سريع، والقاعدة هي المصدر عند أول طلب وبعد أي تعديل من إعدادات الأجهزة.
   const DEVICE_LIMIT_DEFAULT = 3;
   const deviceState = { loaded: false, limit: DEVICE_LIMIT_DEFAULT, active: new Set(), blocked: new Set(), touched: new Map() };
+  // (ميزة ٤) آخر نتيجة نسخة احتياطية — بتتقرا من الواجهة عشان التنبيه.
+  let lastBackup = null;
   const loadDeviceState = async () => {
     const rows = (await env.DB.prepare('SELECT install_id, COALESCE(blocked,0) AS blocked FROM install_devices').all().catch(() => ({ results: [] }))).results || [];
     deviceState.active.clear();
@@ -393,6 +395,21 @@ export async function start(cfg = loadConfig()) {
       if (url.pathname === '/api/local/backups' && req.method === 'GET') {
         if (!(await requireOwner(req, res))) return;
         return json({ ok: true, backups: listBackups({ dataDir: cfg.dataDir, cfg }) });
+      }
+      if (url.pathname === '/api/local/backup-status' && req.method === 'GET') {
+        // (ميزة ٤) حالة النسخ الاحتياطي التلقائي: آخر مرة اتعملت، نجحت ولا لأ.
+        const list = (() => { try { return listBackups({ dataDir: cfg.dataDir, cfg }); } catch { return []; } })();
+        const latest = list[0] || null;
+        return json({
+          ok: true,
+          every_hours: 24,
+          last_run: lastBackup,
+          latest_file: latest?.file || '',
+          latest_at: latest?.at || '',
+          latest_bytes: latest?.bytes || 0,
+          count: list.length,
+          failed: lastBackup ? lastBackup.ok === false : false,
+        });
       }
       if (url.pathname === '/api/local/backups' && req.method === 'POST') {
         if (!(await requireOwner(req, res))) return;
@@ -792,6 +809,7 @@ export async function start(cfg = loadConfig()) {
   // Daily local backup; runs at startup too so a shop that never restarts still gets one.
   const backupEvery = 24 * 60 * 60 * 1000;
   const runBackup = () => {
+    // (ميزة ٤) بنسجل نتيجة آخر نسخة احتياطية عشان الواجهة تنبّه لو فشلت.
     try {
       const out = makeBackup({
         db: env.DB,
@@ -800,8 +818,16 @@ export async function start(cfg = loadConfig()) {
         cfg,
         targets: cfg.backupTargets || [],
       });
+      lastBackup = {
+        at: new Date().toISOString(),
+        ok: out.ok !== false,
+        file: out.file || '',
+        bytes: out.bytes || 0,
+        error: out.ok === false ? (out.error || 'فشلت النسخة') : '',
+      };
       console.log('backup', out.ok ? 'ok' : 'failed', out.file, out.bytes);
     } catch (e) {
+      lastBackup = { at: new Date().toISOString(), ok: false, file: '', bytes: 0, error: String(e.message || e) };
       console.log('backup failed', String(e.message || e));
     }
   };

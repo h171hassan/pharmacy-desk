@@ -2483,4 +2483,12 @@ const Map<String, String> kEnglishStrings = {
   'مديونية {amount} ج.م': 'Owes EGP {amount}',
   '{n} تنبيه محتاج مراجعة': '{n} alerts need review',
   '{exp} صلاحية قريبة · {low} تحت حد الطلب · {debt} ديون': '{exp} expiring · {low} low stock · {debt} debts',
+  '{name}: مفيش مخزون — بدائل متاحة': '{name}: out of stock — substitutes available',
+  'مفيش بديل بنفس المادة الفعالة عنده رصيد دلوقتي.': 'No substitute with the same active ingredient has stock right now.',
+  'نفس المادة الفعالة وفيها رصيد — دوس على أي واحد يتحط في الفاتورة.': 'Same active ingredient, in stock — tap one to add it to the invoice.',
+  'ارجع للبحث': 'Back to search',
+  '{qty} · {price} ج.م للشريط': '{qty} · EGP {price} per strip',
+  'النسخة الاحتياطية التلقائية فشلت': 'The automatic backup failed',
+  'اتأكد إن مجلد البيانات عليه مساحة، وجرّب نسخة يدوية من لوحة الصيانة.': 'Check the data folder has free space, and try a manual backup from maintenance.',
+  'السبب: {error}': 'Reason: {error}',
 };

@@ -273,6 +273,78 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
     await _loadOtherBranchStock();
   }
 
+  /// (ميزة ٢) بدائل الصنف النافد: نفس المادة الفعالة وفيها رصيد.
+  /// بنجيبهم من السيرفر (`/api/products/:id/alternatives`) وبنعرض المتاح بس.
+  Future<void> _showSubstitutes(ProductRow row) async {
+    final serverId = row.product.serverId ?? 0;
+    List<ProductRow> subs = const [];
+    if (serverId > 0) {
+      try {
+        subs = await widget.products.alternatives(serverId);
+      } catch (_) {
+        subs = const [];
+      }
+    }
+    if (!mounted) return;
+    final available = subs.where((r) => r.sellable > 0).toList();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(trf('{name}: مفيش مخزون — بدائل متاحة', {'name': row.product.name}),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(
+                  available.isEmpty
+                      ? tr('مفيش بديل بنفس المادة الفعالة عنده رصيد دلوقتي.')
+                      : tr('نفس المادة الفعالة وفيها رصيد — دوس على أي واحد يتحط في الفاتورة.'),
+                  style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(ctx)),
+                ),
+                const SizedBox(height: 8),
+                if (available.isEmpty)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.search_rounded, size: 18),
+                      label: Text(tr('ارجع للبحث')),
+                    ),
+                  ),
+                for (final sub in available)
+                  ListTile(
+                    key: ValueKey('substitute-${sub.product.id}'),
+                    dense: true,
+                    title: Text(sub.product.name, style: const TextStyle(fontSize: 13)),
+                    subtitle: Text(
+                        trf('{qty} · {price} ج.م للشريط', {
+                          'qty': formatPacks(sub.sellable,
+                              stripsPerBox: sub.product.unitsPerBox, unitsPerStrip: sub.product.unitsPerStrip),
+                          'price': sub.product.priceStrip.toStringAsFixed(2),
+                        }),
+                        style: const TextStyle(fontSize: 11)),
+                    trailing: Icon(Icons.add_shopping_cart_rounded,
+                        size: 18, color: PharmColors.primaryOf(ctx)),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _add(sub, unit: SellUnit.box);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// الأصناف اللي مخزونها صفر في فرع الكاشير — بنجيب رصيدها في الفروع التانية
   /// عشان نعرض «متوفر في: فرع … (X شريط)» وزرار طلب تحويل.
   Future<void> _loadOtherBranchStock() async {
@@ -410,10 +482,9 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                 final elsewhere = localElsewhere != null || serverList.isNotEmpty;
                 return InkWell(
                   onTap: out
-                      ? () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(trf('{name}: مفيش مخزون في فرعك — اسحب أصناف أو راجع التشغيلات',
-                                {'name': p.name})),
-                          ))
+                      // (ميزة ٢) صنف نفد: بنقترح **بدائل** بنفس المادة الفعالة
+                      // بدل ما نقول «مفيش مخزون» وخلاص.
+                      ? () => _showSubstitutes(row)
                       : () => _add(row, unit: SellUnit.box),
                   child: Opacity(
                     opacity: out && !elsewhere ? 0.45 : 1,

@@ -55,6 +55,7 @@ import '../widgets/app_sidebar.dart';
 import '../widgets/user_avatar.dart';
 import '../data/platform_owner_repository.dart';
 import '../features/dashboard/smart_alerts.dart';
+import '../features/dashboard/backup_status_banner.dart';
 
 /// الشاشة اللي بعد الدخول — أساس التطبيق، وكل مرحلة جاية بتضيف تبويبها هنا.
 class HomeScreen extends StatelessWidget {
@@ -319,6 +320,8 @@ class HomeScreen extends StatelessWidget {
             _headerCard(context),
             const SizedBox(height: 14),
             // (ميزة ١) تنبيهات ذكية أول ما المالك يفتح: صلاحية/نقص/ديون.
+            // (ميزة ٤) تنبيه لو النسخة الاحتياطية اليومية فشلت.
+            BackupStatusBanner(role: user.role),
             SmartAlertsBanner(
               role: user.role,
               onOpen: (kind, id) => _openModule(context, _visibleModules.first),
