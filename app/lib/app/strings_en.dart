@@ -2473,7 +2473,6 @@ const Map<String, String> kEnglishStrings = {
   'مين يعدّل سعر البند': 'Who can edit a line price',
   'مين يلغي فاتورة': 'Who can cancel an invoice',
   'مين يعمل مرتجع': 'Who can make a return',
-  'الكل': 'Everyone',
   'تنبيهات النهاردة': "Today's alerts",
   'صلاحية قريبة · نقص مخزون · ديون عملاء — دوس على أي سطر تروح عليه.': 'Expiring stock · low stock · customer debts — tap any row to open it.',
   'قربت صلاحيتها': 'Expiring soon',
