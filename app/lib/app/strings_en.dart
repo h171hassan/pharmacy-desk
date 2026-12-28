@@ -2463,4 +2463,5 @@ const Map<String, String> kEnglishStrings = {
   'دولار (USD)': 'US dollar (USD)',
   'العنوان بتلاقيه من ipconfig على جهاز الكاشير — سطر IPv4': 'Find the address from ipconfig on the cashier machine — the IPv4 line',
   'المرتجع محتاج مزامنة الفاتورة الأول — سطر «{name}» لسه مالوش معرّف على السيرفر': 'The return needs the invoice synced first — the line "{name}" has no server id yet',
+  'محتاج إذن الكاميرا — من إعدادات التطبيق > الأذونات > الكاميرا.': 'Camera permission needed — Settings > Permissions > Camera.',
 };
