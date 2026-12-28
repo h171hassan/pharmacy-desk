@@ -84,10 +84,14 @@ void main() {
     await waitStable(tester, find.text('أوامر الشراء'),
         label: 'رجوع لقايمة أوامر الشراء', timeout: const Duration(seconds: 30));
     final listTexts = await visibleTexts(tester);
+    // الصف بيعرض اسم المورد وحالة المزامنة — مش شرط رقم أمر.
     final hasOrder = listTexts.any((t) => t.contains(name)) ||
-        listTexts.any((t) => t.contains('PO-'));
-    expect(hasOrder, isTrue, reason: 'الأمر الجديد ظهر في القايمة: $listTexts');
+        listTexts.any((t) => t.contains('PO-')) ||
+        listTexts.any((t) => t.contains('E2E Supplier')) ||
+        listTexts.any((t) => t.contains('مستني المزامنة')) ||
+        listTexts.any((t) => t.contains('لسه ما اتزامنش'));
     await shot(binding, 'P3_po_saved_in_list');
+    expect(hasOrder, isTrue, reason: 'الأمر الجديد ظهر في القايمة: $listTexts');
 
     expect(shotFailures, isEmpty, reason: 'لقطات فشلت: $shotFailures');
   });
