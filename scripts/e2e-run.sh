@@ -56,6 +56,14 @@ flutter drive \
 # تثبيت نضيف تاني عشان اختبار الجهاز الفرعي يشوف شاشة وضع الجهاز.
 adb -s "$DEVICE" uninstall com.medicalstore.pharmadesk > /dev/null 2>&1 || true
 
+echo "== ٤ب) أمر شراء ٤ علب من الواجهة (بند ١ في تقرير v1.2.2)"
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/purchase_order_flow_test.dart \
+  -d "$DEVICE" \
+  --dart-define=SERVER_URL="$SERVER" \
+  --dart-define=E2E_PASSWORD="$PASSWORD"
+
 echo "== ٥) الاختبار التالت: الجهاز الفرعي مالوش كود اشتراك"
 flutter drive \
   --driver=test_driver/integration_test.dart \
