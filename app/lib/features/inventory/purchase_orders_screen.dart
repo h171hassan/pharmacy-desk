@@ -342,7 +342,13 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
           ),
           title: Text(tr('أمر شراء جديد')),
         ),
-        body: ListView(
+        // الشريط السفلي جوه الجسم مش في bottomNavigationBar: الـScaffold بيقيس
+        // ارتفاع الشريط قبل الرسم، والزرار كان بيرمي assertion ويطلع الشريط فاضي
+        // (ده اللي منع حفظ أمر الشراء على ويندوز وأندرويد في v1.2.3).
+        body: Column(
+          children: [
+            Expanded(
+              child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           children: [
             const SizedBox(height: 4),
@@ -392,11 +398,12 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
               controller: _note,
               decoration: InputDecoration(labelText: tr('ملاحظة (اختياري)')),
             ),
+              ],
+            ),
+            ),
+            _footer(),
           ],
         ),
-        // الإجمالي وزرار الحفظ في شريط ثابت تحت الصفحة — مايغيبوش عن الشاشة
-        // على 1272×686 ولا على موبايل رأسي/أفقي.
-        bottomNavigationBar: _footer(),
       ),
     );
   }

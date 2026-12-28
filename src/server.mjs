@@ -70,7 +70,7 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.2.3';
+export const VERSION = '1.2.4';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -397,14 +397,15 @@ export async function start(cfg = loadConfig()) {
         return json({ ok: true, backups: listBackups({ dataDir: cfg.dataDir, cfg }) });
       }
       if (url.pathname === '/api/local/backup-status' && req.method === 'GET') {
-        // (ميزة ٤) حالة النسخ الاحتياطي التلقائي: آخر مرة اتعملت، نجحت ولا لأ.
+        // (بند ٤ في v1.2.4) الحالة كانت بترد بدون دخول وبتكشف مسار الملف على
+        // الشبكة. دلوقتي: المالك بس، ومن غير مسار الملف.
+        if (!(await requireOwner(req, res))) return;
         const list = (() => { try { return listBackups({ dataDir: cfg.dataDir, cfg }); } catch { return []; } })();
         const latest = list[0] || null;
         return json({
           ok: true,
           every_hours: 24,
-          last_run: lastBackup,
-          latest_file: latest?.file || '',
+          last_run: lastBackup ? { at: lastBackup.at, ok: lastBackup.ok, bytes: lastBackup.bytes, error: lastBackup.error } : null,
           latest_at: latest?.at || '',
           latest_bytes: latest?.bytes || 0,
           count: list.length,

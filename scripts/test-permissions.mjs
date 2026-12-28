@@ -130,6 +130,31 @@ try {
   const alertsCashier = await j('/api/alerts', { headers: { cookie: cashier.cookie } });
   ok('تنبيهات: الكاشير مخفي عنه', alertsCashier.json?.hidden === true, JSON.stringify(alertsCashier.json?.hidden));
 
+  const mgr = await loginAs('manager@p.local');
+  // ---- (بند ٤ v1.2.4) حالة النسخة الاحتياطية: المالك بس، ومن غير مسار ملف ----
+  const bsAnon = await j('/api/local/backup-status');
+  ok('نسخ احتياطي: بدون دخول مرفوض', bsAnon.status === 401 || bsAnon.status === 403, String(bsAnon.status));
+  const bsManager = await j('/api/local/backup-status', { headers: { cookie: mgr.cookie } });
+  ok('نسخ احتياطي: المدير مرفوض', bsManager.status === 401 || bsManager.status === 403, String(bsManager.status));
+  const bsOwner = await j('/api/local/backup-status', { headers: H });
+  ok('نسخ احتياطي: المالك بياخد الحالة', bsOwner.status === 200 && bsOwner.json?.ok === true, `${bsOwner.status} ${bsOwner.text.slice(0, 120)}`);
+  ok('نسخ احتياطي: مفيش مسار ملف في الرد', !JSON.stringify(bsOwner.json || {}).includes('/'),
+    JSON.stringify(bsOwner.json || {}).slice(0, 160));
+
+  // ---- (بند ٥ v1.2.4) الربح في التقارير لغير المالك ----
+  // نرجّع السياسة للافتراضي (المالك) قبل فحص إخفاء الربح.
+  await post('/api/settings', { see_profit_min_role: 'owner' });
+  const repOwner = await j('/api/reports?from=2000-01-01&to=2999-12-31', { headers: H });
+  const repManager = await j('/api/reports?from=2000-01-01&to=2999-12-31', { headers: { cookie: mgr.cookie } });
+  ok('تقارير: المالك بياخد الربح', repOwner.json?.profit != null, JSON.stringify(repOwner.json?.profit));
+  ok('تقارير: المدير ممنوع من الربح', repManager.json?.profit === null, JSON.stringify(repManager.json?.profit));
+  ok('تقارير: المدير ممنوع من دفتر الربح', repManager.json?.profit_ledger === null, JSON.stringify(repManager.json?.profit_ledger));
+  ok('تقارير: المدير ممنوع من ربح الصنف',
+    (repManager.json?.top || []).every((r) => r.profit === null), JSON.stringify((repManager.json?.top || []).slice(0, 2)));
+  ok('تقارير: المدير ممنوع من ربح التشغيلة',
+    (repManager.json?.byBatch || []).every((r) => r.profit === null), JSON.stringify((repManager.json?.byBatch || []).slice(0, 2)));
+  ok('تقارير: profit_hidden للمدير', repManager.json?.profit_hidden === true, JSON.stringify(repManager.json?.profit_hidden));
+
   server.close();
 } finally {
   writeFileSync(licenseFile, licenseBackup);
