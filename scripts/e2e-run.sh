@@ -41,21 +41,8 @@ flutter drive \
   --dart-define=SERVER_URL="$SERVER" \
   --dart-define=E2E_PASSWORD="$PASSWORD"
 
-echo "== ٣) تحويل الترخيص لمفتاح منتهي"
-curl -sf "http://127.0.0.1:8788/expire?plan=Y" | head -c 300
-echo
-
-echo "== ٤) الاختبار التاني: القفل عند انتهاء المدة"
-flutter drive \
-  --driver=test_driver/integration_test.dart \
-  --target=integration_test/license_expired_test.dart \
-  -d "$DEVICE" \
-  --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD"
-
-# تثبيت نضيف تاني عشان اختبار الجهاز الفرعي يشوف شاشة وضع الجهاز.
-adb -s "$DEVICE" uninstall com.medicalstore.pharmadesk > /dev/null 2>&1 || true
-
+# (الترتيب مهم: اختبارات الشراء والميزات لازم تشتغل **قبل** ما نحوّل الترخيص لمفتاح منتهي،
+# وإلا التطبيق يقفل على شاشة الانتهاء ومفيش شاشة دخول.)
 echo "== ٤ب) أمر شراء ٤ علب من الواجهة (بند ١ في تقرير v1.2.2)"
 flutter drive \
   --driver=test_driver/integration_test.dart \
@@ -71,6 +58,21 @@ flutter drive \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
   --dart-define=E2E_PASSWORD="$PASSWORD" || echo "ميزات v1.2.3: الاختبار فشل (شوف اللوج)"
+
+echo "== ٣) تحويل الترخيص لمفتاح منتهي"
+curl -sf "http://127.0.0.1:8788/expire?plan=Y" | head -c 300
+echo
+
+echo "== ٤) الاختبار التاني: القفل عند انتهاء المدة"
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/license_expired_test.dart \
+  -d "$DEVICE" \
+  --dart-define=SERVER_URL="$SERVER" \
+  --dart-define=E2E_PASSWORD="$PASSWORD"
+
+# تثبيت نضيف تاني عشان اختبار الجهاز الفرعي يشوف شاشة وضع الجهاز.
+adb -s "$DEVICE" uninstall com.medicalstore.pharmadesk > /dev/null 2>&1 || true
 
 echo "== ٥) الاختبار التالت: الجهاز الفرعي مالوش كود اشتراك"
 flutter drive \
