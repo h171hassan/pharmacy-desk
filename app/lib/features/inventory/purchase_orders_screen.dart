@@ -409,11 +409,25 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
   }
 
   /// شريط الحفظ الثابت.
+  ///
+  /// (بند ١ v1.2.4) القاعدة: أي layout بيتحسب من العرض المتاح. لو العرض
+  /// محدود (الحالة العادية) الإجمالي والزرار في سطر واحد؛ ولو جه غير محدود
+  /// (زي ما حصل على ويندوز) بنحطهم فوق بعض — عشان مانبعتش infinite width
+  /// لزرار Material ويرمي assertion ويطلع الشريط فاضي.
   Widget _footer() {
+    final total = Text(
+      '${tr('الإجمالي')}: ${_total.toStringAsFixed(2)}',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontWeight: FontWeight.w700),
+    );
+    final saveButton = FilledButton.icon(
+      key: const ValueKey('po-save'),
+      onPressed: _saving || _lines.isEmpty || _supplier == null ? null : _save,
+      icon: const Icon(Icons.save_rounded, size: 18),
+      label: Text(_saving ? tr('جاري الحفظ…') : tr('حفظ الأمر')),
+    );
     return Container(
-      // عرض كامل صريح: الشريط بيتحط جوه Column، ولو جه بعرض غير محدود
-      // (زي ما حصل على ويندوز) الزرار كان بياخد infinite width ويقع الـlayout.
-      width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: PharmColors.mutedOf(context).withValues(alpha: 0.2))),
@@ -427,25 +441,27 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
             Text(_error!, style: TextStyle(color: PharmColors.dangerOf(context), fontSize: 12)),
             const SizedBox(height: 6),
           ],
-          Row(
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              // Expanded مش Spacer: النص الطويل (إجمالي كبير) ميزقش الزرار
-              // بره الشريط، والزرار يفضل مقاسه معروف على أي عرض شاشة.
-              Expanded(
-                child: Text('${tr('الإجمالي')}: ${_total.toStringAsFixed(2)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-              ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                key: const ValueKey('po-save'),
-                onPressed: _saving || _lines.isEmpty || _supplier == null ? null : _save,
-                icon: const Icon(Icons.save_rounded, size: 18),
-                label: Text(_saving ? tr('جاري الحفظ…') : tr('حفظ الأمر')),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (ctx, c) {
+              if (c.maxWidth.isFinite && c.maxWidth >= 260) {
+                return Row(
+                  children: [
+                    Expanded(child: total),
+                    const SizedBox(width: 8),
+                    saveButton,
+                  ],
+                );
+              }
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  total,
+                  const SizedBox(height: 6),
+                  saveButton,
+                ],
+              );
+            },
           ),
         ],
       ),
