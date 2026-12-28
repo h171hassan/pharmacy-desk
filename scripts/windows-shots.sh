@@ -1,30 +1,59 @@
 #!/usr/bin/env bash
-# لقطات من تطبيق الويندوز شغال تحت Wine + Xvfb.
+# لقطات من تطبيق الويندوز شغال فعلًا تحت Wine + Xvfb.
 #
-# الفكرة: الحزمة المحمولة فيها PharmaDesk.exe (Flutter Windows) + السيرفر.
-# بنشغّل السيرفر (node) على 8787، وبعدين التطبيق تحت Wine، وبعدين بنصوّر
-# الشاشة بـ`import`. كل خطوة بتتسجل في /tmp/win.log عشان لو فشلت نعرف ليه.
+# الحزمة اللي بتيجي من release-trial فيها: dist/PharmaDesk-Setup-X.exe
+# و/أو pharmadesk-windows-portable.zip (فولدر محمول فيه PharmaDesk.exe + السيرفر).
+# بنفضّ الـzip، بنشغّل السيرفر (node) على 8787، بنفتح التطبيق تحت Wine، وبنصوّر.
+# لو مفيش exe أو اللقطة طلعت فاضية، السكربت بيفشل (exit 1) — مفيش «نجاح» كداب.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 OUT="$ROOT/app/screenshots/windows"
 mkdir -p "$OUT"
+rm -f "$OUT"/W*.png
 LOG=/tmp/win.log
 : > "$LOG"
-
 log() { echo "$*" | tee -a "$LOG"; }
+fail() { log "FAILED: $*"; exit 1; }
 
-PKG=$(find "$ROOT/pkg" -maxdepth 2 -name 'PharmaDesk.exe' -printf '%h\n' 2>/dev/null | head -1)
-if [ -z "$PKG" ]; then
-  PKG=$(find "$ROOT/pkg" -maxdepth 3 -type d -name 'pharmadesk*' | head -1)
+export WINEPREFIX="${HOME}/.wine-pd"
+export WINEDEBUG=-all
+export LIBGL_ALWAYS_SOFTWARE=1
+export DISPLAY=:99
+
+# ---- ١) نفك الحزمة ----
+if [ -f pkg/pharmadesk-windows-portable.zip ]; then
+  mkdir -p pkg/portable
+  unzip -q -o pkg/pharmadesk-windows-portable.zip -d pkg/portable || fail "unzip portable"
 fi
-log "package dir: $PKG"
-ls -la "$PKG" 2>&1 | tee -a "$LOG" | head -20
+find pkg -maxdepth 4 -type f \( -name '*.exe' -o -name 'server.mjs' \) | head -20 | tee -a "$LOG"
 
-# ---- السيرفر (Node) ----
+EXE=$(find pkg -type f -name 'PharmaDesk.exe' | head -1)
+SETUP=$(find pkg -type f -iname '*Setup*.exe' | head -1)
+log "exe=$EXE setup=$SETUP"
+
+# ---- ٢) Xvfb ----
+Xvfb :99 -screen 0 1280x800x24 >/tmp/xvfb.log 2>&1 &
+XVFB_PID=$!
+sleep 2
+wineboot -u >>"$LOG" 2>&1 || true
+sleep 2
+
+# ---- ٣) لو مفيش exe محمول، نسطّب الحزمة تحت Wine ----
+if [ -z "$EXE" ] && [ -n "$SETUP" ]; then
+  log "installing $SETUP"
+  wine "$SETUP" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR='C:\PharmaDesk' >>"$LOG" 2>&1 || true
+  sleep 25
+  EXE=$(find "$WINEPREFIX/drive_c" -maxdepth 4 -name 'PharmaDesk.exe' 2>/dev/null | head -1)
+  log "installed exe=$EXE"
+fi
+[ -n "$EXE" ] || fail "مفيش PharmaDesk.exe في الحزمة (المحتوى: $(ls pkg 2>/dev/null | tr '\n' ' '))"
+PKG=$(dirname "$EXE")
+
+# ---- ٤) السيرفر ----
 if [ -f "$PKG/src/server.mjs" ]; then
-  export PHARMADESK_CONFIG="$PKG/config.json"
+  export PHARMADESK_CONFIG=/tmp/pd-win-config.json
   echo '{"dataDir":"/tmp/pd-win/data","port":8787}' > "$PHARMADESK_CONFIG"
   mkdir -p /tmp/pd-win/data
   ( cd "$PKG" && node scripts/init-db.mjs >>"$LOG" 2>&1 || true )
@@ -34,42 +63,29 @@ if [ -f "$PKG/src/server.mjs" ]; then
     sleep 1
   done
   curl -s http://127.0.0.1:8787/health | head -c 200 | tee -a "$LOG"; echo | tee -a "$LOG"
+else
+  log "warn: server.mjs مش جوه الحزمة — التطبيق هيحاول يتصل بسيرفر خارجي"
 fi
 
-# ---- Xvfb ----
-export DISPLAY=:99
-Xvfb :99 -screen 0 1272x686x24 >/tmp/xvfb.log 2>&1 &
-XVFB_PID=$!
-sleep 2
-export WINEPREFIX=/tmp/wineprefix
-export WINEDEBUG=-all
-export LIBGL_ALWAYS_SOFTWARE=1
-wineboot -u >>"$LOG" 2>&1 || true
-sleep 3
-
-# ---- التطبيق ----
-EXE="$PKG/PharmaDesk.exe"
-if [ ! -f "$EXE" ]; then
-  EXE=$(find "$PKG" -maxdepth 2 -name '*.exe' | head -1)
-fi
-log "exe: $EXE"
+# ---- ٥) التطبيق + اللقطات ----
 ( cd "$PKG" && wine "$EXE" >>"$LOG" 2>&1 & )
-sleep 25
+sleep 30
 
 shot() {
   local name="$1"
-  import -window root "$OUT/$name.png" 2>>"$LOG" || scrot "$OUT/$name.png" 2>>"$LOG" || true
-  log "shot $name $( [ -f "$OUT/$name.png" ] && echo ok || echo failed )"
+  import -window root "$OUT/$name.png" 2>>"$LOG" || true
+  [ -f "$OUT/$name.png" ] || { log "shot $name FAILED (no file)"; return 1; }
+  # فحص إن اللقطة مش سودة/فاضية: المتوسط لازم يبقى > 1%
+  local mean
+  mean=$(identify -format '%[fx:mean*100]' "$OUT/$name.png" 2>/dev/null || echo 0)
+  log "shot $name mean=${mean}"
+  awk -v m="$mean" 'BEGIN{exit (m+0 > 1.0) ? 0 : 1}' || { log "shot $name BLANK"; return 1; }
 }
 
-shot "W1_launch"
-
-# لو التطبيق فتح على شاشة الوضع/الدخول، بنسجّل اللي ظاهر.
-xdotool search --name "PharmaDesk" 2>/dev/null | head -3 | tee -a "$LOG" || true
-
-shot "W2_first_screen"
-sleep 5
-shot "W3_after_login_wait"
+shot "W1_launch" || fail "الشاشة الأولى طلعت فاضية — التطبيق مكتبش على Xvfb"
+sleep 6
+shot "W2_first_screen" || log "warn: W2 فاضية"
+shot "W3_after_login_wait" || log "warn: W3 فاضية"
 
 kill $XVFB_PID 2>/dev/null || true
-log "done"
+log "done — $(ls -1 "$OUT"/W*.png 2>/dev/null | wc -l) shots"

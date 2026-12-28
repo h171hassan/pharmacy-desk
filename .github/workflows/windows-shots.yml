@@ -41,14 +41,17 @@ jobs:
             "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o win.zip
           mkdir -p pkg && unzip -q win.zip -d pkg
           find pkg -maxdepth 3 -type f | head -30
+          # لازم يبقى فيه exe (محمول أو سطّب) وإلا نفشل من هنا بدري
+          find pkg -type f -iname '*.exe' | head -5
+          find pkg -type f -iname '*.exe' | grep -q . || { echo "no exe in artifact"; exit 1; }
 
       - name: تجهيز Wine + Xvfb
         run: |
           set -e
           sudo dpkg --add-architecture i386
           sudo apt-get update -qq
-          sudo apt-get install -y -qq wine64 xvfb x11-utils imagemagick fonts-dejavu \
-            || sudo apt-get install -y -qq wine xvfb x11-utils imagemagick fonts-dejavu
+          sudo apt-get install -y -qq wine64 xvfb x11-utils imagemagick fonts-dejavu xdotool unzip \
+            || sudo apt-get install -y -qq wine xvfb x11-utils imagemagick fonts-dejavu xdotool unzip
           wine --version || wine64 --version
 
       - name: تشغيل التطبيق وتصوير الشاشات
