@@ -210,6 +210,49 @@ const helper = createServer(async (req, res) => {
       const t = await r.text();
       return send(200, { ok: r.ok, status: r.status, body: t.slice(0, 200) });
     }
+    if (url.pathname === '/seed-sales') {
+      // (ميزة ٥) التقارير لازم يكون فيها بيانات حقيقية: صنف + تشغيلة + فاتورة،
+      // عشان لقطة «أعلى الأصناف» و«الربح» تطلع بأرقام مش أصفار.
+      const login = await fetch(`${base}/api/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD }),
+      });
+      if (!login.ok) return send(200, { ok: false, error: 'login failed' });
+      const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
+      const post = async (path, obj) => {
+        const r = await fetch(base + path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', cookie },
+          body: JSON.stringify(obj),
+        });
+        const t = await r.text();
+        try { return { status: r.status, body: JSON.parse(t) }; } catch { return { status: r.status, body: t }; }
+      };
+      const prod = await post('/api/products', {
+        name: 'E2E صنف مبيع', price_strip: 12, price_box: 120, strips_per_box: 10, cost_strip: 8,
+      });
+      const pid = prod.body?.id || prod.body?.product?.id || 0;
+      const batch = pid
+        ? await post('/api/batches', { product_id: pid, batch_no: 'E2E-SALE-1', expiry_date: '2028-01-01', qty_strips: 50, cost_strip: 8, branch_id: 1 })
+        : null;
+      const sale = pid
+        ? await post('/api/checkout', {
+            branch_id: 1,
+            items: [{ product_id: pid, qty_units: 2, unit: 'strip', price: 12 }],
+            discount: 2,
+            paid_cash: 22,
+          })
+        : null;
+      return send(200, {
+        ok: !!(pid && sale && sale.status === 200),
+        pid,
+        product: prod.status,
+        batch: batch && batch.status,
+        sale: sale && sale.status,
+        sale_body: sale && String(JSON.stringify(sale.body)).slice(0, 160),
+      });
+    }
     if (url.pathname === '/offline') {
       // قطع الاتصال: بنقفل السيرفر فعليًا — التطبيق بيشوف رفض اتصال حقيقي.
       await new Promise((r) => server.close(r));
