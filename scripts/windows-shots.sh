@@ -147,6 +147,16 @@ if command -v xdotool >/dev/null; then
     shot "W7_after_maintenance_account" || log "warn: W7 فاضية"
     sleep 8
     shot "W8_final_screen" || log "warn: W8 فاضية"
+    # دخول المالك بالحساب اللي اتعمل فوق → الرئيسية.
+    xdotool mousemove 650 374 click 1 >>"$LOG" 2>&1 || true; sleep 1
+    xdotool type --delay 35 'owner@e2e.local' >>"$LOG" 2>&1 || true; sleep 1
+    xdotool mousemove 650 467 click 1 >>"$LOG" 2>&1 || true; sleep 1
+    xdotool type --delay 35 "$PW" >>"$LOG" 2>&1 || true; sleep 1
+    xdotool mousemove 650 531 click 1 >>"$LOG" 2>&1 || true
+    sleep 15
+    shot "W9_owner_home" || log "warn: W9 فاضية"
+    sleep 6
+    shot "W10_owner_home_ready" || log "warn: W10 فاضية"
   fi
 else
   log "warn: xdotool مش موجود — وقفنا عند الشاشة الأولى"
