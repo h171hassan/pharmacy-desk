@@ -100,6 +100,7 @@ class Product {
     bool? isActive,
     String? updatedAt,
     int? rowVersion,
+    double? stockStrips,
   }) =>
       Product(
         id: id ?? this.id,
@@ -118,6 +119,7 @@ class Product {
         priceUnit: priceUnit ?? this.priceUnit,
         unitsPerStrip: unitsPerStrip ?? this.unitsPerStrip,
         minStrips: minStrips ?? this.minStrips,
+        stockStrips: stockStrips ?? this.stockStrips,
         isActive: isActive ?? this.isActive,
         updatedAt: updatedAt ?? this.updatedAt,
         rowVersion: rowVersion ?? this.rowVersion,

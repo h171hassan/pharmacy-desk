@@ -110,7 +110,8 @@ void main() {
     print('SUBSTITUTES: hasAlt=$hasAlt saysNone=$saysNone otherBranch=$otherBranch');
 
     // ---- ميزة ٣: ملصق السعر/الباركود من شاشة الصنف ----
-    Navigator.of(tester.element(find.byType(Scaffold).first)).pop();
+    // نقفل الشيت والكاشير ونرجع للرئيسية.
+    Navigator.of(tester.element(find.byType(Scaffold).first)).popUntil((r) => r.isFirst);
     await tester.pump(const Duration(seconds: 1));
     await waitStable(tester, find.byKey(const ValueKey('module-2')),
         label: 'الرئيسية قبل الأصناف', timeout: const Duration(seconds: 60));

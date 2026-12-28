@@ -113,6 +113,9 @@ class ProductRepository {
             unitsPerStrip: serverProduct.unitsPerStrip,
             activeIngredient: serverProduct.activeIngredient,
             barcode: serverProduct.barcode,
+            // رصيد السيرفر: من غيره البديل اللي في فرع تاني بيطلع «مخزون صفر»
+            // ويتشال من قايمة البدائل.
+            stockStrips: serverProduct.stockStrips,
           );
       final batches = product.id == null ? const <Batch>[] : await batchesFor(product.id!, db: db);
       out.add(ProductRow(product: product, batches: batches));
