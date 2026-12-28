@@ -28,7 +28,7 @@ class _FakeProducts extends ProductRepository {
   @override
   Future<List<ProductRow>> list({String query = '', ProductFilter filter = ProductFilter.all, int? branchId}) async => const [
         ProductRow(
-          product: Product(id: 1, serverId: 101, name: 'باراسيتامول', boxPrice: 40, priceStrip: 4),
+          product: Product(id: 1, serverId: 101, name: 'باراسيتامول', priceBox: 40, priceStrip: 4),
           batches: [],
         ),
       ];
