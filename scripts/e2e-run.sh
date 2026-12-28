@@ -43,21 +43,21 @@ flutter drive \
 
 # (الترتيب مهم: اختبارات الشراء والميزات لازم تشتغل **قبل** ما نحوّل الترخيص لمفتاح منتهي،
 # وإلا التطبيق يقفل على شاشة الانتهاء ومفيش شاشة دخول.)
-echo "== ٤ب) أمر شراء ٤ علب من الواجهة (بند ١ في تقرير v1.2.2)"
-flutter drive \
-  --driver=test_driver/integration_test.dart \
-  --target=integration_test/purchase_order_flow_test.dart \
-  -d "$DEVICE" \
-  --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD"
-
-echo "== ٤ج) ميزات v1.2.3: تنبيهات + بدائل + تقارير"
+echo "== ٤ب) ميزات v1.2.3: تنبيهات + بدائل + تقارير"
 flutter drive \
   --driver=test_driver/integration_test.dart \
   --target=integration_test/features_v123_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
   --dart-define=E2E_PASSWORD="$PASSWORD" || echo "ميزات v1.2.3: الاختبار فشل (شوف اللوج)"
+
+echo "== ٤ج) أمر شراء ٤ علب من الواجهة (بند ١ في تقرير v1.2.2)"
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/purchase_order_flow_test.dart \
+  -d "$DEVICE" \
+  --dart-define=SERVER_URL="$SERVER" \
+  --dart-define=E2E_PASSWORD="$PASSWORD"
 
 echo "== ٣) تحويل الترخيص لمفتاح منتهي"
 curl -sf "http://127.0.0.1:8788/expire?plan=Y" | head -c 300
