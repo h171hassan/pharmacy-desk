@@ -67,6 +67,35 @@ flutter drive \
   --dart-define=SERVER_URL="$SERVER" \
   --dart-define=E2E_PASSWORD="$PASSWORD"
 
+# ---- بنود v1.2.4: فواتير/مرتجع/إيصال (لازم قبل تحويل الترخيص لمفتاح منتهي) ----
+echo "== ٤د) قايمة فواتير حديثة + مرتجع من الواجهة + ترويسة الإيصال (بنود ٢/٣/٨/٩)"
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/v124_returns_test.dart \
+  -d "$DEVICE" \
+  --dart-define=SERVER_URL="$SERVER" \
+  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "فواتير/مرتجع: الاختبار فشل (شوف اللوج)"
+
+echo "== ٤هـ) إيصال الكاشير باسم الصيدلية (بند ٨)"
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/v124_pos_receipt_test.dart \
+  -d "$DEVICE" \
+  --dart-define=SERVER_URL="$SERVER" \
+  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "إيصال الكاشير: الاختبار فشل (شوف اللوج)"
+
+# حساب كاشير حقيقي عشان بند ٧.
+curl -sf "http://127.0.0.1:8788/seed-cashier" | head -c 200 || true
+echo
+echo "== ٤و) رسالة رفض المرتجع للكاشير (بند ٧)"
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/v124_cashier_test.dart \
+  -d "$DEVICE" \
+  --dart-define=SERVER_URL="$SERVER" \
+  --dart-define=E2E_PASSWORD="$PASSWORD" \
+  --dart-define=E2E_CASHIER_PASSWORD="CashierE2E1234" || echo "رفض المرتجع: الاختبار فشل (شوف اللوج)"
+
 echo "== ٣) تحويل الترخيص لمفتاح منتهي"
 curl -sf "http://127.0.0.1:8788/expire?plan=Y" | head -c 300
 echo

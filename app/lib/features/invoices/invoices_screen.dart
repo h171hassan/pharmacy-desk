@@ -849,6 +849,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                       SizedBox(
                         width: 70,
                         child: TextField(
+                          key: ValueKey('return-qty-${line.productId}'),
                           controller: _controllers[line.productId],
                           keyboardType: TextInputType.number,
                           textAlign: TextAlign.center,
@@ -861,6 +862,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                 ),
               const SizedBox(height: 8),
               TextField(
+                key: const ValueKey('return-reason'),
                 controller: _reason,
                 decoration: InputDecoration(hintText: tr('سبب المرتجع')),
               ),
@@ -912,6 +914,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
               ),
               const SizedBox(height: 14),
               PrimaryButton(
+                key: const ValueKey('return-exec'),
                 label: tr('تنفيذ المرتجع'),
                 icon: Icons.assignment_return_rounded,
                 onPressed: () async {
@@ -927,6 +930,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                         TextButton(
                             onPressed: () => Navigator.pop(ctx, false), child: Text(tr('رجوع'))),
                         FilledButton(
+                            key: const ValueKey('return-confirm'),
                             onPressed: () => Navigator.pop(ctx, true),
                             child: Text(tr('تنفيذ'))),
                       ],

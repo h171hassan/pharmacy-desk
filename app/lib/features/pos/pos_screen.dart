@@ -2425,6 +2425,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             else ...[
               FieldLabel(tr('المدفوع')),
               TextField(
+                key: const ValueKey('pay-paid'),
                 controller: _paid,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
@@ -2455,6 +2456,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             ),
             const SizedBox(height: 16),
             PrimaryButton(
+              key: const ValueKey('pay-confirm'),
               label: tr('تأكيد الدفع'),
               icon: Icons.check_rounded,
               onPressed: () {

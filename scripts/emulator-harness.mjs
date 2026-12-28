@@ -193,6 +193,32 @@ const helper = createServer(async (req, res) => {
       }
       return send(200, { ok: !!(idA && idB), a: idA, b: idB, a_res: a, b_res: b, batch });
     }
+    if (url.pathname === '/last-sale') {
+      // آخر فاتورة اتعملت — الاختبار بيدوّر عليها بالرقم في شاشة الفواتير.
+      const row = await db.prepare('SELECT id, code, total FROM sales ORDER BY id DESC LIMIT 1').first().catch(() => null);
+      return send(200, { ok: !!row, code: (row && row.code) || '', total: row ? row.total : null });
+    }
+    if (url.pathname === '/seed-cashier') {
+      // (بند ٧ v1.2.4) محتاجين كاشير حقيقي عشان نجرّب رفض المرتجع من الواجهة:
+      // بنعمل الحساب بكلمة مرور معروفة، وبنرجّعها للاختبار.
+      const login = await fetch(`${base}/api/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD }),
+      });
+      if (!login.ok) return send(200, { ok: false, error: 'login failed' });
+      const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
+      const pw = process.env.E2E_CASHIER_PASSWORD || 'CashierE2E1234';
+      const r = await fetch(`${base}/api/users`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({
+          name: 'E2E كاشير', email: 'cashier@e2e.local', password: pw, role: 'cashier',
+        }),
+      });
+      const t = await r.text();
+      return send(200, { ok: r.ok, status: r.status, email: 'cashier@e2e.local', body: t.slice(0, 200) });
+    }
     if (url.pathname === '/seed-supplier') {
       // أمر الشراء محتاج مورد — الاختبار بيجهّز واحد قبل ما يفتح الشاشة.
       const login = await fetch(`${base}/api/login`, {
@@ -247,6 +273,9 @@ const helper = createServer(async (req, res) => {
       return send(200, {
         ok: !!(pid && sale && sale.status === 200),
         pid,
+        // رقم الفاتورة الرسمي (PH01-000001...) — الاختبار بيدوّر بيه على الصف
+        // في شاشة الفواتير بدل ما يخمّن أول صف.
+        code: (sale && sale.body && sale.body.code) || '',
         product: prod.status,
         batch: batch && batch.status,
         sale: sale && sale.status,
