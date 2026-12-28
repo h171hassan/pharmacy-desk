@@ -86,9 +86,10 @@ void main() {
     await shot(binding, 'S0_pos_search_zero_stock');
     await hideKeyboard(tester);
 
+    // آخر تطابق هو سطر النتيجة — أول تطابق هو نص خانة البحث نفسها.
     final row = find.textContaining(zeroName);
     expect(row, findsWidgets, reason: 'الصنف التجريبي مش ظاهر في بحث الكاشير');
-    await tester.tap(row.first);
+    await tester.tap(row.last);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(milliseconds: 800));
     await shot(binding, 'S1_substitutes_sheet');

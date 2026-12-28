@@ -419,9 +419,15 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
           ],
           Row(
             children: [
-              Text('${tr('الإجمالي')}: ${_total.toStringAsFixed(2)}',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-              const Spacer(),
+              // Expanded مش Spacer: النص الطويل (إجمالي كبير) ميزقش الزرار
+              // بره الشريط، والزرار يفضل مقاسه معروف على أي عرض شاشة.
+              Expanded(
+                child: Text('${tr('الإجمالي')}: ${_total.toStringAsFixed(2)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 8),
               FilledButton.icon(
                 key: const ValueKey('po-save'),
                 onPressed: _saving || _lines.isEmpty || _supplier == null ? null : _save,
