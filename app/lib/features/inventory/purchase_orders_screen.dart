@@ -421,11 +421,20 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontWeight: FontWeight.w700),
     );
-    final saveButton = FilledButton.icon(
+    // FilledButton.icon بيلف الزرار في _RenderInputPadding بارتفاع أدنى ٥٤،
+    // ولما العرض يبقى غير محدود بيرمي assertion ويطلع الشريط فاضي. الزرار
+    // العادي بنفس الشكل (أيقونة + نص جوه Row مصغّر) مابيعملش كده.
+    final saveButton = FilledButton(
       key: const ValueKey('po-save'),
       onPressed: _saving || _lines.isEmpty || _supplier == null ? null : _save,
-      icon: const Icon(Icons.save_rounded, size: 18),
-      label: Text(_saving ? tr('جاري الحفظ…') : tr('حفظ الأمر')),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.save_rounded, size: 18),
+          const SizedBox(width: 8),
+          Text(_saving ? tr('جاري الحفظ…') : tr('حفظ الأمر')),
+        ],
+      ),
     );
     // عرض محدود صريح: أي widget جوه الشريط بياخد عرضه من هنا، فمستحيل
     // توصل constraints لا نهائية لزرار Material (ده اللي كان بيوقع الشريط).
