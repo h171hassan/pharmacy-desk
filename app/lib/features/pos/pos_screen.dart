@@ -326,7 +326,8 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                     subtitle: Text(
                         trf('{qty} · {price} ج.م للشريط', {
                           'qty': formatPacks(sub.sellable.toDouble(),
-                              stripsPerBox: sub.product.unitsPerBox, unitsPerStrip: sub.product.unitsPerStrip),
+                              stripsPerBox: sub.product.unitsPerBox.toDouble(),
+                              unitsPerStrip: sub.product.unitsPerStrip.toDouble()),
                           'price': sub.product.priceStrip.toStringAsFixed(2),
                         }),
                         style: const TextStyle(fontSize: 11)),
