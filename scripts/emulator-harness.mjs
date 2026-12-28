@@ -157,6 +157,42 @@ const helper = createServer(async (req, res) => {
       const text = await r.text();
       return send(200, { status: r.status, body: text.slice(0, 400) });
     }
+    if (url.pathname === '/seed-substitute') {
+      // (ميزة ٢) بنجهّز صنفين بنفس المادة الفعالة: واحد مخزونه صفر والتاني عليه
+      // رصيد — عشان لقطة «بدائل متاحة» تطلع من بيانات حقيقية مش من mock.
+      const login = await fetch(`${base}/api/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD }),
+      });
+      if (!login.ok) return send(200, { ok: false, error: 'login failed' });
+      const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
+      const post = async (path, obj) => {
+        const r = await fetch(base + path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', cookie },
+          body: JSON.stringify(obj),
+        });
+        const t = await r.text();
+        try { return { status: r.status, body: JSON.parse(t) }; } catch { return { status: r.status, body: t }; }
+      };
+      const ing = 'E2E-ING-' + Date.now();
+      const a = await post('/api/products', {
+        name: 'E2E بديل أ', active_ingredient: ing, price_box: 20, price_strip: 4, form: 'أقراص',
+      });
+      const b = await post('/api/products', {
+        name: 'E2E بديل ب', active_ingredient: ing, price_box: 22, price_strip: 4.5, form: 'أقراص',
+      });
+      const idA = a.body?.id || a.body?.product?.id || 0;
+      const idB = b.body?.id || b.body?.product?.id || 0;
+      let batch = null;
+      if (idB) {
+        batch = await post('/api/batches', {
+          product_id: idB, expiry_date: '2029-01-31', qty_strips: 20, cost_strip: 2, branch_id: 1, batch_no: 'E2E-SUB-1',
+        });
+      }
+      return send(200, { ok: !!(idA && idB), a: idA, b: idB, a_res: a, b_res: b, batch });
+    }
     if (url.pathname === '/offline') {
       // قطع الاتصال: بنقفل السيرفر فعليًا — التطبيق بيشوف رفض اتصال حقيقي.
       await new Promise((r) => server.close(r));

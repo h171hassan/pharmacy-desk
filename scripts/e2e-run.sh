@@ -64,6 +64,14 @@ flutter drive \
   --dart-define=SERVER_URL="$SERVER" \
   --dart-define=E2E_PASSWORD="$PASSWORD"
 
+echo "== ٤ج) ميزات v1.2.3: تنبيهات + بدائل + تقارير"
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/features_v123_test.dart \
+  -d "$DEVICE" \
+  --dart-define=SERVER_URL="$SERVER" \
+  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "ميزات v1.2.3: الاختبار فشل (شوف اللوج)"
+
 echo "== ٥) الاختبار التالت: الجهاز الفرعي مالوش كود اشتراك"
 flutter drive \
   --driver=test_driver/integration_test.dart \

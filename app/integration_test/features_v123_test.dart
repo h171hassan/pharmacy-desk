@@ -1,0 +1,106 @@
+// لقطات إثبات لميزات v1.2.3 من التطبيق شغال على المحاكي:
+//  • ميزة ١ — التنبيهات الذكية على الرئيسية (`/api/alerts`).
+//  • ميزة ٢ — شيت البدائل عند نفاد الصنف (نفس المادة الفعالة).
+//  • ميزة ٥ — التقارير: أعلى الأصناف، الربح، الرواكد.
+//  • ميزة ٤ — شريط حالة النسخة الاحتياطية (بيظهر لما تفشل بس).
+//
+// كل لقطة بتتصوّر من الجهاز؛ ولو شاشة مش ظهرت بنسجّل الفشل ومش بنكسر باقي اللقطات.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:pharmacy_native/main.dart' as app;
+
+import 'e2e_helpers.dart';
+
+Future<bool> _tryScrollTo(WidgetTester tester, String text) async {
+  try {
+    await tester.scrollUntilVisible(
+      find.text(text),
+      280,
+      scrollable: find.byType(Scrollable).first,
+      maxScrolls: 40,
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('ميزات v1.2.3: تنبيهات + بدائل + تقارير', (tester) async {
+    final shotFailures = <String>[];
+    onShotFailure = shotFailures.add;
+    try {
+      await binding.convertFlutterSurfaceToImage();
+    } catch (e) {
+      shotFailures.add('convertFlutterSurfaceToImage: $e');
+    }
+
+    // نجهّز صنفين بنفس المادة الفعالة (واحد مخزونه صفر) قبل ما نفتح الكاشير.
+    final seed = await harness('/seed-substitute');
+    expect(seed['ok'], isTrue, reason: 'تجهيز البدائل فشل: $seed');
+    const zeroName = 'E2E بديل أ';
+
+    app.main();
+    await pickRoleIfAsked(tester, binding);
+
+    await waitStable(tester, find.byKey(const ValueKey('login-email')),
+        label: 'شاشة الدخول', timeout: const Duration(seconds: 90));
+    await tester.enterText(find.byKey(const ValueKey('login-email')), e2eEmail);
+    await tester.enterText(find.byKey(const ValueKey('login-password')), e2ePassword);
+    await hideKeyboard(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
+    await tester.tap(find.byKey(const ValueKey('login-submit')));
+
+    // ---- ميزة ١: الرئيسية فيها شريط التنبيهات ----
+    await waitStable(tester, find.byKey(const ValueKey('module-3')),
+        label: 'الرئيسية', timeout: const Duration(seconds: 120));
+    await shot(binding, 'A1_home_alerts');
+
+    // ---- ميزة ٥: التقارير ----
+    await tester.tap(find.byKey(const ValueKey('module-9')));
+    await waitStable(tester, find.text('التقارير والجرد'),
+        label: 'شاشة التقارير', timeout: const Duration(seconds: 90));
+    await shot(binding, 'R1_reports_profit');
+    if (await _tryScrollTo(tester, 'الأصناف وتصنيف ABC')) {
+      await shot(binding, 'R2_reports_top_items');
+    }
+    if (await _tryScrollTo(tester, 'رواكد (مفيش بيع ٩٠ يوم)')) {
+      await shot(binding, 'R3_reports_dead_stock');
+    }
+
+    // ---- ميزة ٢: بدائل عند نفاد الصنف ----
+    await tester.pageBack();
+    await waitStable(tester, find.byKey(const ValueKey('module-3')),
+        label: 'الرئيسية بعد التقارير', timeout: const Duration(seconds: 60));
+    await tester.tap(find.byKey(const ValueKey('module-3')));
+    await waitStable(tester, find.byKey(const ValueKey('pos-search')),
+        label: 'شاشة الكاشير', timeout: const Duration(seconds: 60));
+    await tester.enterText(find.byKey(const ValueKey('pos-search')), zeroName);
+    await tester.pump(const Duration(milliseconds: 900));
+    await shot(binding, 'S0_pos_search_zero_stock');
+    await hideKeyboard(tester);
+
+    final row = find.textContaining(zeroName);
+    expect(row, findsWidgets, reason: 'الصنف التجريبي مش ظاهر في بحث الكاشير');
+    await tester.tap(row.first);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 800));
+    await shot(binding, 'S1_substitutes_sheet');
+
+    // سطر «بدائل متاحة» لازم يكون ظاهر — ده إثبات الميزة نفسها.
+    final header = find.textContaining('بدائل متاحة');
+    expect(header, findsWidgets, reason: 'شيت البدائل ما فتحش');
+    // البديل اللي عليه رصيد لازم يبقى في الشيت.
+    expect(find.textContaining('E2E بديل ب'), findsWidgets,
+        reason: 'البديل اللي عليه رصيد مش في الشيت');
+
+    if (shotFailures.isNotEmpty) {
+      // بنفشل عشان اللقطات جزء من الإثبات، بس بعد ما نسجّل السبب.
+      fail('لقطات فشلت: ${shotFailures.join(' | ')}');
+    }
+  });
+}

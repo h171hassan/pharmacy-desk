@@ -1409,6 +1409,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: TextField(
+              key: const ValueKey('pos-search'),
               controller: _search,
               autofocus: true,
               onChanged: _runSearch,
