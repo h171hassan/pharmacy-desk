@@ -87,25 +87,35 @@ Future<List<String>> visibleTexts(WidgetTester tester) async {
 
 /// بيدخل بالحساب لو شاشة الدخول ظاهرة، وبيكمّل عادي لو التطبيق داخل بالفعل
 /// (الجلسة محفوظة بين تشغيلات flutter drive).
+///
+/// بيستنى لحد ما يشوف **إما** شاشة الدخول **إما** الرئيسية — مش شاشة الدخول
+/// بس: بعد تثبيت نضيف التطبيق بيعدّي على شاشة الترخيص والتحميل، ولو استنينا
+/// شاشة الدخول بمدة قصيرة بنرجع من غير ما ندخل، وبعدها الاختبار يستنى
+/// الرئيسية اللي عمرها ما هتظهر.
 Future<bool> ensureLoggedIn(
   WidgetTester tester, {
   required String email,
   required String password,
-  Duration timeout = const Duration(seconds: 45),
+  Duration timeout = const Duration(seconds: 180),
 }) async {
   final login = find.byKey(const ValueKey('login-email'));
+  final home = find.byKey(const ValueKey('module-1'));
   final end = DateTime.now().add(timeout);
+  var attempts = 0;
   while (DateTime.now().isBefore(end)) {
     await tester.pump(const Duration(milliseconds: 250));
+    if (home.evaluate().isNotEmpty) return false;
     if (login.evaluate().isNotEmpty) {
-      await tester.pump(const Duration(milliseconds: 500));
+      if (attempts >= 2) return false;
+      attempts++;
+      await tester.pump(const Duration(milliseconds: 600));
       await tester.enterText(login, email);
       await tester.enterText(find.byKey(const ValueKey('login-password')), password);
       await hideKeyboard(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
       await tester.tap(find.byKey(const ValueKey('login-submit')));
-      await tester.pump(const Duration(milliseconds: 900));
-      return true;
+      await tester.pump(const Duration(seconds: 4));
+      if (home.evaluate().isNotEmpty) return true;
     }
   }
   return false;
@@ -115,7 +125,8 @@ Future<bool> ensureLoggedIn(
 Future<bool> logoutIfNeeded(WidgetTester tester) async {
   final logout = find.byTooltip('تسجيل الخروج');
   final login = find.byKey(const ValueKey('login-email'));
-  final end = DateTime.now().add(const Duration(seconds: 30));
+  // ٩٠ ثانية: بعد تثبيت نضيف التطبيق بيعدّي على شاشة الترخيص والتحميل الأول.
+  final end = DateTime.now().add(const Duration(seconds: 90));
   while (DateTime.now().isBefore(end)) {
     await tester.pump(const Duration(milliseconds: 250));
     if (login.evaluate().isNotEmpty) return true;
