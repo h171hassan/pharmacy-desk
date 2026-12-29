@@ -905,9 +905,11 @@ class HomeScreen extends StatelessWidget {
                 api: api,
                 branchId: user.branchId,
                 userName: user.name,
-                pharmacyName: user.pharmacyName.isEmpty
-                    ? tr('نظام الصيدلية')
-                    : user.pharmacyName,
+                // (بند ٦ v1.2.5) ممنوع نحط الاسم العام هنا: الكاشير بياخد
+                // widget.pharmacyName الأول، فلما نبعتله «نظام الصيدلية»
+                // بيغطّي على اسم الصيدلية الحقيقي اللي جاي من الإعدادات —
+                // وده اللي كان بيطبع الاسم العام على الإيصال دايمًا.
+                pharmacyName: user.pharmacyName,
                 printService: PrintService(
                   settings,
                   onSystemText: (text) async {
