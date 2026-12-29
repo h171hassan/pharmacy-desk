@@ -58,7 +58,16 @@ void main() {
         reason: 'الكوبون المنتهي لازم يترفض برسالة: $expiredTexts');
 
     // ---- كوبون صالح ----
+    // (v1.2.7) الخانة كانت بتفضل بنفس الكود القديم، فالدوسة التانية كانت
+    // بتعيد التحقق من EXPIRED26 وتطلع نفس الرسالة ونفس اللقطة. بنركّز على
+    // الخانة الأول ونتأكد إن النص اتغيّر فعلًا قبل الدوس.
+    await tester.tap(coupon);
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.enterText(coupon, 'VALID26');
+    await tester.pump(const Duration(milliseconds: 800));
+    final typed = await visibleTexts(tester);
+    expect(typed.any((t) => t.contains('VALID26')), isTrue,
+        reason: 'الكود الصالح ما اتكتبش في الخانة: $typed');
     await hideKeyboard(tester);
     await tester.tap(find.byKey(const ValueKey('coupon-apply')));
     await tester.pump(const Duration(seconds: 3));
