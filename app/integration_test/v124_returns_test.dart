@@ -111,6 +111,38 @@ void main() {
     await shot(binding, 'R5_return_done');
     final after = await visibleTexts(tester);
 
+    // ---- (بند ٨) إيصال الكاشير: نفس التشغيل، من غير خروج ودخول تاني ----
+    // رجعنا للرئيسية من شاشة الفواتير، وبعدها الكاشير.
+    await tester.pageBack();
+    await waitStable(tester, find.byKey(const ValueKey('module-3')),
+        label: 'الرئيسية بعد الرجوع', timeout: const Duration(seconds: 60));
+    await tester.ensureVisible(find.byKey(const ValueKey('module-3')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('module-3')));
+    await waitStable(tester, find.byKey(const ValueKey('pos-search')),
+        label: 'شاشة الكاشير', timeout: const Duration(seconds: 90));
+    const posName = 'E2E صنف مبيع';
+    await tester.enterText(find.byKey(const ValueKey('pos-search')), posName);
+    await tester.pump(const Duration(milliseconds: 1500));
+    await waitFor(tester, find.text(posName), label: 'نتيجة البحث في الكاشير');
+    await shot(binding, 'S1_pos_search');
+    await tester.tap(find.text(posName).last);
+    await tester.pump(const Duration(milliseconds: 900));
+    await hideKeyboard(tester);
+    final payButton = find.widgetWithText(FilledButton, 'الدفع');
+    await waitStable(tester, payButton, label: 'زرار الدفع');
+    await tester.ensureVisible(payButton);
+    await tester.tap(payButton);
+    await waitStable(tester, find.byKey(const ValueKey('pay-confirm')),
+        label: 'شيت الدفع', timeout: const Duration(seconds: 60));
+    await shot(binding, 'S2_pay_sheet');
+    await tester.tap(find.byKey(const ValueKey('pay-confirm')));
+    await waitFor(tester, find.textContaining('فاتورة'),
+        label: 'الإيصال بعد البيع', timeout: const Duration(seconds: 120));
+    await tester.pump(const Duration(milliseconds: 1500));
+    await shot(binding, 'S3_pos_receipt');
+    final receiptTexts = await visibleTexts(tester);
+
     // ---- التأكيدات في الآخر ----
     expect(listTexts.any((t) => t.contains('عميل نقدي')), isTrue,
         reason: 'قايمة الفواتير فاضية: $listTexts');
@@ -124,6 +156,8 @@ void main() {
         reason: 'اسم الصيدلية مش في ترويسة المستند: $docTexts');
     expect(after.any((t) => t.contains('محتاجة تحديث')), isFalse,
         reason: 'ظهرت رسالة الحظر القديمة للمرتجع: $after');
+    expect(receiptTexts.any((t) => t.contains('صيدلية الاختبار')), isTrue,
+        reason: 'اسم الصيدلية مش في إيصال الكاشير: $receiptTexts');
     expect(shotFailures, isEmpty, reason: 'لقطات فشلت: $shotFailures');
   });
 }
