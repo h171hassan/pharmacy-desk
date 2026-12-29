@@ -155,8 +155,10 @@ class CatalogSync {
       final done =
           await db.query('app_meta', where: "key = 'full_pull_v126'", limit: 1);
       if (done.isNotEmpty) return;
+      // بنمسح مؤشرات «آخر سحب» بس. علم «السيرفر بيدعم since» بنسيبه:
+      // مسحه بيخلّي الحالة مجهولة بدل «مش بيدعم»، والاختبارات بتثبت إن
+      // التراجع للسحب الكامل بيتعلّم صح.
       await db.delete('app_meta', where: "key LIKE 'sync_since_%'");
-      await db.delete('app_meta', where: "key LIKE 'sync_supported_%'");
       await db.insert(
         'app_meta',
         {
