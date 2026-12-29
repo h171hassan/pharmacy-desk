@@ -99,7 +99,9 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
       Map<String, Object?> pull = const {};
       try {
         final api = widget.api ?? await ApiClient.fromSettings();
-        final report = await CatalogSync(api: api).pullAll();
+        // سحب كامل متعمَّد: بنتجاهل مؤشرات آخر سحب عشان الأرقام المحلية
+        // القديمة (٤٩ صنف) تتجاب بالكامل مش اللي اتغير بس.
+        final report = await CatalogSync(api: api).pullAll(forceFull: true);
         pull = {
           'at': DateTime.now().toIso8601String(),
           'products': report.products,
