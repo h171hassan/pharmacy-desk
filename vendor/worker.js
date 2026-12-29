@@ -2149,7 +2149,7 @@ async function checkout(env, user, b, held = false) {
   let couponDisc = 0;
   if (b.coupon_code && !held) {
     const cp = await one(env, `SELECT * FROM coupons WHERE upper(code)=upper(?) AND active=1`, b.coupon_code);
-    if (cp && subtotal >= cp.min_total && (!cp.max_uses || cp.used_count < cp.max_uses) && (!cp.expires_at || cp.expires_at >= (/* @__PURE__ */ new Date()).toISOString().slice(0, 10))) couponDisc = cp.discount_amount > 0 ? cp.discount_amount : subtotal * cp.discount_percent / 100;
+    if (cp && subtotal >= cp.min_total && (!cp.max_uses || cp.used_count < cp.max_uses) && (!couponDate(cp.expires_at) || couponDate(cp.expires_at) >= (/* @__PURE__ */ new Date()).toISOString().slice(0, 10))) couponDisc = cp.discount_amount > 0 ? cp.discount_amount : subtotal * cp.discount_percent / 100;
   }
   let loyaltyDisc = 0, loyaltyUsed = 0;
   if (b.loyalty_points && b.customer_id && !held) {
@@ -3317,6 +3317,19 @@ async function _handlerFetch(req, env) {
       }
       return c;
     }, "findCustomer");
+    // (بند ٦ v1.2.6) تاريخ انتهاء الكوبون كان بيتقارن كنص مع تاريخ النهاردة،
+    // فلو التاريخ متخزّن `31/12/2026` أو `2026-12-31T00:00:00Z` المقارنة
+    // النصية تطلع غلط والكوبون المنتهي يفضل شغال. بنوحّد التاريخ لـYYYY-MM-DD
+    // الأول وبعدين نقارن.
+    const couponDate = /* @__PURE__ */ __name((v) => {
+      if (!v) return "";
+      const s = String(v).trim();
+      let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+      m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+      return "";
+    }, "couponDate");
     const couponCalc = /* @__PURE__ */ __name(async (codeStr, subtotal) => {
       if (!codeStr) return { disc: 0 };
       const cp = await one(env, `SELECT * FROM coupons WHERE upper(code)=upper(?) AND active=1`, codeStr);
@@ -3324,7 +3337,8 @@ async function _handlerFetch(req, env) {
       const minT = Number(cp.min_total || 0);
       if (minT > 0 && subtotal < minT) return { error: "\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0643\u0648\u062F " + minT.toFixed(2) + " \u062C.\u0645" };
       if (cp.max_uses && cp.used_count >= cp.max_uses) return { error: "\u0627\u0646\u062A\u0647\u062A \u0627\u0633\u062A\u062E\u062F\u0627\u0645\u0627\u062A \u0627\u0644\u0643\u0648\u062F" };
-      if (cp.expires_at && cp.expires_at < (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) return { error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0643\u0648\u062F" };
+      const expDate = couponDate(cp.expires_at);
+      if (expDate && expDate < (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) return { error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0643\u0648\u062F" };
       return { disc: cp.discount_amount > 0 ? cp.discount_amount : subtotal * cp.discount_percent / 100, coupon: cp };
     }, "couponCalc");
     async function createOnlineOrder(b2, source = "store", rxId = null) {

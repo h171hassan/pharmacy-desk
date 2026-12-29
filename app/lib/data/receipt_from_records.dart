@@ -151,8 +151,12 @@ String returnDocNumber({required Map<String, Object?> sale, required Map<String,
   final retId = (ret['id'] as num?)?.toInt() ?? 0;
   final originalNo = _text(sale['invoice_no']);
   final stored = _text(ret['invoice_no']);
+  // (بند ٤ v1.2.6) قبل المزامنة مفيش رقم سيرفر. زمان كنا بنخترع
+  // `RT-000004` من المعرّف المحلي، فيطلع رقم يبان رسمي وغير الرقم الحقيقي
+  // اللي السيرفر بيديه بعدين (`RT-000001`) — نفس المرتجع برقمين.
+  // دلوقتي بنكتب «مؤقت #4» لحد ما المزامنة ترجّع الرقم الرسمي.
   return stored.isEmpty || stored == originalNo
-      ? 'RT-${retId.toString().padLeft(6, '0')}'
+      ? trf('مؤقت #{id}', {'id': '$retId'})
       : stored;
 }
 
