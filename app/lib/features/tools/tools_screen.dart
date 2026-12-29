@@ -380,7 +380,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
               ),
             ),
           ]),
-          if (_isOwner) ...[
+          // (v1.2.7 bnd 5) the backup card is owner-only: a manager saw the
+          // card with "no saved backups" because the server hides the list.
+          if (widget.role == 'owner') ...[
             const SizedBox(height: 12),
             _card(tr('نسخ احتياطي'), [
               Text(

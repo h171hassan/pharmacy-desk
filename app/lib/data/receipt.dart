@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../app/bidi.dart';
 import '../app/i18n.dart';
 
 import 'package:flutter/services.dart';
@@ -379,7 +380,9 @@ String _formatReceiptText(ReceiptData data, int width) {
   } else {
     b.writeln('${tr('فاتورة')}: ${data.invoiceNo}');
   }
-  b.writeln('${tr('التاريخ')}: ${_fmtDate(data.dateTime)}');
+  // (v1.2.7 bnd 5) the date+time string was reordered by bidi inside the
+  // Arabic receipt (13:23 29-12-2026). LTR isolate keeps it one run.
+  b.writeln('${tr('التاريخ')}: ${bidiLtr(_fmtDate(data.dateTime))}');
   if (data.cashierName.isNotEmpty) b.writeln('${tr('الكاشير')}: ${data.cashierName}');
   // العميل دايمًا بيبان: اسمه وتليفونه، أو «عميل نقدي».
   final customer = data.customerName.trim().isEmpty ? tr('عميل نقدي') : data.customerName.trim();
