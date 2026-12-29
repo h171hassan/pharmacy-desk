@@ -354,6 +354,9 @@ class ShiftRepository {
     if (error != null) throw StateError(error);
 
     final now = DateTime.now().toIso8601String();
+    // (بند ٤ v1.2.7) معرّف فريد للمصروف: الإعادة (شبكة قطعت) ماينفعش تعمل
+    // مصروف تاني ولا قيود مضاعفة — السيرفر بيرجّع نفس الصف.
+    final clientUuid = 'exp-${DateTime.now().microsecondsSinceEpoch}';
     return db.transaction((txn) async {
       final id = await txn.insert('expenses', {
         ...expense.toDb(),
@@ -365,6 +368,7 @@ class ShiftRepository {
         'op': 'create',
         'local_id': id,
         'payload': jsonEncode({
+          'client_uuid': clientUuid,
           'category': expense.category,
           'amount': expense.amount,
           'method': expense.method,

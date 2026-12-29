@@ -210,6 +210,14 @@ class PurchaseOrderRepository {
         .toList();
   }
 
+  static int _salt = 0;
+
+  /// جزء عشوائي بسيط للمعرّف — كفاية لتمييز أمرين في نفس الميلي ثانية.
+  static String _uuidSalt() {
+    _salt = (_salt + 1) % 100000;
+    return '${DateTime.now().millisecond}${_salt.toString().padLeft(5, '0')}';
+  }
+
   /// إنشاء أمر شراء: بيتسجل محليًا فورًا وبيتبعت في الطابور.
   Future<int> create({
     required int supplierId,
@@ -218,7 +226,12 @@ class PurchaseOrderRepository {
     String note = '',
   }) async {
     final database = await _database();
+    // (بند ٤ v1.2.7) معرّف فريد للأمر: إعادة إرسال نفس الطلب (شبكة قطعت)
+    // مالهاش تنشئ أمر تاني على السيرفر — بيرجّع نفس الأمر.
+    final clientUuid =
+        'po-${DateTime.now().microsecondsSinceEpoch}-${_uuidSalt()}';
     final payload = {
+      'client_uuid': clientUuid,
       'supplier_id': supplierId,
       if (note.trim().isNotEmpty) 'note': note.trim(),
       'items': [

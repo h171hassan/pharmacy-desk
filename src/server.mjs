@@ -130,6 +130,16 @@ export function migrateDatabase(cfg) {
       console.log('migrated: returns.client_uuid');
     }
     db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_returns_client_uuid ON returns(client_uuid) WHERE client_uuid IS NOT NULL AND client_uuid <> ''");
+    // (بند ٤ v1.2.7) نفس الحماية لأمر الشراء والمصروف: إعادة إرسال نفس
+    // client_uuid (شبكة قطعت) ماينفعش تنشئ نسخة تانية ولا قيود مضاعفة.
+    for (const [tbl, idx] of [['purchase_orders', 'idx_po_client_uuid'], ['expenses', 'idx_expenses_client_uuid']]) {
+      const cols = db.prepare(`PRAGMA table_info(${tbl})`).all().map((c) => String(c.name));
+      if (cols.length && !cols.includes('client_uuid')) {
+        db.exec(`ALTER TABLE ${tbl} ADD COLUMN client_uuid TEXT`);
+        console.log('migrated:', tbl + '.client_uuid');
+      }
+      db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ${idx} ON ${tbl}(client_uuid) WHERE client_uuid IS NOT NULL AND client_uuid <> ''`);
+    }
     // النسخة المحلية مالهاش «مالك عام»: أي مستخدم متسجل is_super=1 (من إصدار
     // قديم من الإعداد) بيتحوّل مالك صيدلية عادي، وإلا الواجهة ترفض دخوله.
     const fixed = db.prepare('UPDATE users SET is_super=0 WHERE COALESCE(is_super,0)<>0').run();

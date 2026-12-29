@@ -4127,11 +4127,22 @@ async function _handlerFetch(req, env) {
         if (table === "expenses" && !(num(b.amount) > 0)) {
           return err("\u0645\u0628\u0644\u063a \u0627\u0644\u0645\u0635\u0631\u0648\u0641 \u0644\u0627\u0632\u0645 \u064a\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", 400);
         }
+        // (بند ٤ v1.2.7) نفس client_uuid = نفس المصروف: الإعادة بترجع الصف
+        // المحفوظ بدل ما تنشئ مصروف وقيود مضاعفة.
+        let expUuid = "";
+        if (table === "expenses") {
+          expUuid = String(b.client_uuid || "").trim();
+          if (expUuid) {
+            const dupExp = await one(env, `SELECT id,amount FROM expenses WHERE client_uuid=?`, expUuid).catch(() => null);
+            if (dupExp) return json2({ ok: true, id: dupExp.id, amount: num(dupExp.amount), duplicate: true });
+          }
+        }
         if (cfg.fields.includes("active") && (b.active === void 0 || b.active === null || String(b.active).trim() === "")) b.active = 1;
         const vals2 = cfg.fields.map((f) => (b[f] === "" || b[f] == null) && ["supplier_id", "branch_id"].includes(f) ? f === "branch_id" ? user.branch_id || 1 : null : b[f] ?? "");
         const r = await run(env, `INSERT INTO ${table}(${cfg.fields.join(",")}) VALUES(${cfg.fields.map(() => "?").join(",")})`, ...vals2);
         if (table === "products" && !String(b.barcode || "").trim()) await run(env, `UPDATE products SET barcode=? WHERE id=?`, await genBarcode(env, r.meta.last_row_id), r.meta.last_row_id);
         if (table === "expenses") {
+          if (expUuid) await run(env, `UPDATE expenses SET client_uuid=? WHERE id=?`, expUuid, r.meta.last_row_id).catch(() => {});
           const sh = await one(env, `SELECT id FROM shifts WHERE user_id=? AND status='open'`, user.id);
           await run(env, `UPDATE expenses SET created_by=?,shift_id=? WHERE id=?`, user.id, sh?.id || null, r.meta.last_row_id);
           await journalExpense(env, user, { id: r.meta.last_row_id, category: b.category, amount: b.amount, method: b.method, branch_id: b.branch_id || user.branch_id });
@@ -4541,6 +4552,13 @@ async function _handlerFetch(req, env) {
     }
     if (path === "/api/purchase-orders" && req.method === "POST") {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+      // (بند ٤ v1.2.7) نفس client_uuid = نفس أمر الشراء: إعادة الإرسال بترجع
+      // الأمر المحفوظ بدل ما تنشئ نسخة تانية (كان أمر x80 يتكرر مرتين).
+      const poUuid = String(b.client_uuid || "").trim();
+      if (poUuid) {
+        const dup = await one(env, `SELECT id,code,total FROM purchase_orders WHERE client_uuid=?`, poUuid).catch(() => null);
+        if (dup) return json2({ ok: true, id: dup.id, code: dup.code, total: num(dup.total), duplicate: true });
+      }
       let total = 0, bonus = 0;
       // حد أقصى للكمية والتكلفة: ٩٩٩,٩٩٩,٩٩٩ علبة كانت بتتقبل وتطلع إجمالي فلكي.
       for (const it of b.items || []) {
@@ -4553,7 +4571,17 @@ async function _handlerFetch(req, env) {
         total += qb * cb;
         bonus += bb;
       }
-      const r = await run(env, `INSERT INTO purchase_orders(code,supplier_id,status,total,bonus_total,created_by) VALUES(?,?, 'ordered',?,?,?)`, code("PO", env.tenant_id), b.supplier_id || null, total, bonus, user.id);
+      const poCode = code("PO", env.tenant_id);
+      let r;
+      try {
+        r = await run(env, `INSERT INTO purchase_orders(code,supplier_id,status,total,bonus_total,created_by,client_uuid) VALUES(?,?, 'ordered',?,?,?,?)`, poCode, b.supplier_id || null, total, bonus, user.id, poUuid);
+      } catch (e) {
+        if (poUuid) {
+          const dup2 = await one(env, `SELECT id,code,total FROM purchase_orders WHERE client_uuid=?`, poUuid).catch(() => null);
+          if (dup2) return json2({ ok: true, id: dup2.id, code: dup2.code, total: num(dup2.total), duplicate: true });
+        }
+        throw e;
+      }
       for (const it of b.items || []) await run(env, `INSERT INTO po_items(po_id,product_id,qty_boxes,bonus_boxes,cost_box,batch_no,expiry_date) VALUES(?,?,?,?,?,?,?)`, r.meta.last_row_id, it.product_id, num(it.qty_boxes), num(it.bonus_boxes), num(it.cost_box), it.batch_no || "", it.expiry_date || "");
       await audit(env, user, "purchase_order_create", "purchase_orders", r.meta.last_row_id, total);
       return json2({ ok: true, id: r.meta.last_row_id, total });
