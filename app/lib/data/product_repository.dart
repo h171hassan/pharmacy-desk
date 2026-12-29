@@ -130,7 +130,13 @@ class ProductRepository {
     if (db == null) return const [];
     final q = query.trim();
     final args = <Object?>[];
-    var filterSql = 'p.is_active = 1';
+    // (بند ١ v1.2.6) الصنف غير النشط اللي لسه عنده رصيد لازم يظهر: السحب
+    // بيعمل صف مؤقت (is_active = 0) لأي تشغيلة صنفها مش في الكتالوج، وكان
+    // الصف ده بيتخفي من القايمة فالمخزون يبان ٩ شريط والسيرفر ١٠٧، والبيع
+    // يخصم من تشغيلة مش ظاهرة. دلوقتي بيظهر لو عنده رصيد، والصنف غير النشط
+    // الفاضي بيفضل مخفي.
+    var filterSql = '(p.is_active = 1 OR EXISTS ('
+        'SELECT 1 FROM batches b WHERE b.product_id = p.id AND b.qty_strips > 0))';
     if (q.isNotEmpty) {
       filterSql += ' AND (p.name LIKE ? OR p.barcode LIKE ? OR p.active_ingredient LIKE ? OR p.company LIKE ?)';
       final like = '%$q%';
