@@ -157,6 +157,17 @@ if command -v xdotool >/dev/null; then
     shot "W9_owner_home" || log "warn: W9 فاضية"
     sleep 6
     shot "W10_owner_home_ready" || log "warn: W10 فاضية"
+    # (v1.2.7) نمرّر لتحت عشان بلاطات «أقسام النظام» تبان — كانت الشاشة
+    # بتقطع عند العنوان على نافذة ١٢٨٠×٨٠٠.
+    if command -v xdotool >/dev/null; then
+      xdotool mousemove 640 600 >>"$LOG" 2>&1 || true
+      for i in 1 2 3 4 5 6; do
+        xdotool click 5 >>"$LOG" 2>&1 || true
+        sleep 0.4
+      done
+      sleep 3
+      shot "W11_home_modules" || log "warn: W11 فاضية"
+    fi
   fi
 else
   log "warn: xdotool مش موجود — وقفنا عند الشاشة الأولى"
