@@ -2523,4 +2523,21 @@ const Map<String, String> kEnglishStrings = {
   'مش متاح — الأرباح بتظهر للمالك أو للدور اللي يحدده المالك في الإعدادات':
       'Not available - profit is visible to the owner or to the role the owner sets in settings',
   'مؤقت #{id}': 'Temporary #{id}',
+  // ===== v1.2.6: شاشة تشخيص المزامنة =====
+  'تشخيص المزامنة': 'Sync diagnostics',
+  'الأرقام دي بتتقارن بين الجهاز والسيرفر — الفرق بيورّي المشكلة في السحب ولا في الدمج.':
+      'These numbers compare the device with the server - the gap shows whether the problem is the pull or the merge.',
+  'أصناف عندها تشغيلات': 'Products with batches',
+  'أوامر شراء': 'Purchase orders',
+  'أوامر شراء معلّقة': 'Pending purchase orders',
+  'إجمالي الشرائط': 'Total strips',
+  'تشغيلات': 'Batches',
+  'تشغيل تاني': 'Run again',
+  'حفظ ملف التشخيص': 'Save diagnostics file',
+  'اتنسخ ✅': 'Copied',
+  'آخر سحب: {at} · أصناف {p} · تشغيلات {b} · عملاء {c} · موردين {s}':
+      'Last pull: {at} - products {p} - batches {b} - customers {c} - suppliers {s}',
+  'أرقام الأصناف والتشغيلات على الجهاز جنب السيرفر، وآخر سحب وصل فيه إيه.':
+      'Product and batch counts on the device next to the server, and what the last pull brought in.',
+  'افتح التشخيص': 'Open diagnostics',
 };

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'diagnostics_screen.dart';
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/api_client.dart';
@@ -285,6 +286,23 @@ class _ToolsScreenState extends State<ToolsScreen> {
               ErrorBanner(_searchError!),
             ],
             if (_results != null) ..._resultGroups(_results!),
+          ]),
+          const SizedBox(height: 12),
+          // (بند ١/٢ v1.2.6) تشخيص المزامنة: أرقام الجهاز جنب أرقام السيرفر
+          // وملف صغير يتشارك — عشان فرق «٩ شريط مقابل ١٠٧» يتشخّص من البرنامج.
+          _card(tr('تشخيص المزامنة'), [
+            Text(
+              tr('أرقام الأصناف والتشغيلات على الجهاز جنب السيرفر، وآخر سحب وصل فيه إيه.'),
+              style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => DiagnosticsScreen(api: widget.api),
+              )),
+              icon: const Icon(Icons.troubleshoot_rounded, size: 18),
+              label: Text(tr('افتح التشخيص')),
+            ),
           ]),
           const SizedBox(height: 12),
           _card(tr('تصدير'), [
