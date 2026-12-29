@@ -40,6 +40,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('invoice-return')).first);
     await waitStable(tester, find.byKey(const ValueKey('return-exec')),
         label: 'شيت المرتجع', timeout: const Duration(seconds: 45));
+    // لازم كمية: الشيت بيرفض «تنفيذ المرتجع» من غير كمية.
+    final qtyFields = find.byWidgetPredicate((w) =>
+        w is TextField && (w.key?.toString() ?? '').contains('return-qty-'));
+    expect(qtyFields, findsWidgets, reason: 'مفيش سطر قابل للمرتجع في الشيت');
+    await tester.enterText(qtyFields.first, '1');
     await tester.enterText(
         find.byKey(const ValueKey('return-reason')), 'مرتجع تجربة رقم');
     await hideKeyboard(tester);
