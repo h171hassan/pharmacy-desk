@@ -2542,4 +2542,5 @@ const Map<String, String> kEnglishStrings = {
   'افتح التشخيص': 'Open diagnostics',
   'تشغيلات فشل حفظها: {n} — {err}': 'Batches that failed to save: {n} - {err}',
   'مفيش رد من /api/batches': 'No response from /api/batches',
+  'مرتجعة بالكامل': 'Fully returned',
 };

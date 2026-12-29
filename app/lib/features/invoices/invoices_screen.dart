@@ -245,7 +245,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                 padding: EdgeInsetsDirectional.only(end: 8),
                 child: Icon(Icons.cloud_off_rounded, size: 16, color: PharmColors.warnOf(context)),
               ),
-            Text(row.total.toStringAsFixed(2),
+            Text(bidiLtr(row.netTotal.toStringAsFixed(2)),
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
           ],
         ),

@@ -57,7 +57,22 @@ class InvoiceRow {
   int get returnsCount => (row['returns_count'] as num?)?.toInt() ?? 0;
   bool get hasReturns => returnsCount > 0;
 
+  /// (بند ٥ v1.2.7) مرتجع كامل: الفاتورة تبقى «مرتجعة بالكامل» بدل «مكتملة»،
+  /// والإجمالي المعروض يبقى الصافي بعد المرتجع.
+  bool get fullyReturned {
+    final total = (row['total'] as num?)?.toDouble() ?? 0;
+    return hasReturns && returnedTotal + 0.005 >= total;
+  }
+
+  /// الصافي بعد المرتجعات (مش أقل من صفر).
+  double get netTotal {
+    final total = (row['total'] as num?)?.toDouble() ?? 0;
+    final net = total - returnedTotal;
+    return net > 0 ? net : 0;
+  }
+
   String get statusLabel {
+    if (fullyReturned) return tr('مرتجعة بالكامل');
     switch (status) {
       case 'completed':
         return tr('مكتملة');
