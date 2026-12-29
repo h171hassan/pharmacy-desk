@@ -92,7 +92,7 @@ class BoxStripQtyInputState extends State<BoxStripQtyInput> {
           inputFormatters: [
             FilteringTextInputFormatter.allow(single ? RegExp(r'[0-9.]') : RegExp(r'[0-9]')),
           ],
-          decoration: InputDecoration(labelText: label, isDense: true, hintText: '0'),
+          decoration: InputDecoration(labelText: label, hintText: '0'),
           onChanged: (_) => _emit(),
         );
 

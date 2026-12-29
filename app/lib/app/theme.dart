@@ -133,6 +133,16 @@ ThemeData buildPharmacyTheme({PharmPalette? palette, Brightness brightness = Bri
       errorBorder: border(PharmColors.danger),
       focusedErrorBorder: border(PharmColors.danger, 2),
       labelStyle: TextStyle(fontFamily: kFontFamily, color: dark ? Color(0xFFAFC4BC) : PharmColors.muted),
+      // (بند ٦ v1.2.6) العنوان العائم كان بيتقص فوق حدود الحقل: الحقول
+      // المضغوطة (isDense) بتسيب مسافة أقل من ارتفاع النص. خط أصغر وارتفاع
+      // محدّد بيخلّي العنوان يطلع كامل فوق الحقل في كل الفورمات.
+      floatingLabelStyle: TextStyle(
+        fontFamily: kFontFamily,
+        fontSize: 12,
+        height: 1.2,
+        fontWeight: FontWeight.w600,
+        color: pal.primary,
+      ),
       hintStyle: TextStyle(
           fontFamily: kFontFamily,
           color: (dark ? Color(0xFFAFC4BC) : PharmColors.muted).withValues(alpha: 0.8)),

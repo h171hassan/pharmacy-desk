@@ -65,6 +65,12 @@ if [ "${1:-full}" = "shots" ]; then
     -d "$DEVICE" \
     --dart-define=SERVER_URL="$SERVER" \
     --dart-define=E2E_PASSWORD="$PASSWORD" || echo "تشخيص المزامنة: الاختبار فشل (شوف اللوج)"
+  flutter drive \
+    --driver=test_driver/integration_test.dart \
+    --target=integration_test/v126_ui_test.dart \
+    -d "$DEVICE" \
+    --dart-define=SERVER_URL="$SERVER" \
+    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "واجهة v1.2.6: الاختبار فشل (شوف اللوج)"
   exit 0
 fi
 

@@ -200,7 +200,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
                 textDirection: TextDirection.ltr,
-                decoration: InputDecoration(labelText: tr('البريد أو اسم المستخدم'), border: OutlineInputBorder(), isDense: true),
+                decoration: InputDecoration(labelText: tr('البريد أو اسم المستخدم'), border: OutlineInputBorder()),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -209,7 +209,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
                 decoration: InputDecoration(
                   labelText: _usePin ? tr('الرقم السري السريع') : tr('كلمة المرور'),
                   border: const OutlineInputBorder(),
-                  isDense: true,
+                  ,
                 ),
               ),
               const SizedBox(height: 6),

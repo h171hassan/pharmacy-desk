@@ -205,7 +205,7 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
                     controller: _codeCtrl,
                     decoration: InputDecoration(
                       labelText: tr('كود الحساب'),
-                      isDense: true,
+                      ,
                       suffixIcon: IconButton(
                         tooltip: tr('بحث'),
                         onPressed: () {
@@ -226,7 +226,7 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
                         ? _accountCode
                         : null,
                     isExpanded: true,
-                    decoration: InputDecoration(labelText: tr('اختار الحساب'), isDense: true),
+                    decoration: InputDecoration(labelText: tr('اختار الحساب')),
                     items: [
                       for (final acc in _accounts)
                         DropdownMenuItem(

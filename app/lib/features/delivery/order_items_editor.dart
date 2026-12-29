@@ -66,7 +66,7 @@ class _OrderItemsEditorState extends State<OrderItemsEditor> {
                   child: TextFormField(
                     initialValue: _qty(widget.lines[i].qtyStrips),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: tr('كمية (شريط)'), isDense: true),
+                    decoration: InputDecoration(labelText: tr('كمية (شريط)')),
                     onChanged: (v) {
                       widget.lines[i].qtyStrips = double.tryParse(v.trim()) ?? 0;
                       widget.onChanged?.call();

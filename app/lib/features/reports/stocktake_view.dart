@@ -342,7 +342,7 @@ class _StocktakeViewState extends State<StocktakeView> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               textAlign: TextAlign.center,
               decoration: InputDecoration(
-                isDense: true,
+                ,
                 labelText: tr('الفعلي'),
                 border: OutlineInputBorder(),
               ),

@@ -2016,7 +2016,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             decoration: InputDecoration(
               labelText: tr('العميل (للآجل ونقاط الولاء)'),
               hintText: tr('ابحث بالاسم أو رقم الموبايل'),
-              isDense: true,
+              ,
               prefixIcon: const Icon(Icons.search, size: 18),
             ),
             onChanged: (_) => setState(() {}),
@@ -2328,7 +2328,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                       controller: _coupon,
                       decoration: InputDecoration(
                         labelText: tr('كود خصم'),
-                        isDense: true,
+                        ,
                         errorText: _couponError,
                         suffixIcon: _checkingCoupon
                             ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
@@ -2350,7 +2350,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
                           labelText: trf('نقاط ({points})', {'points': _customer!.loyaltyPoints}),
-                          isDense: true,
+                          ,
                         ),
                         onChanged: (_) {
                           setState(() {});
@@ -2439,7 +2439,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                           onChanged: (_) => setState(() {}),
-                          decoration: InputDecoration(labelText: part.$2, isDense: true, hintText: '0.00'),
+                          decoration: InputDecoration(labelText: part.$2, hintText: '0.00'),
                         ),
                       ),
                     ),

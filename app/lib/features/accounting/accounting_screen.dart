@@ -348,12 +348,12 @@ class _AccountingScreenState extends State<AccountingScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: code, decoration: InputDecoration(labelText: tr('الكود'), isDense: true)),
-                TextField(controller: name, decoration: InputDecoration(labelText: tr('الاسم'), isDense: true)),
+                TextField(controller: code, decoration: InputDecoration(labelText: tr('الكود'))),
+                TextField(controller: name, decoration: InputDecoration(labelText: tr('الاسم'))),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: type,
-                  decoration: InputDecoration(labelText: tr('النوع'), isDense: true),
+                  decoration: InputDecoration(labelText: tr('النوع')),
                   items: [
                     for (final t in const ['asset', 'liability', 'equity', 'revenue', 'expense'])
                       DropdownMenuItem(value: t, child: Text(_typeLabel(t), style: const TextStyle(fontSize: 12.5))),
@@ -362,7 +362,7 @@ class _AccountingScreenState extends State<AccountingScreen> {
                 ),
                 TextField(
                     controller: parent,
-                    decoration: InputDecoration(labelText: tr('الحساب الأب (اختياري)'), isDense: true)),
+                    decoration: InputDecoration(labelText: tr('الحساب الأب (اختياري)'))),
               ],
             ),
           ),
@@ -435,17 +435,17 @@ class _AccountingScreenState extends State<AccountingScreen> {
                 ),
                 TextField(
                     controller: description,
-                    decoration: InputDecoration(labelText: tr('البيان'), isDense: true)),
+                    decoration: InputDecoration(labelText: tr('البيان'))),
                 TextField(
                     controller: debitCode,
-                    decoration: InputDecoration(labelText: tr('الحساب المدين'), isDense: true, hintText: accounts.firstOrNull)),
+                    decoration: InputDecoration(labelText: tr('الحساب المدين'), hintText: accounts.firstOrNull)),
                 TextField(
                     controller: creditCode,
-                    decoration: InputDecoration(labelText: tr('الحساب الدائن'), isDense: true, hintText: accounts.firstOrNull)),
+                    decoration: InputDecoration(labelText: tr('الحساب الدائن'), hintText: accounts.firstOrNull)),
                 TextField(
                     controller: amount,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: tr('المبلغ'), isDense: true)),
+                    decoration: InputDecoration(labelText: tr('المبلغ'))),
                 const SizedBox(height: 6),
                 Text(tr('المدين = الدائن بنفس المبلغ — القيد لازم يتوازن.'),
                     style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),

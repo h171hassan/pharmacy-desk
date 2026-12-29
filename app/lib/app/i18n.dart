@@ -48,12 +48,13 @@ String trf(String template, Map<String, Object?> values) {
 /// نسخة آمنة للـnull.
 String? trOrNull(String? arabic) => arabic == null ? null : tr(arabic);
 
-/// أرقام وتواريخ حسب اللغة: إنجليزي = أرقام لاتينية وتاريخ يوم/شهر/سنة،
-/// عربي = أرقام عربية-هندية (٠١٢٣) زي ما النظام بيطبع.
+/// (بند ٦ v1.2.6) **نظام أرقام واحد في التطبيق كله: لاتيني (0123).**
+///
+/// كان فيه مكانين بيحوّلوا للأرقام العربية-الهندية (٠١٢٣) والباقي بيكتب
+/// لاتيني، فالشاشة الواحدة تطلع فيها «٤٫٥٠» جنب «12.00» و«٢٩/١٢/٢٠٢٦» جنب
+/// «29-12-2026». القيم ما اتغيرتش — بس العرض بقى بنظام واحد من دالة واحدة.
 String formatNumber(num value, {int decimals = 0}) {
-  final text = value.toStringAsFixed(decimals);
-  if (I18n.isEnglish) return _groupThousands(text);
-  return toArabicDigits(_groupThousands(text));
+  return _groupThousands(value.toStringAsFixed(decimals));
 }
 
 String _groupThousands(String text) {
@@ -72,7 +73,10 @@ String _groupThousands(String text) {
 
 const _arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
-/// بيحوّل الأرقام لعربية-هندية (زي فواتير النظام المطبوعة).
+/// تحويل اختياري لأرقام عربية-هندية — **مش مستخدم في الواجهة** بعد توحيد
+/// نظام الأرقام في v1.2.6؛ سايبينه لأن تقارير مطبوعة قديمة ممكن تحتاجه.
+@Deprecated('الواجهة بقت بأرقام لاتينية موحّدة — استخدم formatNumber')
+
 String toArabicDigits(String input) {
   final out = StringBuffer();
   for (final rune in input.runes) {
@@ -83,16 +87,15 @@ String toArabicDigits(String input) {
   return out.toString();
 }
 
-/// تاريخ بالشكل المناسب للغة: إنجليزي 22/12/2026، عربي ٢٢/١٢/٢٠٢٦.
+/// تاريخ بأرقام لاتينية دايمًا: 22/12/2026 (نفس نظام الأرقام في كل الشاشات).
 String formatDate(DateTime value) {
-  final text = '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
-  return I18n.isEnglish ? text : toArabicDigits(text);
+  return '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
 }
 
 /// تاريخ ووقت.
 String formatDateTime(DateTime value) {
   final time = '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
-  return I18n.isEnglish ? '${formatDate(value)} $time' : '${formatDate(value)} ${toArabicDigits(time)}';
+  return '${formatDate(value)} $time';
 }
 
 /// يوم/شهر بأسماء عربية أو إنجليزية.

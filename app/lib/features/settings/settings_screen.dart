@@ -1142,7 +1142,7 @@ class _UserSheetState extends State<_UserSheet> {
               _field('phone', tr('الهاتف'), keyboard: TextInputType.phone),
               DropdownButtonFormField<String>(
                 initialValue: _role,
-                decoration: InputDecoration(labelText: tr('الدور'), isDense: true, border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: tr('الدور'), border: OutlineInputBorder()),
                 items: [
                   for (final entry in kRoles.entries)
                     DropdownMenuItem(value: entry.key, child: Text(entry.value)),
@@ -1152,7 +1152,7 @@ class _UserSheetState extends State<_UserSheet> {
               const SizedBox(height: 8),
               DropdownButtonFormField<int?>(
                 initialValue: _branchId,
-                decoration: InputDecoration(labelText: tr('الفرع الأساسي'), isDense: true, border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: tr('الفرع الأساسي'), border: OutlineInputBorder()),
                 items: [
                   for (final b in widget.branches) DropdownMenuItem(value: b.id, child: Text(b.name)),
                 ],
@@ -1207,7 +1207,7 @@ class _UserSheetState extends State<_UserSheet> {
         controller: _c[key],
         keyboardType: keyboard,
         obscureText: obscure,
-        decoration: InputDecoration(labelText: label, isDense: true, border: const OutlineInputBorder()),
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
       ),
     );
   }

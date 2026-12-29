@@ -346,7 +346,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
                   else
                     DropdownButtonFormField<String>(
                       initialValue: _winPrinters.contains(_printerName) ? _printerName : _winPrinters.first,
-                      decoration: InputDecoration(labelText: tr('اسم الطابعة'), isDense: true),
+                      decoration: InputDecoration(labelText: tr('اسم الطابعة')),
                       items: [
                         for (final name in _winPrinters)
                           DropdownMenuItem(value: name, child: Text(name, style: const TextStyle(fontSize: 13))),
