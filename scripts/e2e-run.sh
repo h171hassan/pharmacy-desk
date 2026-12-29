@@ -62,6 +62,18 @@ echo
 # «تعذر الوصول للنظام» في كل الاختبارات الباقية. السبب المحتمل إن الهارنس
 # (أو شبكة المحاكي) بيسقط بعد نص ساعة حمل. بنتأكد قبل كل اختبار إن الهارنس
 # بيرد، ولو مش بيرد بنعيد تشغيله — وبنكتب الحالة في اللوج عشان نعرف بظبط.
+# شاشة صغيرة (360×640 dp) للتحقق إن شيت الدفع مش بيتقص — Pixel 6 طويل
+# وبيرخي العيب. بنستخدمها في اختبار الكوبون بس وبعدها بنرجّع الشاشة.
+set_small_screen() {
+  adb -s "$DEVICE" shell wm size 720x1280 >/dev/null 2>&1 || true
+  adb -s "$DEVICE" shell wm density 320 >/dev/null 2>&1 || true
+  echo "== شاشة صغيرة: $(adb -s "$DEVICE" shell wm size 2>/dev/null | tr -d '\r') / $(adb -s "$DEVICE" shell wm density 2>/dev/null | tr -d '\r')"
+}
+reset_screen() {
+  adb -s "$DEVICE" shell wm size reset >/dev/null 2>&1 || true
+  adb -s "$DEVICE" shell wm density reset >/dev/null 2>&1 || true
+}
+
 ensure_harness() {
   if curl -sf --max-time 5 http://127.0.0.1:8787/health >/dev/null 2>&1; then
     echo "== harness: بيرد"
@@ -105,12 +117,14 @@ if [ "${1:-full}" = "shots" ]; then
     fi
     echo "== shots) $label"
     ensure_harness
+    if [ "$file" = "v126_coupon_test.dart" ]; then set_small_screen; fi
     flutter drive \
       --driver=test_driver/integration_test.dart \
       --target="integration_test/$file.dart" \
       -d "$DEVICE" \
       --dart-define=SERVER_URL="$SERVER" \
       --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" || echo "$label: الاختبار فشل (شوف اللوج)"
+    if [ "$file" = "v126_coupon_test.dart" ]; then reset_screen; fi
   done
   exit 0
 fi

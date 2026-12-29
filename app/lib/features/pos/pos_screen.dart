@@ -2273,18 +2273,23 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(color: PharmColors.lineOf(context), borderRadius: BorderRadius.circular(4)),
+        // (v1.2.7) الشيت كان Column مش قابل للتمرير: مع الكيبورد مفتوح وسطر
+        // خطأ تحت خانة الكود، المحتوى بيزيد عن الارتفاع المتاح بـ29 بكسل
+        // (RenderFlex overflow) — وزرار «تأكيد الدفع» بيتقص على الشاشات
+        // الأقصر من Pixel 6. دلوقتي الجسم بيتمرر، والزرار دايمًا قابل للوصول.
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(color: PharmColors.lineOf(context), borderRadius: BorderRadius.circular(4)),
+                ),
               ),
-            ),
             Text(trf('الإجمالي {amount} ج.م', {'amount': bidiLtr(totals.total.toStringAsFixed(2))}),
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             if (totals.discountApplied > 0 || totals.taxAmount > 0) ...[
@@ -2542,7 +2547,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 );
               },
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );

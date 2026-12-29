@@ -49,10 +49,19 @@ void main() {
     final coupon = find.byKey(const ValueKey('coupon-code'));
     await tester.ensureVisible(coupon);
     await tester.enterText(coupon, 'EXPIRED26');
-    await hideKeyboard(tester);
+    // (v1.2.7) بنسيب الكيبورد مفتوح عن قصد: ده الوضع اللي كان بيعمل
+    // RenderFlex overflow في شيت الدفع وبيقص زرار «تأكيد الدفع».
     await tester.tap(find.byKey(const ValueKey('coupon-apply')));
     await tester.pump(const Duration(seconds: 3));
     await shot(binding, 'CP1_coupon_expired');
+    // الزرار لازم يفضل موجود ويوصل له بالتمرير والكيبورد مفتوح وسطر الخطأ ظاهر.
+    final confirmBtn = find.byKey(const ValueKey('pay-confirm'));
+    expect(confirmBtn, findsOneWidget, reason: 'زرار تأكيد الدفع اختفى مع الكيبورد');
+    await tester.ensureVisible(confirmBtn);
+    await tester.pump(const Duration(milliseconds: 400));
+    await shot(binding, 'CP1b_confirm_visible');
+    await hideKeyboard(tester);
+    await tester.pump(const Duration(milliseconds: 600));
     final expiredTexts = await visibleTexts(tester);
     expect(expiredTexts.any((t) => t.contains('انتهت صلاحية')), isTrue,
         reason: 'الكوبون المنتهي لازم يترفض برسالة: $expiredTexts');
