@@ -74,7 +74,16 @@ jobs:
             echo "warn: wine64 مش متاح — بنجرّب wine"
             timeout 900 sudo apt-get install -y -qq --no-install-recommends wine
           fi
-          timeout 120 wine --version || timeout 120 wine64 --version
+          # (v1.2.7) الحزمة wine64 لوحدها بتحط wine64 بس — والتشغيل اللي فات
+          # فشل بـ«wine: command not found» واللقطة طلعت فاضية.
+          if ! command -v wine >/dev/null 2>&1; then
+            if command -v wine64 >/dev/null 2>&1; then
+              echo "wine مش موجود — بنعمل رابط من wine64"
+              sudo ln -sf "$(command -v wine64)" /usr/local/bin/wine
+            fi
+          fi
+          command -v wine || { echo "FAILED: مفيش wine بعد التسطيب"; exit 1; }
+          timeout 120 wine --version
 
       - name: تشغيل التطبيق وتصوير الشاشات
         run: bash scripts/windows-shots.sh

@@ -27,8 +27,10 @@ void main() {
     await shot(binding, 'Z_after_login_po_a');
 
     await openModule(tester, 17, label: 'الرئيسية وأوامر الشراء');
+    // لقطة تشخيصية: لو الشاشة ما ظهرتش بنشوف إحنا وقفنا فين.
+    await shot(binding, 'Z_po_screen');
     await waitStable(tester, find.text('أمر شراء جديد'),
-        label: 'شاشة أوامر الشراء', timeout: const Duration(seconds: 90));
+        label: 'شاشة أوامر الشراء', timeout: const Duration(seconds: 120));
 
     await tester.tap(find.text('أمر شراء جديد'));
     await waitStable(tester, find.byKey(const ValueKey('po-search')),

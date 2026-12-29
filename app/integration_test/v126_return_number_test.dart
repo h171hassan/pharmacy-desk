@@ -78,26 +78,38 @@ void main() {
         reason: 'ممنوع رقم يبان رسمي قبل المزامنة: $before');
 
     // ---- رجوع للقايمة، ونستنى المزامنة (AutoSync كل ٣٠ ثانية) ----
+    // مستند المرتجع ← مستند الفاتورة ← القايمة. قسم «المرتجعات على الفاتورة»
+    // بيقرا الأرقام وقت فتح المستند، فلازم نفتح الفاتورة من جديد بعد المزامنة
+    // عشان الرقم الرسمي يبان (المستند القديم بيفضل زي ما اتفتح).
     await tester.binding.handlePopRoute();
     await tester.pump(const Duration(seconds: 1));
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 2));
+
     var synced = false;
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(seconds: 10));
+      // تحديث القايمة من السيرفر.
+      final refresh = find.byIcon(Icons.refresh);
+      if (refresh.evaluate().isNotEmpty) {
+        await tester.tap(refresh.first);
+        await tester.pump(const Duration(seconds: 3));
+      }
+      final row = find.textContaining('PH');
+      if (row.evaluate().isEmpty) continue;
+      await tester.tap(row.first);
+      await tester.pump(const Duration(seconds: 5));
       final texts = await visibleTexts(tester);
       if (texts.any((t) => RegExp(r'RT-\d{4,}').hasMatch(t))) {
         synced = true;
         break;
       }
-      // تحديث القايمة من السيرفر.
-      final refresh = find.byIcon(Icons.refresh);
-      if (refresh.evaluate().isNotEmpty) {
-        await tester.tap(refresh.first);
-        await tester.pump(const Duration(seconds: 2));
-      }
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 2));
     }
     await shot(binding, 'RT2_return_after_sync');
     expect(synced, isTrue,
-        reason: 'بعد المزامنة لازم رقم السيرفر RT-0000xx يبان في القايمة');
+        reason: 'بعد المزامنة لازم رقم السيرفر RT-0000xx يبان في مستند الفاتورة');
 
     expect(shotFailures, isEmpty, reason: 'لقطات فشلت: $shotFailures');
   });

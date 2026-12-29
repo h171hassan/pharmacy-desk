@@ -105,6 +105,15 @@ Future<bool> ensureLoggedIn(
   while (DateTime.now().isBefore(end)) {
     await tester.pump(const Duration(milliseconds: 250));
     if (home.evaluate().isNotEmpty) return false;
+    // (v1.2.7) شاشة «تعذر الوصول للنظام» بتيجي لما فحص الاتصال في أول
+    // التشغيل يتأخر (المحاكي بيسقط إطارات لثواني طويلة). بنقول «حاول تاني»
+    // بدل ما الاختبار يعلّق ٣ دقايق ويطلع من غير لقطة.
+    final retry = find.text('حاول تاني');
+    if (login.evaluate().isEmpty && retry.evaluate().isNotEmpty) {
+      await tester.tap(retry.first, warnIfMissed: false);
+      await tester.pump(const Duration(seconds: 4));
+      continue;
+    }
     if (login.evaluate().isNotEmpty) {
       if (attempts >= 2) return false;
       attempts++;
@@ -227,6 +236,14 @@ Future<void> openModule(WidgetTester tester, int phase,
   await tester.tap(finder, warnIfMissed: false);
   // استقرار بعد الدوس: الشاشة الجديدة بتحمّل بيانات من القاعدة.
   await tester.pump(const Duration(milliseconds: 900));
+  // (v1.2.7) على المحاكي البطيء الدوسة أحيانًا بتطيح من غير ما الشاشة
+  // تتفتح. لو البلاطة لسه ظاهرة يبقى إحنا لسه على الرئيسية — دوسة تانية.
+  if (finder.evaluate().isNotEmpty) {
+    await tester.ensureVisible(finder);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(finder, warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 900));
+  }
 }
 
 Future<bool> pickRoleIfAsked(
