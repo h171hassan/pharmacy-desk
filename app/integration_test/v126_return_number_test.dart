@@ -28,12 +28,15 @@ void main() {
 
     // ---- الفواتير ----
     await openModule(tester, 4, label: 'الرئيسية والفواتير');
-    // لقطة تشخيصية: لو القايمة ما ظهرتش، الصورة دي بتورينا الشاشة اللي فتحت.
+    // قايمة الفواتير: بنفتح أول فاتورة، وزرار «مرتجع» جوه المستند مش في الصف.
+    await waitStable(tester, find.textContaining('PH'),
+        label: 'قايمة الفواتير', timeout: const Duration(seconds: 120));
     await shot(binding, 'Z_return_screen');
+    await tester.tap(find.textContaining('PH').first);
     await waitStable(tester, find.byKey(const ValueKey('invoice-return')),
-        label: 'قايمة الفواتير', timeout: const Duration(seconds: 90));
+        label: 'مستند الفاتورة', timeout: const Duration(seconds: 90));
 
-    // ---- فتح أول فاتورة وعمل مرتجع ----
+    // ---- مرتجع ----
     await tester.tap(find.byKey(const ValueKey('invoice-return')).first);
     await waitStable(tester, find.byKey(const ValueKey('return-exec')),
         label: 'شيت المرتجع', timeout: const Duration(seconds: 45));
