@@ -65,9 +65,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.enterText(coupon, 'VALID26');
     await tester.pump(const Duration(milliseconds: 800));
-    final typed = await visibleTexts(tester);
-    expect(typed.any((t) => t.contains('VALID26')), isTrue,
-        reason: 'الكود الصالح ما اتكتبش في الخانة: $typed');
+    // نص الخانة جوه EditableText مش Text، فبنقراه من الـcontroller نفسه.
+    final fieldText = tester.widget<TextField>(coupon).controller?.text ?? '';
+    expect(fieldText, 'VALID26',
+        reason: 'الكود الصالح ما اتكتبش في الخانة (اللي فيها: $fieldText)');
     await hideKeyboard(tester);
     await tester.tap(find.byKey(const ValueKey('coupon-apply')));
     await tester.pump(const Duration(seconds: 3));
@@ -75,6 +76,9 @@ void main() {
     final validTexts = await visibleTexts(tester);
     expect(validTexts.any((t) => t.contains('انتهت صلاحية')), isFalse,
         reason: 'الكوبون الصالح ممنوع يطلع منتهي: $validTexts');
+    // الكوبون الصالح قيمته 5.00 — الإجمالي لازم ينزل من 120 لـ115.
+    expect(validTexts.any((t) => t.contains('115')), isTrue,
+        reason: 'الخصم ما اتطبقش على الإجمالي: $validTexts');
 
     expect(shotFailures, isEmpty, reason: 'لقطات فشلت: $shotFailures');
   });
