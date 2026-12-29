@@ -84,6 +84,14 @@ flutter drive \
   --dart-define=SERVER_URL="$SERVER" \
   --dart-define=E2E_PASSWORD="$PASSWORD" || echo "إيصال الكاشير: الاختبار فشل (شوف اللوج)"
 
+echo "== ٤هـ-٢) شاشة تشخيص المزامنة (بند ١/٢ v1.2.6)"
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/v126_diagnostics_test.dart \
+  -d "$DEVICE" \
+  --dart-define=SERVER_URL="$SERVER" \
+  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "تشخيص المزامنة: الاختبار فشل (شوف اللوج)"
+
 # حساب كاشير حقيقي عشان بند ٧.
 curl -sf "http://127.0.0.1:8788/seed-cashier" | head -c 200 || true
 echo
