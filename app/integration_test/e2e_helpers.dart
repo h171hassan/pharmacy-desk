@@ -109,6 +109,13 @@ Future<bool> ensureLoggedIn(
     // التشغيل يتأخر (المحاكي بيسقط إطارات لثواني طويلة). بنقول «حاول تاني»
     // بدل ما الاختبار يعلّق ٣ دقايق ويطلع من غير لقطة.
     final retry = find.text('حاول تاني');
+    final connect = find.text('اتصال');
+    if (login.evaluate().isEmpty && connect.evaluate().isNotEmpty) {
+      // «اتصال» بيعيد الفحص بالعنوان المحفوظ — أقوى من «حاول تاني».
+      await tester.tap(connect.first, warnIfMissed: false);
+      await tester.pump(const Duration(seconds: 6));
+      continue;
+    }
     if (login.evaluate().isEmpty && retry.evaluate().isNotEmpty) {
       await tester.tap(retry.first, warnIfMissed: false);
       await tester.pump(const Duration(seconds: 4));

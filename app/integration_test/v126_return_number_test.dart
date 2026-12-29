@@ -81,10 +81,18 @@ void main() {
     // مستند المرتجع ← مستند الفاتورة ← القايمة. قسم «المرتجعات على الفاتورة»
     // بيقرا الأرقام وقت فتح المستند، فلازم نفتح الفاتورة من جديد بعد المزامنة
     // عشان الرقم الرسمي يبان (المستند القديم بيفضل زي ما اتفتح).
-    await tester.binding.handlePopRoute();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.binding.handlePopRoute();
-    await tester.pump(const Duration(seconds: 2));
+    // (v1.2.7) المستندات بتقفل مع بعضها أحيانًا، فبنرجع لحد ما القايمة تبان
+    // — الدوسة العمياء مرتين كانت بترجّعنا للرئيسية.
+    for (var k = 0; k < 5; k++) {
+      if (find.textContaining('PH').evaluate().isNotEmpty) break;
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 2));
+    }
+    if (find.textContaining('PH').evaluate().isEmpty) {
+      // لسه مش على القايمة — بنفتح موديول الفواتير من الرئيسية.
+      await openModule(tester, 4, label: 'الرئيسية والفواتير');
+      await tester.pump(const Duration(seconds: 3));
+    }
 
     var synced = false;
     for (var i = 0; i < 10; i++) {

@@ -51,6 +51,27 @@ echo
 # المحاكي على الرانر بيبطأ جدًا (٤ إطارات/ثانية) والتشغيل الكامل عدّى ٩٠
 # دقيقة واتلغى. الوضع ده بيشغّل بس الاختبارين اللي محتاجين لقطاتهم، بعد
 # نفس تجهيز السيرفر والبيانات.
+# (v1.2.7) التشغيل اللي فات: من بعد الاختبار التالت التطبيق بقى يقف على
+# «تعذر الوصول للنظام» في كل الاختبارات الباقية. السبب المحتمل إن الهارنس
+# (أو شبكة المحاكي) بيسقط بعد نص ساعة حمل. بنتأكد قبل كل اختبار إن الهارنس
+# بيرد، ولو مش بيرد بنعيد تشغيله — وبنكتب الحالة في اللوج عشان نعرف بظبط.
+ensure_harness() {
+  if curl -sf --max-time 5 http://127.0.0.1:8787/health >/dev/null 2>&1; then
+    echo "== harness: بيرد"
+    return 0
+  fi
+  echo "== harness: مش بيرد — إعادة تشغيل"
+  pkill -f emulator-harness.mjs >/dev/null 2>&1 || true
+  sleep 2
+  nohup node scripts/emulator-harness.mjs >> /tmp/harness.log 2>&1 &
+  for i in $(seq 1 60); do
+    curl -sf --max-time 5 http://127.0.0.1:8787/health >/dev/null 2>&1 && break
+    sleep 1
+  done
+  curl -s --max-time 5 http://127.0.0.1:8787/health | head -c 200 || true
+  echo
+}
+
 if [ "${1:-full}" = "shots" ]; then
   echo "== shots) لقطات البنود المفتوحة (بالترتيب الأهم أولًا)"
   # كوبونان للاختبار: منتهي (بتاريخ بصيغة DD/MM/YYYY) وصالح.
@@ -68,6 +89,7 @@ if [ "${1:-full}" = "shots" ]; then
     file="${t%%|*}"
     label="${t##*|}"
     echo "== shots) $label"
+    ensure_harness
     flutter drive \
       --driver=test_driver/integration_test.dart \
       --target="integration_test/$file.dart" \

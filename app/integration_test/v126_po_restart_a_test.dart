@@ -32,9 +32,12 @@ void main() {
     await waitStable(tester, find.text('أمر شراء جديد'),
         label: 'شاشة أوامر الشراء', timeout: const Duration(seconds: 120));
 
-    await tester.tap(find.text('أمر شراء جديد'));
+    await tester.tap(find.text('أمر شراء جديد'), warnIfMissed: false);
+    await tester.pump(const Duration(seconds: 3));
+    // لقطة تشخيصية: لو النموذج ما فتحش بنشوف إحنا فين.
+    await shot(binding, 'Z_po_form');
     await waitStable(tester, find.byKey(const ValueKey('po-search')),
-        label: 'نموذج أمر الشراء', timeout: const Duration(seconds: 45));
+        label: 'نموذج أمر الشراء', timeout: const Duration(seconds: 120));
 
     const name = 'E2E صنف مبيع';
     await tester.enterText(find.byKey(const ValueKey('po-search')), name);
