@@ -52,58 +52,29 @@ echo
 # دقيقة واتلغى. الوضع ده بيشغّل بس الاختبارين اللي محتاجين لقطاتهم، بعد
 # نفس تجهيز السيرفر والبيانات.
 if [ "${1:-full}" = "shots" ]; then
-  echo "== shots) إيصال الكاشير + شاشة التشخيص"
-  flutter drive \
-    --driver=test_driver/integration_test.dart \
-    --target=integration_test/v124_pos_receipt_test.dart \
-    -d "$DEVICE" \
-    --dart-define=SERVER_URL="$SERVER" \
-    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "إيصال الكاشير: الاختبار فشل (شوف اللوج)"
-  flutter drive \
-    --driver=test_driver/integration_test.dart \
-    --target=integration_test/v126_diagnostics_test.dart \
-    -d "$DEVICE" \
-    --dart-define=SERVER_URL="$SERVER" \
-    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "تشخيص المزامنة: الاختبار فشل (شوف اللوج)"
-  flutter drive \
-    --driver=test_driver/integration_test.dart \
-    --target=integration_test/v126_ui_test.dart \
-    -d "$DEVICE" \
-    --dart-define=SERVER_URL="$SERVER" \
-    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "واجهة v1.2.6: الاختبار فشل (شوف اللوج)"
-  flutter drive \
-    --driver=test_driver/integration_test.dart \
-    --target=integration_test/v126_return_number_test.dart \
-    -d "$DEVICE" \
-    --dart-define=SERVER_URL="$SERVER" \
-    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "رقم المرتجع: الاختبار فشل (شوف اللوج)"
-  flutter drive \
-    --driver=test_driver/integration_test.dart \
-    --target=integration_test/v126_backup_status_test.dart \
-    -d "$DEVICE" \
-    --dart-define=SERVER_URL="$SERVER" \
-    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "حالة النسخة الاحتياطية: الاختبار فشل (شوف اللوج)"
-  flutter drive \
-    --driver=test_driver/integration_test.dart \
-    --target=integration_test/v126_po_restart_a_test.dart \
-    -d "$DEVICE" \
-    --dart-define=SERVER_URL="$SERVER" \
-    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "أمر شراء (قبل): الاختبار فشل (شوف اللوج)"
-  flutter drive \
-    --driver=test_driver/integration_test.dart \
-    --target=integration_test/v126_po_restart_b_test.dart \
-    -d "$DEVICE" \
-    --dart-define=SERVER_URL="$SERVER" \
-    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "أمر شراء (بعد): الاختبار فشل (شوف اللوج)"
+  echo "== shots) لقطات البنود المفتوحة (بالترتيب الأهم أولًا)"
   # كوبونان للاختبار: منتهي (بتاريخ بصيغة DD/MM/YYYY) وصالح.
   curl -sf "http://127.0.0.1:8788/seed-coupon" | head -c 200 || true
   echo
-  flutter drive \
-    --driver=test_driver/integration_test.dart \
-    --target=integration_test/v126_coupon_test.dart \
-    -d "$DEVICE" \
-    --dart-define=SERVER_URL="$SERVER" \
-    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "الكوبون: الاختبار فشل (شوف اللوج)"
+  for t in \
+    "v126_return_number_test|رقم المرتجع" \
+    "v126_po_restart_a_test|أمر شراء (قبل)" \
+    "v126_po_restart_b_test|أمر شراء (بعد)" \
+    "v126_coupon_test|الكوبون" \
+    "v126_backup_status_test|حالة النسخة الاحتياطية" \
+    "v126_ui_test|واجهة v1.2.6" \
+    "v124_pos_receipt_test|إيصال الكاشير" \
+    "v126_diagnostics_test|تشخيص المزامنة"; do
+    file="${t%%|*}"
+    label="${t##*|}"
+    echo "== shots) $label"
+    flutter drive \
+      --driver=test_driver/integration_test.dart \
+      --target="integration_test/$file.dart" \
+      -d "$DEVICE" \
+      --dart-define=SERVER_URL="$SERVER" \
+      --dart-define=E2E_PASSWORD="$PASSWORD" || echo "$label: الاختبار فشل (شوف اللوج)"
+  done
   exit 0
 fi
 
