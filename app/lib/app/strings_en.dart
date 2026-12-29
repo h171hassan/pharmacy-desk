@@ -2540,4 +2540,5 @@ const Map<String, String> kEnglishStrings = {
   'أرقام الأصناف والتشغيلات على الجهاز جنب السيرفر، وآخر سحب وصل فيه إيه.':
       'Product and batch counts on the device next to the server, and what the last pull brought in.',
   'افتح التشخيص': 'Open diagnostics',
+  'تشغيلات فشل حفظها: {n} — {err}': 'Batches that failed to save: {n} - {err}',
 };

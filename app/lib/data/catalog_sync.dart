@@ -59,7 +59,15 @@ class PullReport {
     this.incremental = false,
     this.since = '',
     this.error,
+    this.batchFailed = 0,
+    this.batchError = '',
   });
+
+  /// (بند ١ v1.2.6) صفوف تشغيلات السيرفر اللي فشل حفظها محليًا + أول رسالة
+  /// خطأ. الحفظ كان بيفشل بصمت والتشغيلات تختفي، فالفرق «٩ مقابل ١٠٧» ماكانش
+  /// ليه أي أثر. الرقم ده بيظهر في شاشة التشخيص.
+  final int batchFailed;
+  final String batchError;
 
   final int products;
   final int batches;
@@ -211,15 +219,25 @@ class CatalogSync {
         return PullReport(products: 0, error: productsError);
       }
       var batches = 0;
+      var batchFailed = 0;
+      var batchError = '';
       try {
         final res = await batchesReq;
         if (res != null) {
-          batches = await _upsertBatches(db, (res['rows'] as List?) ?? (res['batches'] as List?) ?? const []);
+          final rows = (res['rows'] as List?) ?? (res['batches'] as List?) ?? const [];
+          final out = await _upsertBatches(db, rows);
+          batches = out.ok;
+          batchFailed = out.failed;
+          batchError = out.firstError;
           deleted += await _applyDeletions(db, 'batches', res);
           await _finishKind(db, 'batches', res, sinceBatches, tenant);
+        } else {
+          batchError = 'مفيش رد من /api/batches';
         }
-      } catch (_) {
-        // مسار التشغيلات مش موجود؟ الأصناف لوحدها كفاية في الأول.
+      } catch (e) {
+        // مسار التشغيلات مش موجود؟ الأصناف لوحدها كفاية في الأول — بس بنسجّل
+        // السبب بدل ما يختفي.
+        batchError = '$e';
       }
       // العملاء والموردون من مساراتهم الكاملة — bootstrap بيرجع عيّنة بس.
       var customers = (boot['customers'] as List?) ?? const [];
@@ -302,6 +320,8 @@ class CatalogSync {
       return PullReport(
         products: products,
         batches: batches,
+        batchFailed: batchFailed,
+        batchError: batchError,
         customers: customersCount,
         suppliers: suppliersCount,
         deleted: deleted,
@@ -522,64 +542,77 @@ class CatalogSync {
     return count;
   }
 
-  Future<int> _upsertBatches(Database db, List<dynamic> rows) async {
-    var count = 0;
+  /// (بند ١ v1.2.6) بترجّع كام صف اتحفظ وكام فشل وأول رسالة خطأ — الفشل كان
+  /// بيتبلع بصمت والتشغيلات تختفي من الجهاز من غير أي أثر.
+  Future<({int ok, int failed, String firstError})> _upsertBatches(
+      Database db, List<dynamic> rows) async {
+    var ok = 0;
+    var failed = 0;
+    var firstError = '';
     for (final raw in rows) {
       if (raw is! Map) continue;
-      final m = raw.cast<String, dynamic>();
-      final serverId = (m['id'] as num?)?.toInt();
-      final productServerId = (m['product_id'] as num?)?.toInt();
-      if (serverId == null || productServerId == null) continue;
-
-      var productRows =
-          await db.query('products', where: 'server_id = ?', whereArgs: [productServerId], limit: 1);
-      // (بند ٦ v1.2.4) التشغيلة كانت بتتشال لو الصنف مش في الكتالوج المحلي
-      // (صنف غير نشط أو لسه ماتسحبش)، فالمخزون المحلي يبان ناقص عن السيرفر
-      // (٩ شريط مقابل ١٠٧) والبيع يخصم من تشغيلة مش ظاهرة. بنعمل صف صنف
-      // مؤقت بـserver_id، وأول ما الكتالوج يتسحب بيتحدّث بنفس المعرّف.
-      if (productRows.isEmpty) {
-        final rawName = (m['product_name'] ?? m['name'] ?? '').toString().trim();
-        final stubId = await db.insert('products', {
-          'server_id': productServerId,
-          'name': rawName.isEmpty
-              ? trf('صنف #{id}', {'id': '$productServerId'})
-              : rawName,
-          'is_active': 0,
-          'price_box': 0,
-          'price_strip': (m['cost_strip'] as num?)?.toDouble() ?? 0,
-          'stock_strips': 0,
-        });
-        productRows = [
-          {'id': stubId}
-        ];
+      try {
+        final applied = await _upsertOneBatch(db, raw.cast<String, dynamic>());
+        if (applied) ok++;
+      } catch (e) {
+        failed++;
+        if (firstError.isEmpty) firstError = '$e';
       }
-      final localProductId = (productRows.first['id'] as num).toInt();
-
-      final batch = Batch(
-        serverId: serverId,
-        productId: localProductId,
-        batchNo: (m['batch_no'] ?? '').toString(),
-        expiryDate: (m['expiry_date'] ?? '').toString(),
-        qtyStrips: (m['qty_strips'] as num?)?.toInt() ?? 0,
-        costStrip: (m['cost_strip'] as num?)?.toDouble() ?? 0,
-        bonusQty: (m['bonus_qty'] as num?)?.toInt() ?? 0,
-        branchId: (m['branch_id'] as num?)?.toInt(),
-        supplierId: (m['supplier_id'] as num?)?.toInt(),
-      );
-
-      final existing = await db.query('batches', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
-      if (existing.isEmpty) {
-        await db.insert('batches', batch.toDb());
-      } else {
-        final localId = (existing.first['id'] as num).toInt();
-        final pending = await db.query('outbox',
-            where: "entity = 'batch' AND local_id = ? AND status = 'pending'", whereArgs: [localId], limit: 1);
-        if (pending.isNotEmpty) continue;
-        await db.update('batches', batch.toDb(), where: 'id = ?', whereArgs: [localId]);
-      }
-      count++;
     }
-    return count;
+    return (ok: ok, failed: failed, firstError: firstError);
+  }
+
+  /// صف تشغيلة واحد. false = اتجاهل (مش خطأ).
+  Future<bool> _upsertOneBatch(Database db, Map<String, dynamic> m) async {
+    final serverId = (m['id'] as num?)?.toInt();
+    final productServerId = (m['product_id'] as num?)?.toInt();
+    if (serverId == null || productServerId == null) return false;
+
+    var productRows =
+        await db.query('products', where: 'server_id = ?', whereArgs: [productServerId], limit: 1);
+    // (بند ٦ v1.2.4) التشغيلة كانت بتتشال لو الصنف مش في الكتالوج المحلي
+    // (صنف غير نشط أو لسه ماتسحبش)، فالمخزون المحلي يبان ناقص عن السيرفر
+    // (٩ شريط مقابل ١٠٧) والبيع يخصم من تشغيلة مش ظاهرة. بنعمل صف صنف
+    // مؤقت بـserver_id، وأول ما الكتالوج يتسحب بيتحدّث بنفس المعرّف.
+    if (productRows.isEmpty) {
+      final rawName = (m['product_name'] ?? m['name'] ?? '').toString().trim();
+      final stubId = await db.insert('products', {
+        'server_id': productServerId,
+        'name': rawName.isEmpty ? trf('صنف #{id}', {'id': '$productServerId'}) : rawName,
+        'is_active': 0,
+        'price_box': 0,
+        'price_strip': (m['cost_strip'] as num?)?.toDouble() ?? 0,
+        'stock_strips': 0,
+      });
+      productRows = [
+        {'id': stubId}
+      ];
+    }
+    final localProductId = (productRows.first['id'] as num).toInt();
+
+    final batch = Batch(
+      serverId: serverId,
+      productId: localProductId,
+      batchNo: (m['batch_no'] ?? '').toString(),
+      expiryDate: (m['expiry_date'] ?? '').toString(),
+      qtyStrips: (m['qty_strips'] as num?)?.toInt() ?? 0,
+      costStrip: (m['cost_strip'] as num?)?.toDouble() ?? 0,
+      bonusQty: (m['bonus_qty'] as num?)?.toInt() ?? 0,
+      branchId: (m['branch_id'] as num?)?.toInt(),
+      supplierId: (m['supplier_id'] as num?)?.toInt(),
+    );
+
+    final existing = await db.query('batches', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+    if (existing.isEmpty) {
+      await db.insert('batches', batch.toDb());
+    } else {
+      final localId = (existing.first['id'] as num).toInt();
+      final pending = await db.query('outbox',
+          where: "entity = 'batch' AND local_id = ? AND status = 'pending'", whereArgs: [localId], limit: 1);
+      if (pending.isNotEmpty) return false;
+      await db.update('batches', batch.toDb(), where: 'id = ?', whereArgs: [localId]);
+    }
+    return true;
   }
 
   /// حفظ منتج محليًا من JSON خام (للاختبارات).

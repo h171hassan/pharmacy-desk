@@ -110,6 +110,8 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           'incremental': report.incremental,
           'since': report.since,
           'error': report.error,
+          'batch_failed': report.batchFailed,
+          'batch_error': report.batchError,
         };
       } catch (e) {
         pull = {'at': DateTime.now().toIso8601String(), 'error': '$e'};
@@ -231,6 +233,11 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                   }),
               style: const TextStyle(fontSize: 12),
             ),
+          if ('${_lastPull['batch_failed'] ?? 0}' != '0' || '${_lastPull['batch_error'] ?? ''}'.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ErrorBanner(trf('تشغيلات فشل حفظها: {n} — {err}',
+                {'n': '${_lastPull['batch_failed'] ?? 0}', 'err': '${_lastPull['batch_error'] ?? ''}'})),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 8),
             ErrorBanner(_error!),
