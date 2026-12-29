@@ -84,7 +84,14 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
   }
 
   /// رقم مختصر: من غير كسور لما يكون صحيح.
-  String _qty(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+  // (بند ٥ v1.2.7) ضوضاء الـdouble كانت بتطلّع «1.0» بدل «1»: بنقرّب
+  // لقرشين الأول وبعدين نقرر.
+  String _qty(double v) {
+    final r = (v * 100).round() / 100;
+    return r == r.roundToDouble()
+        ? r.toStringAsFixed(0)
+        : r.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  }
 
   /// عدد العلب (بيتقرب لخانتين عشريتين).
   String _boxes(double v) => v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');

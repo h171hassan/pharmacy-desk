@@ -442,7 +442,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                       style: const TextStyle(fontSize: 12),
                     ),
                   ),
-                  Text(((ret['total'] as num?)?.toDouble() ?? 0).toStringAsFixed(2),
+                  // (بند ٥ v1.2.7) المبلغ كان ملزوق في رقم المرتجع
+                  // («12.00RT-000001») — مسافة + اتجاه لاتيني للأرقام.
+                  const SizedBox(width: 8),
+                  Text(bidiLtr(((ret['total'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)),
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   const Icon(Icons.chevron_left_rounded, size: 16),
                 ],

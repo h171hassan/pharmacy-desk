@@ -3337,6 +3337,8 @@ async function _handlerFetch(req, env) {
       const minT = Number(cp.min_total || 0);
       if (minT > 0 && subtotal < minT) return { error: "\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0643\u0648\u062F " + minT.toFixed(2) + " \u062C.\u0645" };
       if (cp.max_uses && cp.used_count >= cp.max_uses) return { error: "\u0627\u0646\u062A\u0647\u062A \u0627\u0633\u062A\u062E\u062F\u0627\u0645\u0627\u062A \u0627\u0644\u0643\u0648\u062F" };
+      const startDate = couponDate(cp.starts_at);
+      if (startDate && startDate > (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) return { error: "\u0627\u0644\u0643\u0648\u062f \u0644\u0633\u0647 \u0645\u0627 \u0628\u062f\u0623\u0634" };
       const expDate = couponDate(cp.expires_at);
       if (expDate && expDate < (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) return { error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0643\u0648\u062F" };
       return { disc: cp.discount_amount > 0 ? cp.discount_amount : subtotal * cp.discount_percent / 100, coupon: cp };
@@ -5070,7 +5072,7 @@ async function _handlerFetch(req, env) {
     const crud2 = path.match(/^\/api\/(offers|coupons|branches|delivery_agents)$/);
     if (crud2) {
       const t = crud2[1];
-      const fields = { offers: ["title", "description", "discount_percent", "product_id", "category", "starts_at", "ends_at", "active"], coupons: ["code", "discount_percent", "discount_amount", "min_total", "max_uses", "expires_at", "active"], branches: ["name", "address", "phone", "active", "code", "manager_id", "opening_hours", "notes"], delivery_agents: ["name", "phone", "area", "active"] }[t];
+      const fields = { offers: ["title", "description", "discount_percent", "product_id", "category", "starts_at", "ends_at", "active"], coupons: ["code", "discount_percent", "discount_amount", "min_total", "max_uses", "starts_at", "expires_at", "active"], branches: ["name", "address", "phone", "active", "code", "manager_id", "opening_hours", "notes"], delivery_agents: ["name", "phone", "area", "active"] }[t];
       if (req.method === "GET") return json2({ ok: true, rows: await all(env, `SELECT * FROM ${t} ORDER BY id DESC`) });
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
       if (t === "branches" && !(b.name || "").trim()) return err("\u0627\u0633\u0645 \u0627\u0644\u0641\u0631\u0639 \u0645\u0637\u0644\u0648\u0628");
@@ -5088,6 +5090,32 @@ async function _handlerFetch(req, env) {
           const pr = await one(env, `SELECT id FROM products WHERE id=?`, num(b.product_id));
           if (!pr) return err("\u0627\u0644\u0635\u0646\u0641 \u0627\u0644\u0645\u062e\u062a\u0627\u0631 \u0645\u0634 \u0645\u0648\u062c\u0648\u062f", 400);
         }
+      }
+      // (بند ٥ v1.2.7) تواريخ الكوبون كانت بتتجاهل صامتة: التطبيق بيبعت
+      // `starts_at`/`ends_at`/`expiry_date` وأسماء تانية، والجدول بياخد
+      // `expires_at` بس، فالتاريخ يضيع و`expires_at` يفضل null. بنقرا أي اسم
+      // معروف، ولو التاريخ مش مفهوم بنرفضه برسالة بدل ما نتجاهله.
+      if (t === "coupons") {
+        const pickDate = (v) => {
+          const raw = String(v == null ? "" : v).trim();
+          if (!raw) return "";
+          const norm = couponDate(raw);
+          return norm;
+        };
+        const startRaw = b.starts_at ?? b.start_date ?? b.starts_on;
+        const endRaw = b.expires_at ?? b.ends_at ?? b.end_date ?? b.expiry_date ?? b.expires_on;
+        if (startRaw != null && String(startRaw).trim() !== "") {
+          const n = pickDate(startRaw);
+          if (!n) return err("\u062a\u0627\u0631\u064a\u062e \u0628\u062f\u0627\u064a\u0629 \u0627\u0644\u0643\u0648\u0628\u0648\u0646 \u063a\u064a\u0631 \u0645\u0641\u0647\u0648\u0645 \u2014 \u0627\u0633\u062a\u062e\u062f\u0645 YYYY-MM-DD", 400);
+          b.starts_at = n;
+        }
+        if (endRaw != null && String(endRaw).trim() !== "") {
+          const n = pickDate(endRaw);
+          if (!n) return err("\u062a\u0627\u0631\u064a\u062e \u0627\u0646\u062a\u0647\u0627\u0621 \u0627\u0644\u0643\u0648\u0628\u0648\u0646 \u063a\u064a\u0631 \u0645\u0641\u0647\u0648\u0645 \u2014 \u0627\u0633\u062a\u062e\u062f\u0645 YYYY-MM-DD", 400);
+          b.expires_at = n;
+        }
+        const sd = couponDate(b.starts_at), ed = couponDate(b.expires_at);
+        if (sd && ed && ed < sd) return err("\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0627\u0646\u062a\u0647\u0627\u0621 \u0642\u0628\u0644 \u0627\u0644\u0628\u062f\u0627\u064a\u0629", 400);
       }
       const vals = fields.map((f) => b[f] === "" || b[f] == null ? null : b[f]);
       if (req.method === "POST") {

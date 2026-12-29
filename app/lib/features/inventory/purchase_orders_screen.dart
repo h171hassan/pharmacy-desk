@@ -566,7 +566,12 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
                 Expanded(
                   child: TextFormField(
                     initialValue: line.expiryDate,
-                    decoration: InputDecoration(labelText: tr('الصلاحية (YYYY-MM-DD)')),
+                    // (بند ٥ v1.2.7) العنوان الطويل كان بيتقص في الحقل الضيّق
+                    // («الصلاحية (YYY…»)، فالصيغة بقت في الـhint مش في العنوان.
+                    decoration: InputDecoration(
+                      labelText: tr('الصلاحية'),
+                      hintText: 'YYYY-MM-DD',
+                    ),
                     onChanged: (v) => _update(index, expiry: v),
                   ),
                 ),

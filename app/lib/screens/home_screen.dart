@@ -195,10 +195,15 @@ class HomeScreen extends StatelessWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // (بند ٥ v1.2.7) اسم الصيدلية الطويل كان بيتقص في الشريط العلوي.
+            // بنصغّره سطر واحد مع «…» واضحة بدل قطع في نص الحرف.
             Text(
               user.pharmacyName.isNotEmpty
                   ? user.pharmacyName
                   : (license?.clientName ?? tr('نظام الصيدلية')),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16),
             ),
             Text(
               tr('نظام إدارة الصيدلية'),

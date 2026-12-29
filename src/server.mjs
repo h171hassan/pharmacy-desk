@@ -140,6 +140,15 @@ export function migrateDatabase(cfg) {
       }
       db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ${idx} ON ${tbl}(client_uuid) WHERE client_uuid IS NOT NULL AND client_uuid <> ''`);
     }
+    // (بند ٥ v1.2.7) تاريخ بداية الكوبون: عمود جديد، والتواريخ بتتخزن
+    // YYYY-MM-DD عشان المقارنة تبقى صحيحة.
+    {
+      const cCols = db.prepare('PRAGMA table_info(coupons)').all().map((c) => String(c.name));
+      if (cCols.length && !cCols.includes('starts_at')) {
+        db.exec('ALTER TABLE coupons ADD COLUMN starts_at TEXT');
+        console.log('migrated: coupons.starts_at');
+      }
+    }
     // النسخة المحلية مالهاش «مالك عام»: أي مستخدم متسجل is_super=1 (من إصدار
     // قديم من الإعداد) بيتحوّل مالك صيدلية عادي، وإلا الواجهة ترفض دخوله.
     const fixed = db.prepare('UPDATE users SET is_super=0 WHERE COALESCE(is_super,0)<>0').run();
