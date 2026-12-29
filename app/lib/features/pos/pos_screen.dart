@@ -102,6 +102,17 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
           // مفيش إعدادات مخزنة — الافتراضي.
         }
       }
+      // (بند ٨ v1.2.4) الكاش المحلي ممكن يكون فاضي — تثبيت جديد أو أول فتح
+      // للكاشير على الجهاز — وساعتها الإيصال كان بيطبع «نظام الصيدلية» العام
+      // بدل اسم الصيدلية. بنسأل السيرفر مباشرة قبل ما ننزل للاحتياطي.
+      if ((invoiceSettings['pharmacy_name'] ?? '').toString().trim().isEmpty) {
+        try {
+          final live = await SettingsRepository().fetch();
+          if (live.settings.isNotEmpty) invoiceSettings = live.settings;
+        } catch (_) {
+          // السيرفر مش راد (أوفلاين) — بنكمل بالكاش أو الترخيص.
+        }
+      }
       final footer = (invoiceSettings['receipt_footer'] ?? '').toString().trim();
       if (footer.isNotEmpty) _receiptFooter = footer;
       final taxRaw = invoiceSettings['receipt_show_tax'];
@@ -129,7 +140,19 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       if (settingsName.isNotEmpty) _settingsPharmacyName = settingsName;
       final settingsPhone = (invoiceSettings['phone'] ?? '').toString().trim();
       if (settingsPhone.isNotEmpty) _settingsPhone = settingsPhone;
-      final code = await PharmacyCode.current();
+      var code = await PharmacyCode.current();
+      // (بند ٩ v1.2.4) مفيش كود محفوظ؟ بنجيبه من /api/context ونحفظه، بدل ما
+      // الإيصال يطبع «PH» الاحتياطي في الوقت اللي رقم الفاتورة فيه PH01-…
+      if (code == PharmacyCode.fallback) {
+        try {
+          final client = widget.api ?? await ApiClient.fromSettings();
+          final ctx = await client.raw('GET', '/api/context');
+          await PharmacyCode.saveContext(ctx);
+          code = await PharmacyCode.current();
+        } catch (_) {
+          // السيرفر مش راد — بنسيب الاحتياطي.
+        }
+      }
       String branch = '';
       final cache = await LocalDb.get('branch_names_cache');
       final branchId = widget.branchId;
