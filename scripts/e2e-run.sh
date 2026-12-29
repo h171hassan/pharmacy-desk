@@ -71,6 +71,30 @@ if [ "${1:-full}" = "shots" ]; then
     -d "$DEVICE" \
     --dart-define=SERVER_URL="$SERVER" \
     --dart-define=E2E_PASSWORD="$PASSWORD" || echo "واجهة v1.2.6: الاختبار فشل (شوف اللوج)"
+  flutter drive \
+    --driver=test_driver/integration_test.dart \
+    --target=integration_test/v126_return_number_test.dart \
+    -d "$DEVICE" \
+    --dart-define=SERVER_URL="$SERVER" \
+    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "رقم المرتجع: الاختبار فشل (شوف اللوج)"
+  flutter drive \
+    --driver=test_driver/integration_test.dart \
+    --target=integration_test/v126_backup_status_test.dart \
+    -d "$DEVICE" \
+    --dart-define=SERVER_URL="$SERVER" \
+    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "حالة النسخة الاحتياطية: الاختبار فشل (شوف اللوج)"
+  flutter drive \
+    --driver=test_driver/integration_test.dart \
+    --target=integration_test/v126_po_restart_a_test.dart \
+    -d "$DEVICE" \
+    --dart-define=SERVER_URL="$SERVER" \
+    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "أمر شراء (قبل): الاختبار فشل (شوف اللوج)"
+  flutter drive \
+    --driver=test_driver/integration_test.dart \
+    --target=integration_test/v126_po_restart_b_test.dart \
+    -d "$DEVICE" \
+    --dart-define=SERVER_URL="$SERVER" \
+    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "أمر شراء (بعد): الاختبار فشل (شوف اللوج)"
   exit 0
 fi
 

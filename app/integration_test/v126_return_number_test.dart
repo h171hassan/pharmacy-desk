@@ -1,0 +1,96 @@
+// (بند ٤ v1.2.6) رقم إيصال المرتجع:
+//  قبل المزامنة لازم يبان «مؤقت #n» — مش رقم يبان رسمي (RT-000004) ويختلف
+//  عن رقم السيرفر الحقيقي. بعد المزامنة لازم يبقى رقم السيرفر.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:pharmacy_native/main.dart' as app;
+
+import 'e2e_helpers.dart';
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('رقم المرتجع: مؤقت قبل المزامنة ورقم السيرفر بعدها', (tester) async {
+    final shotFailures = <String>[];
+    onShotFailure = shotFailures.add;
+    try {
+      await binding.convertFlutterSurfaceToImage();
+    } catch (e) {
+      shotFailures.add('convertFlutterSurfaceToImage: $e');
+    }
+
+    app.main();
+    await pickRoleIfAsked(tester, binding);
+    await ensureLoggedIn(tester, email: e2eEmail, password: e2ePassword);
+
+    // ---- الفواتير ----
+    await waitStable(tester, find.byKey(const ValueKey('module-4')),
+        label: 'الرئيسية والفواتير', timeout: const Duration(seconds: 180));
+    await tester.ensureVisible(find.byKey(const ValueKey('module-4')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('module-4')));
+    await waitStable(tester, find.byKey(const ValueKey('invoice-return')),
+        label: 'قايمة الفواتير', timeout: const Duration(seconds: 90));
+
+    // ---- فتح أول فاتورة وعمل مرتجع ----
+    await tester.tap(find.byKey(const ValueKey('invoice-return')).first);
+    await waitStable(tester, find.byKey(const ValueKey('return-exec')),
+        label: 'شيت المرتجع', timeout: const Duration(seconds: 45));
+    await tester.enterText(
+        find.byKey(const ValueKey('return-reason')), 'مرتجع تجربة رقم');
+    await hideKeyboard(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('return-exec')));
+    await tester.tap(find.byKey(const ValueKey('return-exec')));
+    await waitStable(tester, find.byKey(const ValueKey('return-confirm')),
+        label: 'تأكيد المرتجع', timeout: const Duration(seconds: 30));
+    await tester.tap(find.byKey(const ValueKey('return-confirm')));
+
+    await waitForAny(
+      tester,
+      [
+        find.textContaining('فاتورة مرتجع'),
+        find.textContaining('تم المرتجع'),
+        find.textContaining('مرتجع'),
+      ],
+      label: 'مستند المرتجع',
+      timeout: const Duration(seconds: 60),
+    );
+    await tester.pump(const Duration(milliseconds: 900));
+
+    // ---- قبل المزامنة: رقم مؤقت ----
+    final before = await visibleTexts(tester);
+    await shot(binding, 'RT1_return_before_sync');
+    final hasTemp = before.any((t) => t.contains('مؤقت #'));
+    expect(hasTemp, isTrue,
+        reason: 'قبل المزامنة لازم رقم مؤقت واضح: $before');
+    final fakeOfficial =
+        before.any((t) => RegExp(r'RT-\d{4,}').hasMatch(t));
+    expect(fakeOfficial, isFalse,
+        reason: 'ممنوع رقم يبان رسمي قبل المزامنة: $before');
+
+    // ---- رجوع للقايمة، ونستنى المزامنة (AutoSync كل ٣٠ ثانية) ----
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+    var synced = false;
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(seconds: 10));
+      final texts = await visibleTexts(tester);
+      if (texts.any((t) => RegExp(r'RT-\d{4,}').hasMatch(t))) {
+        synced = true;
+        break;
+      }
+      // تحديث القايمة من السيرفر.
+      final refresh = find.byIcon(Icons.refresh);
+      if (refresh.evaluate().isNotEmpty) {
+        await tester.tap(refresh.first);
+        await tester.pump(const Duration(seconds: 2));
+      }
+    }
+    await shot(binding, 'RT2_return_after_sync');
+    expect(synced, isTrue,
+        reason: 'بعد المزامنة لازم رقم السيرفر RT-0000xx يبان في القايمة');
+
+    expect(shotFailures, isEmpty, reason: 'لقطات فشلت: $shotFailures');
+  });
+}
