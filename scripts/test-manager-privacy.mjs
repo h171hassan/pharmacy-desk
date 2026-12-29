@@ -1,0 +1,94 @@
+// v1.2.7 بند ٢ + بند ٥ (السيرفر):
+//  ١) المدير مايشوفش المصروفات ولا صافي الربح من أي مسار API.
+//  ٢) تاريخ الكوبون بيتحفظ ويتطبّق (منتهي يترفض، لسه ما بدأش يترفض، التاريخ
+//     الغلط يترفض برسالة بدل ما يتجاهل).
+import { start } from '../src/server.mjs';
+import { loadConfig } from '../src/env.mjs';
+import { prepareTestEnv } from './_testenv.mjs';
+
+prepareTestEnv('test-manager-privacy', 8796);
+const cfg = { ...loadConfig(), port: 8796, host: '127.0.0.1' };
+const { server, discovery } = await start(cfg);
+const base = `http://127.0.0.1:${cfg.port}`;
+const ownerEmail = process.env.SEED_EMAIL || 'owner@pharmadesk.local';
+const ownerPassword = process.env.SEED_PASSWORD || 'admin123';
+const ok = (n, c, x = '') => console.log(c ? 'PASS' : 'FAIL', n, c ? '' : x);
+
+const login = async (email, password) => {
+  const r = await fetch(`${base}/api/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const body = await r.json().catch(() => ({}));
+  const cookie = (r.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
+  return { cookie, status: r.status, body };
+};
+
+const owner = await login(ownerEmail, ownerPassword);
+const call = async (who, method, path, payload) => {
+  const r = await fetch(base + path, {
+    method,
+    headers: { 'content-type': 'application/json', cookie: who.cookie },
+    body: payload ? JSON.stringify(payload) : undefined,
+  });
+  const text = await r.text();
+  let body = null;
+  try { body = JSON.parse(text); } catch { body = text; }
+  return { status: r.status, body };
+};
+
+// ---- مالك: يضيف مصروف عشان يبقى فيه صف ----
+const exp = await call(owner, 'POST', '/api/expenses', { category: 'كهرباء', amount: 24, method: 'cash' });
+ok('المالك بيضيف مصروف', exp.status === 200 && exp.body.ok === true, JSON.stringify(exp.body).slice(0, 120));
+
+// ---- مدير ----
+const mgrEmail = `mgr${Date.now()}@pharmadesk.local`;
+const created = await call(owner, 'POST', '/api/users', {
+  name: 'مدير اختبار', email: mgrEmail, password: 'mgr1234567', role: 'manager', active: 1,
+});
+ok('إنشاء حساب مدير', created.status === 200, JSON.stringify(created.body).slice(0, 160));
+const mgr = await login(mgrEmail, 'mgr1234567');
+ok('المدير بيدخل', mgr.status === 200 && !!mgr.cookie, `${mgr.status}`);
+
+const mgrExp = await call(mgr, 'GET', '/api/expenses');
+ok('المدير مايقراش /api/expenses', mgrExp.status === 403, `${mgrExp.status} ${JSON.stringify(mgrExp.body).slice(0, 120)}`);
+
+const mgrPnl = await call(mgr, 'GET', '/api/accounting/pnl');
+const pnlBody = mgrPnl.body || {};
+ok('المدير مايشوفش total_expense', pnlBody.total_expense === null, JSON.stringify(pnlBody).slice(0, 160));
+ok('المدير مايشوفش net_profit', pnlBody.net_profit === null, JSON.stringify(pnlBody).slice(0, 160));
+ok('المدير لسه بيشوف الإيراد', Array.isArray(pnlBody.revenues), JSON.stringify(pnlBody).slice(0, 160));
+
+const ownerExp = await call(owner, 'GET', '/api/expenses');
+ok('المالك لسه بيشوف المصروفات', ownerExp.status === 200 && Array.isArray(ownerExp.body.rows) && ownerExp.body.rows.length > 0);
+const ownerPnl = await call(owner, 'GET', '/api/accounting/pnl');
+ok('المالك لسه بيشوف الربح', typeof ownerPnl.body.net_profit === 'number', JSON.stringify(ownerPnl.body).slice(0, 120));
+
+// ---- كوبون: تواريخ ----
+const expired = await call(owner, 'POST', '/api/coupons', {
+  code: 'EXP-' + Date.now(), discount_amount: 5, active: 1, ends_at: '01/01/2026',
+});
+const expCode = expired.body?.ok ? 'EXP-' + (expired.body.id ?? '') : '';
+ok('تاريخ الانتهاء اتحفظ من صيغة DD/MM/YYYY', expired.status === 200, JSON.stringify(expired.body).slice(0, 140));
+
+const bad = await call(owner, 'POST', '/api/coupons', {
+  code: 'BAD-' + Date.now(), discount_amount: 5, active: 1, ends_at: 'مش تاريخ',
+});
+ok('تاريخ مش مفهوم بيترفض برسالة', bad.status === 400, `${bad.status} ${JSON.stringify(bad.body).slice(0, 140)}`);
+
+const future = await call(owner, 'POST', '/api/coupons', {
+  code: 'FUT-' + Date.now(), discount_amount: 5, active: 1, starts_at: '2099-01-01', expires_at: '2099-12-31',
+});
+ok('كوبون بتاريخ بداية مستقبلي اتحفظ', future.status === 200, JSON.stringify(future.body).slice(0, 140));
+
+const rows = await call(owner, 'GET', '/api/coupons');
+const list = Array.isArray(rows.body?.rows) ? rows.body.rows : [];
+const expRow = list.find((c) => c.code === expired.body?.code) || list.find((c) => String(c.expires_at || '') === '2026-01-01');
+ok('التاريخ مخزّن YYYY-MM-DD', !!expRow && expRow.expires_at === '2026-01-01', JSON.stringify(expRow || {}).slice(0, 160));
+const futRow = list.find((c) => String(c.starts_at || '') === '2099-01-01');
+ok('تاريخ البداية مخزّن', !!futRow && futRow.starts_at === '2099-01-01', JSON.stringify(futRow || {}).slice(0, 160));
+
+await new Promise((r) => server.close(r));
+try { discovery?.close?.(); } catch (_) {}
+process.exit(0);

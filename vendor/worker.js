@@ -4586,7 +4586,7 @@ async function _handlerFetch(req, env) {
       }
       for (const it of b.items || []) await run(env, `INSERT INTO po_items(po_id,product_id,qty_boxes,bonus_boxes,cost_box,batch_no,expiry_date) VALUES(?,?,?,?,?,?,?)`, r.meta.last_row_id, it.product_id, num(it.qty_boxes), num(it.bonus_boxes), num(it.cost_box), it.batch_no || "", it.expiry_date || "");
       await audit(env, user, "purchase_order_create", "purchase_orders", r.meta.last_row_id, total);
-      return json2({ ok: true, id: r.meta.last_row_id, total });
+      return json2({ ok: true, id: r.meta.last_row_id, code: poCode, total });
     }
     const pom = path.match(/^\/api\/purchase-orders\/(\d+)\/receive$/);
     if (pom && req.method === "POST") {

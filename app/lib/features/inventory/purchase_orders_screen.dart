@@ -194,8 +194,11 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      // (bnd 5 v1.2.7) the sheet was cut at the bottom with many lines:
+      // now scrollable, inside SafeArea, with extra bottom padding.
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,6 +241,7 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
               ],
             ),
           ],
+        ),
         ),
       ),
     );
