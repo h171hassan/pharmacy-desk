@@ -305,7 +305,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
             ),
           ]),
           const SizedBox(height: 12),
-          _card(tr('تصدير'), [
+          // (بند ٦ v1.2.6) الكاشير كان بيشوف كارت «تصدير» فاضي من غير أي زرار.
+          if (_isOwner) _card(tr('تصدير'), [
             Text(
               tr('التنزيل بيتم جوه التطبيق بنفس جلسته، والملف بيتحفظ على الجهاز.'),
               style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),

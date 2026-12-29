@@ -11,6 +11,9 @@ String _num(double v) {
   return text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
 }
 
+/// رقم مختصر من غير أصفار على الشمال: 1.00 → 1، و1.50 → 1.5.
+String shortQty(double v) => _num(v);
+
 /// [strips] إجمالي الشرائط، [stripsPerBox] شريط في العلبة،
 /// [unitsPerStrip] قرص/كبسولة في الشريط، و[unitLabel] اسم الوحدة الصغيرة
 /// («قرص» مثلًا). بيرجّع نص جاهز للعرض.

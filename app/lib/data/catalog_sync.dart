@@ -149,6 +149,28 @@ class CatalogSync {
     }
   }
 
+  /// مسح مؤشرات السحب التفاضلي مرة واحدة بعد الترقية لـv1.2.6.
+  Future<void> _resetCursorsOnce(Database db) async {
+    try {
+      final done =
+          await db.query('app_meta', where: "key = 'full_pull_v126'", limit: 1);
+      if (done.isNotEmpty) return;
+      await db.delete('app_meta', where: "key LIKE 'sync_since_%'");
+      await db.delete('app_meta', where: "key LIKE 'sync_supported_%'");
+      await db.insert(
+        'app_meta',
+        {
+          'key': 'full_pull_v126',
+          'value': '1',
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (_) {
+      // قاعدة قديمة من غير app_meta — بنكمّل عادي.
+    }
+  }
+
   Future<PullReport> pullAll({bool serverWinsNumbers = false}) async {
     final db = await _db;
     if (db == null) return PullReport(error: tr('قاعدة البيانات المحلية مش متاحة'));
@@ -167,6 +189,10 @@ class CatalogSync {
       // اللي اتغير بعده بس (+ `deleted_ids` للمحذوف و`server_time` للمؤشر).
       // مفيش مؤشر (أول سحب/بعد مسح البيانات) → سحب كامل زي الأول.
       final tenant = api.tenantSlug;
+      // (بند ٦ v1.2.6) بعد الترقية: مؤشرات السحب التفاضلي بتتمسح مرة واحدة
+      // عشان أول سحب في النسخة الجديدة يبقى كامل — ده اللي بيجيب الأصناف
+      // اللي السيرفر عنده والجهاز لسه شايف ٤٩ صنف قديم.
+      await _resetCursorsOnce(db);
       final sinceProducts = await SyncCursor.since(db, 'products', tenant: tenant);
       final sinceBatches = await SyncCursor.since(db, 'batches', tenant: tenant);
       final sinceCustomers = await SyncCursor.since(db, 'customers', tenant: tenant);
@@ -232,7 +258,7 @@ class CatalogSync {
           deleted += await _applyDeletions(db, 'batches', res);
           await _finishKind(db, 'batches', res, sinceBatches, tenant);
         } else {
-          batchError = 'مفيش رد من /api/batches';
+          batchError = tr('مفيش رد من /api/batches');
         }
       } catch (e) {
         // مسار التشغيلات مش موجود؟ الأصناف لوحدها كفاية في الأول — بس بنسجّل

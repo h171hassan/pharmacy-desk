@@ -80,8 +80,33 @@ class PurchaseOrderRepository {
 
   Future<Database?> _database() async => db ?? await LocalDb.instance();
 
+  /// (بند ٢ v1.2.6) كاش أوامر الشراء القديم بيتفضّى مرة واحدة بعد الترقية:
+  /// الصفوف اللي جاية من سيرفر تاني أو المتكررة من نسخة قديمة كانت بتفضل
+  /// ظاهرة (٣ صفوف مقابل صف واحد على السيرفر). الصفوف المعلّقة (لسه ما
+  /// اتزامنتش) مابنلمسهاش.
+  Future<void> _resetCacheOnce(Database db) async {
+    try {
+      final done = await db.query('app_meta', where: "key = 'po_cache_reset_v126'", limit: 1);
+      if (done.isNotEmpty) return;
+      await db.delete('purchase_orders', where: "COALESCE(sync_status,'') <> 'pending'");
+      await db.insert(
+        'app_meta',
+        {
+          'key': 'po_cache_reset_v126',
+          'value': '1',
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (_) {
+      // قاعدة قديمة من غير app_meta — بنكمّل عادي.
+    }
+  }
+
   /// قائمة الأوامر: من السيرفر لو الشبكة موجودة، وإلا من الكاش المحلي.
   Future<List<PurchaseOrderRow>> list({bool refresh = true}) async {
+    final db0 = await _database();
+    if (db0 != null) await _resetCacheOnce(db0);
     if (refresh) {
       try {
         final client = await _client();

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import '../../app/i18n.dart';
+import '../../app/qty_format.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
@@ -943,7 +944,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                   Spacer(),
                   Text(
                       trf('{qty} شريط', {
-                        'qty': _qty.values.fold<double>(0, (a, b) => a + b).toStringAsFixed(2),
+                        'qty': shortQty(_qty.values.fold<double>(0, (a, b) => a + b)),
                       }),
                       style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
                 ],

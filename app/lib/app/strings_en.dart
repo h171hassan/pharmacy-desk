@@ -2541,4 +2541,5 @@ const Map<String, String> kEnglishStrings = {
       'Product and batch counts on the device next to the server, and what the last pull brought in.',
   'افتح التشخيص': 'Open diagnostics',
   'تشغيلات فشل حفظها: {n} — {err}': 'Batches that failed to save: {n} - {err}',
+  'مفيش رد من /api/batches': 'No response from /api/batches',
 };
