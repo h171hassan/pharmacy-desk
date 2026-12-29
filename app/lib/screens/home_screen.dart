@@ -370,11 +370,14 @@ class HomeScreen extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: _visibleModules.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
+              // (v1.2.7 bnd 5) on a wide Windows window two columns with a
+              // 1.45 ratio made each tile huge and mostly empty. Tiles now
+              // keep a sane max width and a fixed height on every screen.
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 260,
+                mainAxisExtent: 104,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 1.45,
               ),
               itemBuilder: (context, i) => _moduleTile(context, _visibleModules[i]),
             ),
