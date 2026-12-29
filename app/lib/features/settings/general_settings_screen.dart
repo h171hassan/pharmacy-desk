@@ -88,8 +88,7 @@ class _GeneralSettingsScreenState extends State<GeneralSettingsScreen> {
               )),
             ),
           ]),
-          _section(tr('الإشعارات'), [
-          ]),
+          // (v1.2.7) قسم الإشعارات كان فاضي: بطاقة بعنوان ومن غير محتوى.
           _section(tr('الأجهزة'), [
             _tile(
               icon: Icons.devices_other_rounded,
