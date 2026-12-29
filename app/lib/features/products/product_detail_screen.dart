@@ -198,7 +198,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           _row(tr('الشركة'), p.company.isEmpty ? '—' : p.company),
           _row(tr('سعر العلبة'), p.boxPrice > 0
               ? trf('{price} ج.م{extra}', {
-                  'price': p.boxPrice.toStringAsFixed(2),
+                  'price': bidiLtr(p.boxPrice.toStringAsFixed(2)),
                   'extra': p.unitsPerBox > 1
                       ? trf(' ({count} شريط)', {'count': p.unitsPerBox})
                       : '',
@@ -212,7 +212,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             _row(
                 trf('سعر {unit}', {'unit': p.unitKindLabel}),
                 trf('{price} ج.م{extra}', {
-                  'price': p.singleUnitPrice.toStringAsFixed(2),
+                  'price': bidiLtr(p.singleUnitPrice.toStringAsFixed(2)),
                   'extra': p.unitsPerStrip > 0
                       ? trf(' ({count} {unit}/شريط)',
                           {'count': p.unitsPerStrip, 'unit': p.unitKindLabel})
