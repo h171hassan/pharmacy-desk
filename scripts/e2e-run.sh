@@ -26,17 +26,14 @@ tail -5 /tmp/harness.log
 
 PASSWORD="$(cat /tmp/pd-e2e/owner-password.txt)"
 DEVICE="${E2E_DEVICE:-emulator-5554}"
-# (v1.2.7) كان `10.0.2.2` (NAT المحاكي). بعد ~٣٠ دقيقة حمل شبكة المحاكي بتتعلّق
-# والتطبيق يفضل على «تعذر الوصول للنظام» رغم إن الهارنس نفسه بيرد. `adb reverse`
-# بيمرّر البورت على طول من غير NAT — أثبت وأسرع.
-SERVER="${E2E_SERVER:-http://127.0.0.1:8787}"
-HARNESS="${E2E_HARNESS_URL:-http://127.0.0.1:8788}"
-reverse_ports() {
-  adb -s "$DEVICE" reverse tcp:8787 tcp:8787 >/dev/null 2>&1 || true
-  adb -s "$DEVICE" reverse tcp:8788 tcp:8788 >/dev/null 2>&1 || true
-}
-reverse_ports
-adb -s "$DEVICE" reverse --list 2>/dev/null | head -5 || true
+# (v1.2.7) `10.0.2.2` هو عنوان الرانر من جوه المحاكي، والتطبيق بيرفض
+# `127.0.0.1` على الموبايل عن قصد (معناه الجهاز نفسه) — فمينفعش adb reverse.
+# بدل كده: بنقسّم اللقطات على تشغيلات قصيرة (E2E_ONLY) لأن شبكة المحاكي
+# بتتعلّق بعد ~٣٠ دقيقة حمل، وبعدها التطبيق يقف على «تعذر الوصول للنظام».
+SERVER="${E2E_SERVER:-http://10.0.2.2:8787}"
+HARNESS="${E2E_HARNESS_URL:-http://10.0.2.2:8788}"
+ONLY="${E2E_ONLY:-}"
+echo "SERVER=$SERVER HARNESS=$HARNESS ONLY=$ONLY"
 
 cd "$ROOT/app"
 
@@ -66,7 +63,6 @@ echo
 # (أو شبكة المحاكي) بيسقط بعد نص ساعة حمل. بنتأكد قبل كل اختبار إن الهارنس
 # بيرد، ولو مش بيرد بنعيد تشغيله — وبنكتب الحالة في اللوج عشان نعرف بظبط.
 ensure_harness() {
-  reverse_ports
   if curl -sf --max-time 5 http://127.0.0.1:8787/health >/dev/null 2>&1; then
     echo "== harness: بيرد"
     return 0
@@ -103,6 +99,10 @@ if [ "${1:-full}" = "shots" ]; then
     "v126_diagnostics_test|تشخيص المزامنة"; do
     file="${t%%|*}"
     label="${t##*|}"
+    if [ -n "$ONLY" ] && ! echo ",$ONLY," | grep -q ",${file%%_test},"; then
+      echo "== shots) $label — متخطّى (مش في E2E_ONLY)"
+      continue
+    fi
     echo "== shots) $label"
     ensure_harness
     flutter drive \
