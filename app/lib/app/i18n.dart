@@ -107,3 +107,20 @@ const _monthsEn = [
 
 String formatMonth(DateTime value) =>
     I18n.isEnglish ? _monthsEn[value.month - 1] : _monthsAr[value.month - 1];
+
+/// (بند 6 v1.2.6) اسم الدور بالعربي - رسائل الرفض كانت بتطبع
+/// pharmacist/manager انجليزي في نص عربي.
+String roleLabelOf(String role) {
+  switch (role.trim().toLowerCase()) {
+    case 'cashier':
+      return tr('كاشير');
+    case 'pharmacist':
+      return tr('صيدلي');
+    case 'manager':
+      return tr('مدير');
+    case 'owner':
+      return tr('مالك');
+    default:
+      return role;
+  }
+}

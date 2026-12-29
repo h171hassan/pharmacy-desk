@@ -3862,6 +3862,9 @@ async function _handlerFetch(req, env) {
         if (!can(user, minP)) {
           dash.profit = null;
           dash.profit_hidden = true;
+          // (بند ٣ v1.2.6) المصروفات كمان: المبيعات − المصروفات = صافي تقريبي،
+          // فإخفاء الربح مع عرض المصروفات مش إخفاء حقيقي.
+          if (dash.expenses !== undefined) dash.expenses = null;
         }
       }
       if (dash && user.role === "cashier") {
@@ -4663,13 +4666,16 @@ async function _handlerFetch(req, env) {
           const rev = num(r?.revenue), exp = num(r?.expense), cogs = num(r?.cogs);
           return { revenue: r2c(rev), expenses: r2c(exp), cogs: r2c(cogs), gross_profit: r2c(rev - cogs), profit: r2c(rev - exp) };
         })(),
-        expenses_ledger: await (async () => {
+        // (بند ٣ v1.2.6) المصروفات ماوصلتش للمدير: إجمالي المصروفات + سجلها
+        // كانوا بيرجعوا للمدير، فالصافي يتستنتج من المبيعات − المصروفات رغم
+        // إخفاء الربح. نفس قاعدة see_profit_min_role بتتطبّق عليهم.
+        expenses_ledger: __hideProfit ? null : await (async () => {
           const jb = brId ? " AND COALESCE(e.branch_id,1)=?" : "";
           const jp = brId ? [brId] : [];
           const rows = await all(env, `SELECT a.code,a.name,ROUND(COALESCE(SUM(l.debit-l.credit),0),2) amount FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id JOIN accounts a ON a.code=l.account_code WHERE a.type='expense' AND e.entry_date BETWEEN ? AND ?${jb} GROUP BY a.code ORDER BY a.code`, from, to, ...jp).catch(() => []);
           return { rows, total: r2c(rows.reduce((x, y) => x + num(y.amount), 0)) };
         })(),
-        expenses: await one(env, `SELECT COALESCE(SUM(amount),0) t FROM expenses WHERE date(created_at) BETWEEN ? AND ?${eb}`, from, to, ...sbp),
+        expenses: __hideProfit ? null : await one(env, `SELECT COALESCE(SUM(amount),0) t FROM expenses WHERE date(created_at) BETWEEN ? AND ?${eb}`, from, to, ...sbp),
         top: (await all(env, `SELECT p.name,SUM(si.qty_strips-si.returned_qty) qty,SUM(COALESCE(NULLIF(si.price_after,0),si.unit_price)*(si.qty_strips-si.returned_qty)) revenue,SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)) profit FROM sale_items si JOIN products p ON p.id=si.product_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY p.id ORDER BY revenue DESC LIMIT 50`, from, to, ...sbp)).map((r) => __hideProfit ? Object.assign({}, r, { profit: null }) : r),
         byBatch: (await all(env, `SELECT p.name,b.batch_no,b.expiry_date,SUM(si.qty_strips-si.returned_qty) qty,SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)) profit FROM sale_items si JOIN products p ON p.id=si.product_id LEFT JOIN batches b ON b.id=si.batch_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY si.batch_id ORDER BY profit DESC LIMIT 50`, from, to, ...sbp)).map((r) => __hideProfit ? Object.assign({}, r, { profit: null }) : r),
         dead: await all(env, `SELECT p.name,COALESCE((SELECT SUM(qty_strips) FROM batches WHERE product_id=p.id${brId ? " AND COALESCE(branch_id,1)=?" : ""}),0) stock,(SELECT MAX(s.created_at) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE si.product_id=p.id${sb}) last_sale FROM products p WHERE p.active=1 AND stock>0 AND (last_sale IS NULL OR last_sale<date('now','-90 days')) ORDER BY stock DESC`, ...sbp, ...sbp),

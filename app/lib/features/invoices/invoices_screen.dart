@@ -297,12 +297,19 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             padding: const EdgeInsets.only(top: 8),
             child: OutlinedButton.icon(
               key: const ValueKey('invoice-return'),
+              // (بند ٤ v1.2.6) الزرار كان بيتضغط لخط ٧px بعد مرتجع كامل
+              // (قسم المرتجعات بياخد مساحة). ارتفاع لمس ثابت ٤٤.
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(44),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
               onPressed: () async {
                 if (!_canReturn) {
                   // (بند ٥ v1.2.5) نقفل حوار الفاتورة الأول، وإلا الرسالة
                   // تفضل مستخبية وراه.
+                  // (بند ٦ v1.2.6) أسماء الأدوار بالعربي مش pharmacist/owner.
                   final guard = trf('المرتجع محتاج دور {role} أو أعلى — دورك الحالي {mine}',
-                      {'role': _returnMinRole, 'mine': widget.role});
+                      {'role': roleLabelOf(_returnMinRole), 'mine': roleLabelOf(widget.role)});
                   Navigator.pop(ctx);
                   await showDialog<void>(
                     context: context,

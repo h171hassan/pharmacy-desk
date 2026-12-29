@@ -325,8 +325,10 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           _stat(tr('مجمل الربح (بعد الخصومات)'), d.profitLedger ?? d.grossProfit,
               trf('من دفتر الأستاذ · تكلفة {amount}', {'amount': _money(d.cogs)})),
           ],
-          // المصروفات مش ربح — بتفضل ظاهرة لكل الأدوار زي ما كانت.
+          // (بند ٣ v1.2.6) المصروفات بتتشال مع الربح: المبيعات − المصروفات =
+          // صافي تقريبي، فإخفاء الربح وعرض المصروفات مش إخفاء حقيقي.
           // إجمالي الأستاذ **شامل** تكلفة البضاعة (5010)، فبيتسمى باسمه.
+          if (!d.profitHidden)
           _stat(
               d.expensesLedger == null
                   ? tr('المصروفات')
