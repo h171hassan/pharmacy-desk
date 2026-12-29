@@ -161,7 +161,14 @@ class ReportData {
     this.netLedger,
     this.ledgerNetProfit,
     this.expensesLedgerRows = 0,
+    this.profitHidden = false,
   });
+
+  /// (بند ٢ v1.2.5) السيرفر بيخفي الربح عن الأدوار اللي مش مسموح لها
+  /// (`profit_hidden: true` و`profit`/`profit_ledger` بـnull). الشاشة كانت
+  /// بترسم الكروت بقيمة 0.00 — رقم مش حقيقي ومضلّل. لما الفлаг ده true
+  /// الكروت بتتشال ويظهر بدالها «مش متاح لدورك».
+  final bool profitHidden;
 
   final String from;
   final String to;
@@ -229,6 +236,7 @@ class ReportData {
       // أرقام دفتر الأستاذ — المصدر الرسمي للربح والمصروفات.
       // ممكن ترجع object (الشكل الحالي للسيرفر) أو رقم (نسخ أقدم)، وأي شكل
       // تاني بيتقرا null — ممنوع صفر مخترع.
+      profitHidden: j['profit_hidden'] == true || j['profit'] == null,
       profitLedger: _ledgerProfit(j['profit_ledger']),
       expensesLedger: _ledgerExpenses(j['expenses_ledger']),
       netLedger: _ledgerNet(j['profit_ledger']),
@@ -254,7 +262,8 @@ class ReportData {
           'credit': summary.credit,
           'insurance': summary.insurance,
         },
-        'profit': {'p': grossProfit, 'cogs': cogs},
+        if (profitHidden) 'profit_hidden': true,
+        'profit': profitHidden ? null : {'p': grossProfit, 'cogs': cogs},
         'expenses': {'t': expenses},
         if (profitLedger != null) 'profit_ledger': profitLedger,
         if (expensesLedger != null) 'expenses_ledger': expensesLedger,

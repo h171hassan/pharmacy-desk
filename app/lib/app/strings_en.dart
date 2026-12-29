@@ -2516,4 +2516,11 @@ const Map<String, String> kEnglishStrings = {
 
   'تعذر تنفيذ المرتجع: {error}': 'Could not complete the return: {error}',
 
+  // ===== v1.2.5: رسائل المرتجع وربح المدير =====
+  'المرتجع ما اتنفذش': 'The return was not completed',
+  'المرتجع مش مسموح لدورك': 'Your role is not allowed to make returns',
+  'الربح': 'Profit',
+  'الأرباح بتظهر للمالك أو للدور اللي يحدده المالك في الإعدادات':
+      'Profit is visible to the owner or to the role the owner sets in settings',
+  'مؤقت #{id}': 'Temporary #{id}',
 };

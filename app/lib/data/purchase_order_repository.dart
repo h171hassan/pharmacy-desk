@@ -114,13 +114,24 @@ class PurchaseOrderRepository {
   Future<void> _cacheOrders(List<Map> rows) async {
     final database = await _database();
     if (database == null) return;
+    final seen = <int>{};
     await database.transaction((txn) async {
       for (final raw in rows) {
         final json = Map<String, dynamic>.from(raw);
         final serverId = _num(json['id']).toInt();
         if (serverId == 0) continue;
-        final existing = await txn.query('purchase_orders',
+        seen.add(serverId);
+        var existing = await txn.query('purchase_orders',
             where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+        // (بند ٤ v1.2.5) الأمر اللي اتعمل على الجهاز لسه `server_id` بتاعه
+        // null؛ أول ما ينزل من السيرفر كنا بنعمله صف جديد فبيظهر مرتين بنفس
+        // الكود. بنربطه بالصف المحلي عن طريق الكود بدل ما نكرره.
+        final code = _str(json['code']);
+        if (existing.isEmpty && code.isNotEmpty) {
+          final byCode = await txn.query('purchase_orders',
+              where: 'code = ? AND (server_id IS NULL OR server_id = 0)', whereArgs: [code], limit: 1);
+          if (byCode.isNotEmpty) existing = byCode;
+        }
         final values = <String, Object?>{
           'server_id': serverId,
           'code': _str(json['code']),
@@ -133,8 +144,24 @@ class PurchaseOrderRepository {
         };
         if (existing.isEmpty) {
           await txn.insert('purchase_orders', values);
-        } else if (_str(existing.first['sync_status']) != 'pending') {
+        } else if (_str(existing.first['sync_status']) != 'pending' ||
+            existing.first['server_id'] == null) {
+          // الصف المحلي اللي لسه معلّق بيتاخد منه server_id عشان مايتكررش.
           await txn.update('purchase_orders', values, where: 'id = ?', whereArgs: [existing.first['id']]);
+        }
+      }
+      // (بند ٤ v1.2.5) صفوف الكاش اللي جاية من سيرفر تاني ومش موجودة في رد
+      // السيرفر الحالي بتتشال، عشان القايمة تطابق السيرفر صفًا صفًا. الصفوف
+      // المعلّقة (لسه ما اتزامنتش) مابنلمسهاش.
+      if (seen.isNotEmpty) {
+        final cached = await txn.query('purchase_orders',
+            columns: ['id', 'server_id'], where: "COALESCE(sync_status,'') <> 'pending'");
+        for (final row in cached) {
+          final sid = (row['server_id'] as num?)?.toInt() ?? 0;
+          if (sid == 0) continue;
+          if (!seen.contains(sid)) {
+            await txn.delete('purchase_orders', where: 'id = ?', whereArgs: [row['id']]);
+          }
         }
       }
     });

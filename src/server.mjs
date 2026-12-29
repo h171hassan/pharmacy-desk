@@ -70,7 +70,7 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.2.4';
+export const VERSION = '1.2.5';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -121,6 +121,15 @@ export function migrateDatabase(cfg) {
       db.exec('ALTER TABLE install_devices ADD COLUMN name TEXT');
       console.log('migrated: install_devices.name');
     }
+    // (بند ٣ v1.2.5) حماية المرتجع من التكرار: معرّف فريد من العميل، فإعادة
+    // إرسال نفس الطلب (شبكة قطعت والعملية اتعادت) بترجع نفس المرتجع بدل ما
+    // تنفذ واحد تاني وتحرك المخزون مرتين.
+    const retCols = db.prepare('PRAGMA table_info(returns)').all().map((c) => String(c.name));
+    if (retCols.length && !retCols.includes('client_uuid')) {
+      db.exec('ALTER TABLE returns ADD COLUMN client_uuid TEXT');
+      console.log('migrated: returns.client_uuid');
+    }
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_returns_client_uuid ON returns(client_uuid) WHERE client_uuid IS NOT NULL AND client_uuid <> ''");
     // النسخة المحلية مالهاش «مالك عام»: أي مستخدم متسجل is_super=1 (من إصدار
     // قديم من الإعداد) بيتحوّل مالك صيدلية عادي، وإلا الواجهة ترفض دخوله.
     const fixed = db.prepare('UPDATE users SET is_super=0 WHERE COALESCE(is_super,0)<>0').run();

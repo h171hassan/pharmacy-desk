@@ -305,6 +305,13 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
   List<Widget> _statCards(ReportData d) => [
           _stat(tr('المبيعات'), d.summary.total,
               trf('{count} فاتورة', {'count': d.summary.invoices})),
+          // (بند ٢ v1.2.5) الربح مخفي عن الأدوار غير المصرح لها: السيرفر
+          // بيرجّع الأرقام null، والواجهة كانت بترسمها 0.00 — كارت واحد
+          // بيقول الحقيقة بدل تلات كروت بأرقام غلط.
+          if (d.profitHidden)
+            _stat(tr('الربح'), tr('مش متاح'),
+                tr('الأرباح بتظهر للمالك أو للدور اللي يحدده المالك في الإعدادات')),
+          if (!d.profitHidden) ...[
           // (بند ١١) ربح البيع بتعريف واحد — نفس رقم لوحة التحكم بالحرف.
           _stat(
               tr('ربح البيع (بعد خصم السطر وصافي بعد المرتجعات)'),
@@ -315,6 +322,8 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           // ورقم الأستاذ بيفضل كارت منفصل باسمه — مش بديل عن ربح البيع.
           _stat(tr('مجمل الربح (بعد الخصومات)'), d.profitLedger ?? d.grossProfit,
               trf('من دفتر الأستاذ · تكلفة {amount}', {'amount': _money(d.cogs)})),
+          ],
+          // المصروفات مش ربح — بتفضل ظاهرة لكل الأدوار زي ما كانت.
           // إجمالي الأستاذ **شامل** تكلفة البضاعة (5010)، فبيتسمى باسمه.
           _stat(
               d.expensesLedger == null
@@ -325,6 +334,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
           // الربح من دفتر الأستاذ بس — مفيش رقم تاني محسوب في التطبيق.
           // لو فلتر فرع شغال ودفتر الأستاذ رجّع نفس رقم كل الفروع، الرقم
           // بيتعرض بتحذير صريح إنه لكل الفروع — مش كأنه صافي الفرع.
+          if (!d.profitHidden)
           _stat(
               tr('صافي الربح (من دفتر الأستاذ بعد كل المصروفات)'),
               _ledgerNet ?? d.net ?? double.nan,
@@ -355,7 +365,9 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
 
   List<Widget> _reportSections(ReportData d) => [
       const SizedBox(height: 10),
-      _profitExplainer(d),
+      // (بند ٢ v1.2.5) شرح تعريفات الربح والأرقام المخفية ممنوع يظهر لدور
+      // مش مسموح له بالربح.
+      if (!d.profitHidden) _profitExplainer(d),
       const SizedBox(height: 10),
       // الضريبة والتقريب وخصم العروض — نفس أرقام السيرفر بالظبط.
       _taxLine(d),
@@ -368,14 +380,17 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
             _chip(p.cls),
             Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis)),
             Text(
-                trf('{qty} · {revenue} · ربح {profit}', {
-                  'qty': _qty(p.qty),
-                  'revenue': _money(p.revenue),
-                  'profit': _money(p.profit),
-                }),
+                d.profitHidden
+                    ? trf('{qty} · {revenue}', {'qty': _qty(p.qty), 'revenue': _money(p.revenue)})
+                    : trf('{qty} · {revenue} · ربح {profit}', {
+                        'qty': _qty(p.qty),
+                        'revenue': _money(p.revenue),
+                        'profit': _money(p.profit),
+                      }),
                 style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           ]),
       ], empty: tr('مفيش مبيعات في الفترة دي')),
+      if (!d.profitHidden)
       _section(tr('الربح بالتشغيلة'), [
         for (final p in d.byBatch)
           _row([

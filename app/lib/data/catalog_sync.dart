@@ -168,8 +168,12 @@ class CatalogSync {
             if (branchId != null) 'branch_id': '$branchId',
             if (sinceProducts != null) 'since': sinceProducts,
           }));
-      final batchesReq = _safe(() => api.raw('GET', '/api/batches',
-          query: {if (sinceBatches != null) 'since': sinceBatches}));
+      // (بند ١ v1.2.5) التشغيلات بتتسحب **كاملة** كل مرة مش تفاضليًا: السحب
+      // التفاضلي كان بيسيب تشغيلات قديمة ما اتغيرتش من غير ما توصل للجهاز،
+      // فالواجهة تقول ٩ شريط والسيرفر ١٠٧، والبيع يخصم من تشغيلة مش ظاهرة،
+      // وقيمة المخزون في اللوحة تفضل قديمة. جدول التشغيلات صغير (مئات
+      // الصفوف) فالسحب الكامل رخيص، وأضمن إن المحلي = السيرفر.
+      final batchesReq = _safe(() => api.raw('GET', '/api/batches'));
       final customersReq = _safe(() => api.raw('GET', '/api/customers',
           query: {if (sinceCustomers != null) 'since': sinceCustomers}));
       final suppliersReq = _safe(() => api.raw('GET', '/api/suppliers',

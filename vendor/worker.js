@@ -4359,6 +4359,13 @@ async function _handlerFetch(req, env) {
       const st = await getSettings(env);
       const minRole = ["cashier", "pharmacist", "manager", "owner"].includes(st.return_min_role) ? st.return_min_role : "pharmacist";
       if (!can(user, minRole)) return err("\u0627\u0644\u0645\u0631\u062A\u062C\u0639 \u0645\u062D\u062A\u0627\u062C \u0635\u0644\u0627\u062D\u064A\u0629 \u0623\u0639\u0644\u0649 \u2014 \u062F\u0648\u0631\u0643 \u0627\u0644\u062D\u0627\u0644\u064A \u0645\u0627\u064A\u0633\u0645\u062D\u0634 \u0628\u0627\u0644\u0645\u0631\u062A\u062C\u0639. \u0627\u0637\u0644\u0628 \u0645\u0646 \u0627\u0644\u0645\u062F\u064A\u0631 \u0623\u0648 \u0627\u0644\u0645\u0627\u0644\u0643 \u064A\u0639\u0645\u0644\u0647.", 403);
+      // (بند ٣ v1.2.5) نفس client_uuid = نفس المرتجع: بترجع النتيجة المحفوظة
+      // من غير أي حركة مخزون أو قيد جديد.
+      const retUuid = String(b.client_uuid || "").trim();
+      if (retUuid) {
+        const dup = await one(env, `SELECT id,sale_id,total,refund_method FROM returns WHERE client_uuid=?`, retUuid).catch(() => null);
+        if (dup) return json2({ ok: true, id: dup.id, sale_id: dup.sale_id, total: num(dup.total), refund_method: dup.refund_method, duplicate: true });
+      }
       const s = await one(env, `SELECT * FROM sales WHERE id=?`, b.sale_id);
       if (!s || s.status === "held") return err("\u0641\u0627\u062A\u0648\u0631\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
       let total = 0;
@@ -4392,7 +4399,7 @@ async function _handlerFetch(req, env) {
       }
       const rmRaw = String(b.refund_method || "").toLowerCase();
       const refundMethod = ["cash", "card", "wallet", "credit"].includes(rmRaw) ? rmRaw : "cash";
-      const r = await run(env, `INSERT INTO returns(sale_id,total,reason,created_by,refund_method) VALUES(?,?,?,?,?)`, s.id, total, b.reason || "", user.id, refundMethod);
+      const r = await run(env, `INSERT INTO returns(sale_id,total,reason,created_by,refund_method,client_uuid) VALUES(?,?,?,?,?,?)`, s.id, total, b.reason || "", user.id, refundMethod, retUuid);
       for (const { si, q, paid } of items) {
         await run(env, `INSERT INTO return_items(return_id,sale_item_id,qty_strips,amount) VALUES(?,?,?,?)`, r.meta.last_row_id, si.id, q, q * paid);
         await run(env, `UPDATE sale_items SET returned_qty=returned_qty+? WHERE id=?`, q, si.id);

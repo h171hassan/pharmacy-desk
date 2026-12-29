@@ -299,10 +299,27 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               key: const ValueKey('invoice-return'),
               onPressed: () async {
                 if (!_canReturn) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(trf('المرتجع محتاج دور {role} أو أعلى — دورك الحالي {mine}',
-                        {'role': _returnMinRole, 'mine': widget.role})),
-                  ));
+                  // (بند ٥ v1.2.5) نقفل حوار الفاتورة الأول، وإلا الرسالة
+                  // تفضل مستخبية وراه.
+                  final guard = trf('المرتجع محتاج دور {role} أو أعلى — دورك الحالي {mine}',
+                      {'role': _returnMinRole, 'mine': widget.role});
+                  Navigator.pop(ctx);
+                  await showDialog<void>(
+                    context: context,
+                    builder: (dctx) => AlertDialog(
+                      key: const ValueKey('return-error-dialog'),
+                      icon: Icon(Icons.lock_outline_rounded, color: PharmColors.dangerOf(dctx)),
+                      title: Text(tr('المرتجع مش مسموح لدورك')),
+                      content: Text(guard),
+                      actions: [
+                        FilledButton(
+                          key: const ValueKey('return-error-ok'),
+                          onPressed: () => Navigator.pop(dctx),
+                          child: Text(tr('تمام')),
+                        ),
+                      ],
+                    ),
+                  );
                   return;
                 }
                 Navigator.pop(ctx);
@@ -680,11 +697,23 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       final msg = e is ApiException && e.message.trim().isNotEmpty
           ? e.message.trim()
           : trf('تعذر تنفيذ المرتجع: {error}', {'error': '$e'});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(msg),
-          duration: const Duration(seconds: 6),
-          backgroundColor: PharmColors.dangerOf(context),
+      // (بند ٥ v1.2.5) SnackBar تحت حوار الفاتورة كان بيختفي ورا الحوار،
+      // فالمستخدم يشوف «اترفض» من غير ما يعرف ليه. الرسالة بتتعرض في
+      // AlertDialog مقروء لحد ما يدوس «تمام».
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          key: const ValueKey('return-error-dialog'),
+          icon: Icon(Icons.error_outline_rounded, color: PharmColors.dangerOf(ctx)),
+          title: Text(tr('المرتجع ما اتنفذش')),
+          content: SingleChildScrollView(child: Text(msg)),
+          actions: [
+            FilledButton(
+              key: const ValueKey('return-error-ok'),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('تمام')),
+            ),
+          ],
         ),
       );
     }

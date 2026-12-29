@@ -82,8 +82,11 @@ class ReturnResult {
   /// رقم المرتجع الرسمي من السيرفر (RT-003209) — فاضي لحد ما يتزامن.
   final String returnNo;
 
-  /// رقم العرض: الرسمي لو موجود، وإلا رقم محلي مؤقت.
-  String get displayNo => returnNo.isNotEmpty ? returnNo : 'RT-${returnId.toString().padLeft(6, '0')}';
+  /// رقم العرض: الرسمي من السيرفر لو موجود، وإلا **رقم مؤقت واضح** —
+  /// (بند ٦ v1.2.5) كان بيعرض `RT-000003` المحلي اللي بيبان رقم رسمي
+  /// ويختلف عن رقم السيرفر `RT-000001`، فالعميل يشوف رقمين لنفس المرتجع.
+  String get displayNo =>
+      returnNo.isNotEmpty ? returnNo : trf('مؤقت #{id}', {'id': '$returnId'});
   final double total;
 
   /// إجمالي الشرائط المرتجعة (ممكن يكون كسر لمرتجع القرص).
@@ -307,6 +310,9 @@ class ReturnRepository {
     // (استعلام جوه ترانزاكشن مفتوح على نفس القاعدة بيعمل deadlock).
     final serverItemIds = await _resolveServerItemIds(invoice);
 
+    // معرّف المرتجع الفريد — بره الترانزاكشن عشان يفضل ثابت لو اتعادت.
+    final returnUuid = 'rt-${invoice.id}-${DateTime.now().microsecondsSinceEpoch}';
+
     return db.transaction((txn) async {
       final returnId = await txn.insert('returns', {
         'sale_id': invoice.id,
@@ -354,6 +360,11 @@ class ReturnRepository {
         'local_id': returnId,
         'payload': jsonEncode({
           'sale_id': invoice.serverId,
+          // (بند ٣ v1.2.5) معرّف ثابت للمرتجع ده: بيتولد مرة واحدة وقت
+          // الإنشاء وبيتبعت مع كل محاولة إرسال، فلو الشبكة قطعت والـoutbox
+          // أعاد الإرسال السيرفر بيرجّع نفس المرتجع بدل ما ينفذ واحد تاني
+          // ويحرك المخزون مرتين.
+          'client_uuid': returnUuid,
           'items': payloadItems,
           'reason': reason,
           'refund_method': refundMethod,
