@@ -26,7 +26,17 @@ tail -5 /tmp/harness.log
 
 PASSWORD="$(cat /tmp/pd-e2e/owner-password.txt)"
 DEVICE="${E2E_DEVICE:-emulator-5554}"
-SERVER="${E2E_SERVER:-http://10.0.2.2:8787}"
+# (v1.2.7) كان `10.0.2.2` (NAT المحاكي). بعد ~٣٠ دقيقة حمل شبكة المحاكي بتتعلّق
+# والتطبيق يفضل على «تعذر الوصول للنظام» رغم إن الهارنس نفسه بيرد. `adb reverse`
+# بيمرّر البورت على طول من غير NAT — أثبت وأسرع.
+SERVER="${E2E_SERVER:-http://127.0.0.1:8787}"
+HARNESS="${E2E_HARNESS_URL:-http://127.0.0.1:8788}"
+reverse_ports() {
+  adb -s "$DEVICE" reverse tcp:8787 tcp:8787 >/dev/null 2>&1 || true
+  adb -s "$DEVICE" reverse tcp:8788 tcp:8788 >/dev/null 2>&1 || true
+}
+reverse_ports
+adb -s "$DEVICE" reverse --list 2>/dev/null | head -5 || true
 
 cd "$ROOT/app"
 
@@ -39,7 +49,7 @@ flutter drive \
   --target=integration_test/license_activate_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD"
+  --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS"
 
 # (الترتيب مهم: اختبارات الشراء والميزات لازم تشتغل **قبل** ما نحوّل الترخيص لمفتاح منتهي،
 # وإلا التطبيق يقفل على شاشة الانتهاء ومفيش شاشة دخول.)
@@ -56,6 +66,7 @@ echo
 # (أو شبكة المحاكي) بيسقط بعد نص ساعة حمل. بنتأكد قبل كل اختبار إن الهارنس
 # بيرد، ولو مش بيرد بنعيد تشغيله — وبنكتب الحالة في اللوج عشان نعرف بظبط.
 ensure_harness() {
+  reverse_ports
   if curl -sf --max-time 5 http://127.0.0.1:8787/health >/dev/null 2>&1; then
     echo "== harness: بيرد"
     return 0
@@ -77,6 +88,10 @@ if [ "${1:-full}" = "shots" ]; then
   # كوبونان للاختبار: منتهي (بتاريخ بصيغة DD/MM/YYYY) وصالح.
   curl -sf "http://127.0.0.1:8788/seed-coupon" | head -c 200 || true
   echo
+  # (v1.2.7) نموذج أمر الشراء بيرفض الفتح من غير مورد («محتاج مورد الأول»)،
+  # والـseed ده كان في الوضع الكامل بس — عشان كده PO1 ما كانش بيتصوّر.
+  curl -sf "http://127.0.0.1:8788/seed-supplier" | head -c 200 || true
+  echo
   for t in \
     "v126_return_number_test|رقم المرتجع" \
     "v126_po_restart_a_test|أمر شراء (قبل)" \
@@ -95,7 +110,7 @@ if [ "${1:-full}" = "shots" ]; then
       --target="integration_test/$file.dart" \
       -d "$DEVICE" \
       --dart-define=SERVER_URL="$SERVER" \
-      --dart-define=E2E_PASSWORD="$PASSWORD" || echo "$label: الاختبار فشل (شوف اللوج)"
+      --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" || echo "$label: الاختبار فشل (شوف اللوج)"
   done
   exit 0
 fi
@@ -106,7 +121,7 @@ flutter drive \
   --target=integration_test/features_v123_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "ميزات v1.2.3: الاختبار فشل (شوف اللوج)"
+  --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" || echo "ميزات v1.2.3: الاختبار فشل (شوف اللوج)"
 
 # أمر الشراء محتاج مورد في القاعدة — بنجهّزه قبل الاختبار.
 curl -sf "http://127.0.0.1:8788/seed-supplier" | head -c 200 || true
@@ -118,7 +133,7 @@ flutter drive \
   --target=integration_test/purchase_order_flow_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD"
+  --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS"
 
 # ---- بنود v1.2.4: فواتير/مرتجع/إيصال (لازم قبل تحويل الترخيص لمفتاح منتهي) ----
 echo "== ٤د) قايمة فواتير حديثة + مرتجع من الواجهة + ترويسة الإيصال (بنود ٢/٣/٨/٩)"
@@ -127,7 +142,7 @@ flutter drive \
   --target=integration_test/v124_returns_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "فواتير/مرتجع: الاختبار فشل (شوف اللوج)"
+  --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" || echo "فواتير/مرتجع: الاختبار فشل (شوف اللوج)"
 
 echo "== ٤هـ) إيصال الكاشير باسم الصيدلية (بند ٨)"
 flutter drive \
@@ -135,7 +150,7 @@ flutter drive \
   --target=integration_test/v124_pos_receipt_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "إيصال الكاشير: الاختبار فشل (شوف اللوج)"
+  --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" || echo "إيصال الكاشير: الاختبار فشل (شوف اللوج)"
 
 echo "== ٤هـ-٢) شاشة تشخيص المزامنة (بند ١/٢ v1.2.6)"
 flutter drive \
@@ -143,7 +158,7 @@ flutter drive \
   --target=integration_test/v126_diagnostics_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "تشخيص المزامنة: الاختبار فشل (شوف اللوج)"
+  --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" || echo "تشخيص المزامنة: الاختبار فشل (شوف اللوج)"
 
 # حساب كاشير حقيقي عشان بند ٧.
 curl -sf "http://127.0.0.1:8788/seed-cashier" | head -c 200 || true
@@ -154,7 +169,7 @@ flutter drive \
   --target=integration_test/v124_cashier_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD" \
+  --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" \
   --dart-define=E2E_CASHIER_PASSWORD="CashierE2E1234" || echo "رفض المرتجع: الاختبار فشل (شوف اللوج)"
 
 echo "== ٣) تحويل الترخيص لمفتاح منتهي"
@@ -173,7 +188,7 @@ flutter drive \
   --target=integration_test/license_expired_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "القفل عند الانتهاء: الاختبار فشل (شوف اللوج)"
+  --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" || echo "القفل عند الانتهاء: الاختبار فشل (شوف اللوج)"
 
 # تثبيت نضيف تاني عشان اختبار الجهاز الفرعي يشوف شاشة وضع الجهاز.
 adb -s "$DEVICE" uninstall com.medicalstore.pharmadesk > /dev/null 2>&1 || true
@@ -184,7 +199,7 @@ flutter drive \
   --target=integration_test/role_sub_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "الجهاز الفرعي: الاختبار فشل (شوف اللوج)"
+  --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" || echo "الجهاز الفرعي: الاختبار فشل (شوف اللوج)"
 
 echo "== ٦) أوفلاين: السيرفر مقفول والتطبيق يكمل"
 curl -sf "http://127.0.0.1:8788/offline" | head -c 200
@@ -194,7 +209,7 @@ flutter drive \
   --target=integration_test/offline_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "أوفلاين: الاختبار فشل (شوف اللوج)"
+  --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" || echo "أوفلاين: الاختبار فشل (شوف اللوج)"
 
 echo "== ٧) رجوع ساعة الجهاز ١٠ أيام لورا + السيرفر لسه مقفول"
 adb -s "$DEVICE" root > /dev/null 2>&1 || true
@@ -208,7 +223,7 @@ flutter drive \
   --target=integration_test/clock_rollback_test.dart \
   -d "$DEVICE" \
   --dart-define=SERVER_URL="$SERVER" \
-  --dart-define=E2E_PASSWORD="$PASSWORD" || echo "الساعة: الاختبار فشل (شوف اللوج)"
+  --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" || echo "الساعة: الاختبار فشل (شوف اللوج)"
 
 echo "== ٨) رجوع الوقت والشبكة"
 adb -s "$DEVICE" shell "date @$NOW_EPOCH" > /dev/null 2>&1 || true
