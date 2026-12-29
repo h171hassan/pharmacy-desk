@@ -28,6 +28,8 @@ void main() {
 
     // ---- الفواتير ----
     await openModule(tester, 4, label: 'الرئيسية والفواتير');
+    // لقطة تشخيصية: لو القايمة ما ظهرتش، الصورة دي بتورينا الشاشة اللي فتحت.
+    await shot(binding, 'Z_return_screen');
     await waitStable(tester, find.byKey(const ValueKey('invoice-return')),
         label: 'قايمة الفواتير', timeout: const Duration(seconds: 90));
 
