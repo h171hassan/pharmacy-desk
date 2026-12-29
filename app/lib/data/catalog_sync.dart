@@ -240,7 +240,9 @@ class CatalogSync {
         productsError = '$e';
       }
       // سحب تفاضلي؟ الرد فيه اللي اتغير بس، فممنوع نعلّم الباقي إنه اتشال.
-      final incrementalProducts = sinceProducts != null;
+      // السحب الأول بعد الترقية بيبعت `since` قديم جدًا عشان يرجع كل حاجة،
+      // فهو **سحب كامل** في المعنى: مفيش حذف تفاضلي ولا تخطي مصالحة.
+      final incrementalProducts = sinceProducts != null && !forceFull;
       // هل الليستة دي كتالوج كامل من /api/products؟ ساعتها بس نعلّم
       // الأصناف اللي مش موجودة فيها إنها اتشالت من السيرفر.
       final fullCatalog =
@@ -355,8 +357,11 @@ class CatalogSync {
         deleted += await _applyDeletions(db, 'suppliers', suppliersRes);
         await _finishKind(db, 'suppliers', suppliersRes, sinceSuppliers, tenant);
       }
-      final incremental = sinceProducts != null || sinceBatches != null ||
-          sinceCustomers != null || sinceSuppliers != null;
+      final incremental = !forceFull &&
+          (sinceProducts != null ||
+              sinceBatches != null ||
+              sinceCustomers != null ||
+              sinceSuppliers != null);
       return PullReport(
         products: products,
         batches: batches,
