@@ -113,7 +113,13 @@ void main() {
 
     // ---- (بند ٨) إيصال الكاشير: نفس التشغيل، من غير خروج ودخول تاني ----
     // رجعنا للرئيسية من شاشة الفواتير، وبعدها الكاشير.
-    await tester.pageBack();
+    // الرجوع للرئيسية بزر الرجوع بتاع النظام (شاشة الفواتير بتعمل
+    // `leading` مخصص مش `BackButton`، فـ`pageBack` بيفشل).
+    for (var i = 0; i < 3; i++) {
+      if (find.byKey(const ValueKey('module-1')).evaluate().isNotEmpty) break;
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 900));
+    }
     await waitStable(tester, find.byKey(const ValueKey('module-3')),
         label: 'الرئيسية بعد الرجوع', timeout: const Duration(seconds: 60));
     await tester.ensureVisible(find.byKey(const ValueKey('module-3')));
