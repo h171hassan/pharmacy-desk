@@ -107,8 +107,13 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       // بدل اسم الصيدلية. بنسأل السيرفر مباشرة قبل ما ننزل للاحتياطي.
       if ((invoiceSettings['pharmacy_name'] ?? '').toString().trim().isEmpty) {
         try {
-          final live = await SettingsRepository().fetch();
-          if (live.settings.isNotEmpty) invoiceSettings = live.settings;
+          // بنسأل السيرفر بنفس العميل اللي الكاشير شغال بيه — مسار
+          // SettingsRepository().fetch() بيفشل هنا لو القاعدة المحلية لسه
+          // مش جاهزة، وساعتها الاسم يفضل عام.
+          final client = widget.api ?? await ApiClient.fromSettings();
+          final res = await client.raw('GET', '/api/settings');
+          final live = (res['settings'] as Map?)?.cast<String, dynamic>();
+          if (live != null && live.isNotEmpty) invoiceSettings = live;
         } catch (_) {
           // السيرفر مش راد (أوفلاين) — بنكمل بالكاش أو الترخيص.
         }
