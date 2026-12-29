@@ -666,11 +666,17 @@ class HomeScreen extends StatelessWidget {
                 size: 20,
               ),
               const SizedBox(width: 8),
-              Text(
-                tr('الترخيص والجهاز'),
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5),
+              // (v1.2.7 bnd 5) the title and the status pill overlapped on
+              // narrow screens: title now takes the free space with ellipsis.
+              Expanded(
+                child: Text(
+                  tr('الترخيص والجهاز'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5),
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               InfoPill(
                 text: lic?.statusLabel ?? tr('مفعّل'),
                 icon: Icons.check_circle,
