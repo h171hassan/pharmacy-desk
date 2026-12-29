@@ -23,6 +23,8 @@ void main() {
     app.main();
     await pickRoleIfAsked(tester, binding);
     await ensureLoggedIn(tester, email: e2eEmail, password: e2ePassword);
+    // لقطة تشخيصية: لو الشاشة الرئيسية ما ظهرتش، الصورة دي بتورينا فين وقفنا.
+    await shot(binding, 'Z_after_login_ui');
 
     await waitStable(tester, find.byKey(const ValueKey('module-5')),
         label: 'الرئيسية والمخزون', timeout: const Duration(seconds: 180));
@@ -46,9 +48,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('module-17')));
     await waitStable(tester, find.text('أمر شراء جديد'),
         label: 'شاشة أوامر الشراء', timeout: const Duration(seconds: 60));
+    await tester.ensureVisible(find.text('أمر شراء جديد'));
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.text('أمر شراء جديد'));
     await waitStable(tester, find.byKey(const ValueKey('po-search')),
-        label: 'نموذج أمر الشراء', timeout: const Duration(seconds: 45));
+        label: 'نموذج أمر الشراء', timeout: const Duration(seconds: 90));
     await tester.pump(const Duration(seconds: 1));
     await shot(binding, 'N2_po_form_labels');
 

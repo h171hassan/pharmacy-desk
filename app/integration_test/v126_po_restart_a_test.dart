@@ -23,6 +23,8 @@ void main() {
     app.main();
     await pickRoleIfAsked(tester, binding);
     await ensureLoggedIn(tester, email: e2eEmail, password: e2ePassword);
+    // لقطة تشخيصية: لو الشاشة الرئيسية ما ظهرتش، الصورة دي بتورينا فين وقفنا.
+    await shot(binding, 'Z_after_login_po_a');
 
     await waitStable(tester, find.byKey(const ValueKey('module-17')),
         label: 'الرئيسية وأوامر الشراء', timeout: const Duration(seconds: 180));

@@ -175,6 +175,16 @@ Future<bool> shot(IntegrationTestWidgetsFlutterBinding binding, String name) asy
   }
 }
 
+/// لقطة تشخيصية وقت الفشل: بتصوّر الشاشة اللي التطبيق واقف عليها عشان
+/// نعرف سبب الوقوع من غير ما نعيد التشغيل ٤٥ دقيقة.
+Future<void> failShot(IntegrationTestWidgetsFlutterBinding binding, String name) async {
+  try {
+    await binding.takeScreenshot('FAIL_$name');
+  } catch (_) {
+    // لو اللقطة نفسها فشلت مفيش حاجة نعملها.
+  }
+}
+
 /// بيقرا نص الـSelectableText اللي جوه عنصر معيّن.
 String selectableText(WidgetTester tester, Key key) {
   final widget = tester.widget(find.byKey(key));
