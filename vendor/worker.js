@@ -2272,7 +2272,11 @@ async function checkout(env, user, b, held = false) {
       nx++;
       c = prefix + "-" + String(nx).padStart(pad, "0");
     }
-    await run(env, `INSERT INTO settings(key,value) VALUES('next_invoice_number',?) ON CONFLICT(tenant_id,key) DO UPDATE SET value=excluded.value`, String(nx + 1));
+    // (بند ٨ v1.2.5) العدّاد ماكانش بيتحفظ: «رقم الفاتورة التالي» يفضل 1
+    // بعد كل الفواتير. بنكتب الصف بـtenant_id صريح مع الـUPSERT.
+    await run(env, `INSERT INTO settings(tenant_id,key,value) VALUES(1,'next_invoice_number',?) ON CONFLICT(tenant_id,key) DO UPDATE SET value=excluded.value`, String(nx + 1)).catch(async () => {
+      await run(env, `UPDATE settings SET value=? WHERE key='next_invoice_number'`, String(nx + 1)).catch(() => null);
+    });
   }
   const earned = !held && b.customer_id ? Math.floor(total / 10) : 0;
   const extraCols = held ? "" : ",coupon_code,loyalty_points_earned,tax_amount,tax_rate,rounding_amount";
@@ -4795,9 +4799,21 @@ async function _handlerFetch(req, env) {
     }
     if (path === "/api/settings" && req.method === "GET") {
       if (!can(user, "manager")) return err("\u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0644\u0644\u0645\u062F\u064A\u0631 \u0623\u0648 \u0627\u0644\u0645\u0627\u0644\u0643 \u0641\u0642\u0637", 403);
+      const stNow = await getSettings(env);
+      // (بند ٨ v1.2.5) «رقم الفاتورة التالي» كان بيفضل 1 بعد إصدار فواتير.
+      // بنحسبه من آخر فاتورة على السيرفر ونعرض الأكبر من الاتنين.
+      try {
+        const last = await one(env, `SELECT code FROM sales WHERE code<>'' ORDER BY id DESC LIMIT 1`);
+        const tail = String((last && last.code) || "").split("-").pop();
+        const lastNo = parseInt(tail, 10);
+        if (Number.isFinite(lastNo) && lastNo + 1 > (parseInt(stNow.next_invoice_number) || 1)) {
+          stNow.next_invoice_number = String(lastNo + 1);
+        }
+      } catch (e) {
+      }
       return json2({
         ok: true,
-        settings: publicSettings(await getSettings(env), user),
+        settings: publicSettings(stNow, user),
         users: await all(env, `SELECT id,name,email,role,active,(pin_hash<>'') has_pin FROM users ORDER BY id`),
         branches: await all(env, `SELECT * FROM branches ORDER BY id`),
         warehouses: await all(env, `SELECT w.*,br.name branch_name FROM warehouses w LEFT JOIN branches br ON br.id=w.branch_id ORDER BY w.id`).catch(() => []),

@@ -8,7 +8,7 @@ import { hostname } from 'node:os';
 import { verifyLicenseV2, V2_RESULT, V2_MESSAGE, PLANS as V2_PLANS, buildRequest } from './license_v2.mjs';
 import { join } from 'node:path';
 
-export const PUBLIC_KEY_B64 = 'Ok4GoB+BgK8k1IBA5A8G78cKP/X3PtzJ83rDp1gxuTA=';
+export const PUBLIC_KEY_B64 = '17fOhqx5Tz5U95DXMglSD7+2G/bYgnZriDqYYiD+25U=';
 const PAYLOAD_LEN = 21;
 const SIG_LEN = 64;
 const TOTAL_LEN = 85;
