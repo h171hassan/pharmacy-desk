@@ -236,6 +236,39 @@ const helper = createServer(async (req, res) => {
       const t = await r.text();
       return send(200, { ok: r.ok, status: r.status, body: t.slice(0, 200) });
     }
+    if (url.pathname === '/seed-coupon') {
+      // (بند ٦ v1.2.6) كوبونان للاختبار: واحد منتهي بتاريخ متخزّن بصيغة
+      // `DD/MM/YYYY` (اللي كانت بتخلي المقارنة النصية تتجاهل الانتهاء) وواحد
+      // صالح. بيرجّع الأكواد عشان الاختبار يكتبها في شاشة الدفع.
+      const login = await fetch(`${base}/api/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD }),
+      });
+      if (!login.ok) return send(200, { ok: false, error: 'login failed' });
+      const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
+      const post = async (path, obj) => {
+        const r = await fetch(base + path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', cookie },
+          body: JSON.stringify(obj),
+        });
+        const t = await r.text();
+        try { return { status: r.status, body: JSON.parse(t) }; } catch { return { status: r.status, body: t }; }
+      };
+      const expired = await post('/api/coupons', {
+        code: 'EXPIRED26', discount_amount: 5, min_total: 0, active: 1, expires_at: '01/01/2026',
+      });
+      const valid = await post('/api/coupons', {
+        code: 'VALID26', discount_amount: 5, min_total: 0, active: 1, expires_at: '2099-12-31',
+      });
+      return send(200, {
+        ok: true,
+        expired: { code: 'EXPIRED26', status: expired.status },
+        valid: { code: 'VALID26', status: valid.status },
+      });
+    }
+
     if (url.pathname === '/seed-sales') {
       // (ميزة ٥) التقارير لازم يكون فيها بيانات حقيقية: صنف + تشغيلة + فاتورة،
       // عشان لقطة «أعلى الأصناف» و«الربح» تطلع بأرقام مش أصفار.

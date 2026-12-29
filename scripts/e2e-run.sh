@@ -95,6 +95,15 @@ if [ "${1:-full}" = "shots" ]; then
     -d "$DEVICE" \
     --dart-define=SERVER_URL="$SERVER" \
     --dart-define=E2E_PASSWORD="$PASSWORD" || echo "أمر شراء (بعد): الاختبار فشل (شوف اللوج)"
+  # كوبونان للاختبار: منتهي (بتاريخ بصيغة DD/MM/YYYY) وصالح.
+  curl -sf "http://127.0.0.1:8788/seed-coupon" | head -c 200 || true
+  echo
+  flutter drive \
+    --driver=test_driver/integration_test.dart \
+    --target=integration_test/v126_coupon_test.dart \
+    -d "$DEVICE" \
+    --dart-define=SERVER_URL="$SERVER" \
+    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "الكوبون: الاختبار فشل (شوف اللوج)"
   exit 0
 fi
 

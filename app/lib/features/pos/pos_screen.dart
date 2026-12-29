@@ -2324,6 +2324,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 children: [
                   Expanded(
                     child: TextField(
+                      key: const ValueKey('coupon-code'),
                       controller: _coupon,
                       decoration: InputDecoration(
                         labelText: tr('كود خصم'),
@@ -2331,6 +2332,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                         suffixIcon: _checkingCoupon
                             ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                             : IconButton(
+                                key: const ValueKey('coupon-apply'),
                                 icon: const Icon(Icons.check_circle_outline, size: 18),
                                 onPressed: _previewCoupon,
                                 tooltip: tr('تحقق من الكود'),

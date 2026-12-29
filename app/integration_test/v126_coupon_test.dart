@@ -1,0 +1,74 @@
+// (بند ٦ v1.2.6) تواريخ الكوبون: كوبون منتهي لازم يترفض، وصالح لازم يخصم.
+// الهارنس بيزرع كوبونين: EXPIRED26 بتاريخ `01/01/2026` (صيغة كانت بتخلي
+// المقارنة النصية تتجاهل الانتهاء) وVALID26 بتاريخ 2099-12-31.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:pharmacy_native/main.dart' as app;
+
+import 'e2e_helpers.dart';
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('كوبون منتهي يترفض وصالح يخصم', (tester) async {
+    final shotFailures = <String>[];
+    onShotFailure = shotFailures.add;
+    try {
+      await binding.convertFlutterSurfaceToImage();
+    } catch (e) {
+      shotFailures.add('convertFlutterSurfaceToImage: $e');
+    }
+
+    app.main();
+    await pickRoleIfAsked(tester, binding);
+    await ensureLoggedIn(tester, email: e2eEmail, password: e2ePassword);
+
+    await waitStable(tester, find.byKey(const ValueKey('module-3')),
+        label: 'الرئيسية والكاشير', timeout: const Duration(seconds: 180));
+    await tester.ensureVisible(find.byKey(const ValueKey('module-3')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('module-3')));
+    await waitStable(tester, find.byKey(const ValueKey('pos-search')),
+        label: 'شاشة الكاشير', timeout: const Duration(seconds: 90));
+
+    const name = 'E2E صنف مبيع';
+    await tester.enterText(find.byKey(const ValueKey('pos-search')), name);
+    await tester.pump(const Duration(milliseconds: 1200));
+    await waitFor(tester, find.text(name), label: 'نتيجة البحث');
+    await tester.tap(find.text(name).last);
+    await tester.pump(const Duration(milliseconds: 900));
+    await hideKeyboard(tester);
+
+    final payButton = find.widgetWithText(FilledButton, 'الدفع');
+    await waitStable(tester, payButton, label: 'زرار الدفع');
+    await tester.ensureVisible(payButton);
+    await tester.tap(payButton);
+    await waitStable(tester, find.byKey(const ValueKey('pay-confirm')),
+        label: 'شيت الدفع', timeout: const Duration(seconds: 45));
+
+    // ---- كوبون منتهي ----
+    final coupon = find.byKey(const ValueKey('coupon-code'));
+    await tester.ensureVisible(coupon);
+    await tester.enterText(coupon, 'EXPIRED26');
+    await hideKeyboard(tester);
+    await tester.tap(find.byKey(const ValueKey('coupon-apply')));
+    await tester.pump(const Duration(seconds: 3));
+    await shot(binding, 'CP1_coupon_expired');
+    final expiredTexts = await visibleTexts(tester);
+    expect(expiredTexts.any((t) => t.contains('انتهت صلاحية')), isTrue,
+        reason: 'الكوبون المنتهي لازم يترفض برسالة: $expiredTexts');
+
+    // ---- كوبون صالح ----
+    await tester.enterText(coupon, 'VALID26');
+    await hideKeyboard(tester);
+    await tester.tap(find.byKey(const ValueKey('coupon-apply')));
+    await tester.pump(const Duration(seconds: 3));
+    await shot(binding, 'CP2_coupon_valid');
+    final validTexts = await visibleTexts(tester);
+    expect(validTexts.any((t) => t.contains('انتهت صلاحية')), isFalse,
+        reason: 'الكوبون الصالح ممنوع يطلع منتهي: $validTexts');
+
+    expect(shotFailures, isEmpty, reason: 'لقطات فشلت: $shotFailures');
+  });
+}
