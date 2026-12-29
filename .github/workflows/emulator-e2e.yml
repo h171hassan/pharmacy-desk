@@ -10,6 +10,11 @@ name: emulator-e2e
 # `release-trial` من غير أي تعديل.
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'full = كل الاختبارات، shots = لقطات الإيصال والتشخيص بس'
+        required: false
+        default: full
 
 jobs:
   e2e:
@@ -68,7 +73,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           # السكربت في ملف: الـrunner بينفّذ السطر بسطر، فالحلقات لازم تكون جوه ملف.
-          script: bash scripts/e2e-run.sh
+          script: bash scripts/e2e-run.sh ${{ github.event.inputs.mode || 'full' }}
 
       - uses: actions/upload-artifact@v4
         if: always()

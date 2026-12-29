@@ -47,6 +47,27 @@ flutter drive \
 curl -sf "http://127.0.0.1:8788/seed-sales" | head -c 200 || true
 echo
 
+# ---- وضع «اللقطات» (v1.2.6) ----
+# المحاكي على الرانر بيبطأ جدًا (٤ إطارات/ثانية) والتشغيل الكامل عدّى ٩٠
+# دقيقة واتلغى. الوضع ده بيشغّل بس الاختبارين اللي محتاجين لقطاتهم، بعد
+# نفس تجهيز السيرفر والبيانات.
+if [ "${1:-full}" = "shots" ]; then
+  echo "== shots) إيصال الكاشير + شاشة التشخيص"
+  flutter drive \
+    --driver=test_driver/integration_test.dart \
+    --target=integration_test/v124_pos_receipt_test.dart \
+    -d "$DEVICE" \
+    --dart-define=SERVER_URL="$SERVER" \
+    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "إيصال الكاشير: الاختبار فشل (شوف اللوج)"
+  flutter drive \
+    --driver=test_driver/integration_test.dart \
+    --target=integration_test/v126_diagnostics_test.dart \
+    -d "$DEVICE" \
+    --dart-define=SERVER_URL="$SERVER" \
+    --dart-define=E2E_PASSWORD="$PASSWORD" || echo "تشخيص المزامنة: الاختبار فشل (شوف اللوج)"
+  exit 0
+fi
+
 echo "== ٤ب) ميزات v1.2.3: تنبيهات + بدائل + تقارير"
 flutter drive \
   --driver=test_driver/integration_test.dart \

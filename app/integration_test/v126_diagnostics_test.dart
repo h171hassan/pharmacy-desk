@@ -26,7 +26,7 @@ void main() {
 
     // ---- الرئيسية → الأدوات (module-16) ----
     await waitStable(tester, find.byKey(const ValueKey('module-16')),
-        label: 'الرئيسية والأدوات', timeout: const Duration(seconds: 120));
+        label: 'الرئيسية والأدوات', timeout: const Duration(seconds: 180));
     await tester.ensureVisible(find.byKey(const ValueKey('module-16')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const ValueKey('module-16')));
