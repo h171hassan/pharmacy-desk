@@ -516,6 +516,19 @@ class CatalogSync {
     return double.tryParse(v.toString().trim()) ?? 0;
   }
 
+  /// (بند ١ v1.2.6) السيرفر بيرجّع بعض الأرقام كنصوص («12» مش 12)، والـcast
+  /// المباشر `as num?` كان بيرمي `type 'String' is not a subtype of type
+  /// 'num?'` — الصف كله مايتحفظش، فالتشغيلات المحلية تفضل ناقصة عن السيرفر
+  /// (٩ مقابل ١٠٧) والبيع يخصم من تشغيلة مش ظاهرة. بنقرا الرقم من أي شكل.
+  static int? _intOrNull(Object? v) {
+    if (v == null) return null;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    final text = v.toString().trim();
+    if (text.isEmpty) return null;
+    return int.tryParse(text) ?? double.tryParse(text)?.toInt();
+  }
+
   Future<int> _upsertCustomers(Database db, List<dynamic> rows) async {
     var count = 0;
     for (final raw in rows) {
@@ -584,8 +597,8 @@ class CatalogSync {
 
   /// صف تشغيلة واحد. false = اتجاهل (مش خطأ).
   Future<bool> _upsertOneBatch(Database db, Map<String, dynamic> m) async {
-    final serverId = (m['id'] as num?)?.toInt();
-    final productServerId = (m['product_id'] as num?)?.toInt();
+    final serverId = _intOrNull(m['id']);
+    final productServerId = _intOrNull(m['product_id']);
     if (serverId == null || productServerId == null) return false;
 
     var productRows =
@@ -601,7 +614,7 @@ class CatalogSync {
         'name': rawName.isEmpty ? trf('صنف #{id}', {'id': '$productServerId'}) : rawName,
         'is_active': 0,
         'price_box': 0,
-        'price_strip': (m['cost_strip'] as num?)?.toDouble() ?? 0,
+        'price_strip': _num(m['cost_strip']),
         'stock_strips': 0,
       });
       productRows = [
@@ -615,11 +628,11 @@ class CatalogSync {
       productId: localProductId,
       batchNo: (m['batch_no'] ?? '').toString(),
       expiryDate: (m['expiry_date'] ?? '').toString(),
-      qtyStrips: (m['qty_strips'] as num?)?.toInt() ?? 0,
-      costStrip: (m['cost_strip'] as num?)?.toDouble() ?? 0,
-      bonusQty: (m['bonus_qty'] as num?)?.toInt() ?? 0,
-      branchId: (m['branch_id'] as num?)?.toInt(),
-      supplierId: (m['supplier_id'] as num?)?.toInt(),
+      qtyStrips: _intOrNull(m['qty_strips']) ?? 0,
+      costStrip: _num(m['cost_strip']),
+      bonusQty: _intOrNull(m['bonus_qty']) ?? 0,
+      branchId: _intOrNull(m['branch_id']),
+      supplierId: _intOrNull(m['supplier_id']),
     );
 
     final existing = await db.query('batches', where: 'server_id = ?', whereArgs: [serverId], limit: 1);
