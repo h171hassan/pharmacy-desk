@@ -201,6 +201,26 @@ void expectSubscriptionCode(String code) {
 /// أول تشغيل: شاشة «الجهاز ده إيه؟» بتظهر مرة واحدة قبل أي شاشة تانية.
 /// لو ظهرت بنختار الوضع (main/sub) وبنسيب لقطة، ولو مش ظاهرة (التثبيت
 /// عليه وضع محفوظ من تشغيل سابق) بنكمّل عادي.
+/// بيفتح قسم من الرئيسية بالمعرّف `module-<phase>`.
+///
+/// (v1.2.7) الرئيسية بقت أطول (بطاقة الترخيص + الحضور + شريط المزامنة)،
+/// والـGridView بيبني العناصر الظاهرة بس — فأقسام تحت الشاشة مش موجودة في
+/// شجرة الويدجت و`find.byKey` بيفشل. بنمرّر لتحت لحد ما القسم يظهر.
+Future<void> openModule(WidgetTester tester, int phase,
+    {String label = '', int maxScrolls = 8}) async {
+  final finder = find.byKey(ValueKey('module-$phase'));
+  for (var i = 0; i < maxScrolls && finder.evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scaffold).first, const Offset(0, -320));
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+  await waitStable(tester, finder,
+      label: label.isEmpty ? 'module-$phase' : label,
+      timeout: const Duration(seconds: 120));
+  await tester.ensureVisible(finder);
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.tap(finder);
+}
+
 Future<bool> pickRoleIfAsked(
   WidgetTester tester,
   IntegrationTestWidgetsFlutterBinding binding, {

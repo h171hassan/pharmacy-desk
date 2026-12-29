@@ -25,11 +25,7 @@ void main() {
     await ensureLoggedIn(tester, email: e2eEmail, password: e2ePassword);
 
     // ---- الرئيسية → الأدوات (module-16) ----
-    await waitStable(tester, find.byKey(const ValueKey('module-16')),
-        label: 'الرئيسية والأدوات', timeout: const Duration(seconds: 180));
-    await tester.ensureVisible(find.byKey(const ValueKey('module-16')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('module-16')));
+    await openModule(tester, 16, label: 'الرئيسية والأدوات');
 
     await waitStable(tester, find.text('افتح التشخيص'),
         label: 'شاشة الأدوات', timeout: const Duration(seconds: 90));

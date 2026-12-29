@@ -27,11 +27,7 @@ void main() {
     await shot(binding, 'Z_after_login_return');
 
     // ---- الفواتير ----
-    await waitStable(tester, find.byKey(const ValueKey('module-4')),
-        label: 'الرئيسية والفواتير', timeout: const Duration(seconds: 180));
-    await tester.ensureVisible(find.byKey(const ValueKey('module-4')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('module-4')));
+    await openModule(tester, 4, label: 'الرئيسية والفواتير');
     await waitStable(tester, find.byKey(const ValueKey('invoice-return')),
         label: 'قايمة الفواتير', timeout: const Duration(seconds: 90));
 

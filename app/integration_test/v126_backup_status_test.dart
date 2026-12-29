@@ -26,11 +26,7 @@ void main() {
     // لقطة تشخيصية: لو الشاشة الرئيسية ما ظهرتش، الصورة دي بتورينا فين وقفنا.
     await shot(binding, 'Z_after_login_backup');
 
-    await waitStable(tester, find.byKey(const ValueKey('module-10')),
-        label: 'الرئيسية والإعدادات', timeout: const Duration(seconds: 180));
-    await tester.ensureVisible(find.byKey(const ValueKey('module-10')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('module-10')));
+    await openModule(tester, 10, label: 'الرئيسية والإعدادات');
 
     // شاشة الإعدادات: ندور على «اللون واللغة والوضع» جوه قسم «عام».
     final themeTile = find.textContaining('اللون واللغة');

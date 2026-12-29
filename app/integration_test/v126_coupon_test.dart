@@ -26,11 +26,7 @@ void main() {
     // لقطة تشخيصية: لو الشاشة الرئيسية ما ظهرتش، الصورة دي بتورينا فين وقفنا.
     await shot(binding, 'Z_after_login_coupon');
 
-    await waitStable(tester, find.byKey(const ValueKey('module-3')),
-        label: 'الرئيسية والكاشير', timeout: const Duration(seconds: 180));
-    await tester.ensureVisible(find.byKey(const ValueKey('module-3')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('module-3')));
+    await openModule(tester, 3, label: 'الرئيسية والكاشير');
     await waitStable(tester, find.byKey(const ValueKey('pos-search')),
         label: 'شاشة الكاشير', timeout: const Duration(seconds: 90));
 
