@@ -25,21 +25,25 @@ void main() {
     expect(I18n.direction, TextDirection.rtl);
   });
 
-  test('الأرقام: إنجليزي بفواصل لاتينية، عربي بأرقام عربية-هندية', () {
+  // (بند ٦ v1.2.6) نظام أرقام واحد في كل الشاشات: لاتيني، في العربي
+  // والإنجليزي. كان في الوضع العربي بيدّي ٠١٢٣ والباقي التطبيق بيكتب 0123،
+  // فالشاشة الواحدة تطلع فيها النظامين جنب بعض.
+  test('الأرقام: نظام واحد (لاتيني) في العربي والإنجليزي', () {
     I18n.language = AppLanguage.en;
     expect(formatNumber(1234567.5, decimals: 2), '1,234,567.50');
     I18n.language = AppLanguage.ar;
-    expect(formatNumber(1234), '١,٢٣٤');
+    expect(formatNumber(1234), '1,234');
+    expect(formatNumber(12.5, decimals: 2), '12.50');
   });
 
-  test('التاريخ حسب اللغة', () {
+  test('التاريخ بأرقام لاتينية في اللغتين', () {
     final d = DateTime(2026, 12, 22, 15, 30);
     I18n.language = AppLanguage.en;
     expect(formatDate(d), '22/12/2026');
     expect(formatDateTime(d), '22/12/2026 15:30');
     I18n.language = AppLanguage.ar;
-    expect(formatDate(d), '٢٢/١٢/٢٠٢٦');
-    expect(formatDateTime(d), '٢٢/١٢/٢٠٢٦ ١٥:٣٠');
+    expect(formatDate(d), '22/12/2026');
+    expect(formatDateTime(d), '22/12/2026 15:30');
   });
 
   test('أسماء الشهور بالعربي والإنجليزي', () {

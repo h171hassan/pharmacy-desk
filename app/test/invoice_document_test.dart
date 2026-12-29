@@ -192,7 +192,9 @@ void main() {
     expect(text.contains('320.00'), isTrue);
   });
 
-  test('مرتجع لسه ما اتزامنش: رقم محلي RT-000012 والفاتورة الأصلية زي ما هي', () {
+  // (بند ٤ v1.2.6) قبل المزامنة مفيش رقم رسمي، فبنكتب «مؤقت #12» بدل ما
+  // نخترع RT-000012 محلي يختلف عن رقم السيرفر الحقيقي.
+  test('مرتجع لسه ما اتزامنش: «مؤقت #12» والفاتورة الأصلية زي ما هي', () {
     final data = receiptDataFromReturn(
       sale: saleRow(),
       ret: {
@@ -205,7 +207,7 @@ void main() {
       items: const [],
       profile: profile,
     );
-    expect(data.returnNo, 'RT-000012');
+    expect(data.returnNo, 'مؤقت #12');
     expect(data.originalInvoiceNo, 'TT03-000123');
   });
 
