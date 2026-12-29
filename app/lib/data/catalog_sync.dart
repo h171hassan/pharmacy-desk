@@ -188,6 +188,10 @@ class CatalogSync {
           : await SyncCursor.since(db, 'suppliers', tenant: tenant);
       final productsReq = _safe(() => api.raw('GET', '/api/products', query: {
             'all': '1',
+            // (بند ١ v1.2.7) الأصناف غير النشطة كمان: السيرفر بيرجّع المفعّل
+            // بس افتراضيًا، فصنف غير نشط عنده تشغيلات كان يفضل محليًا صف
+            // مؤقت من غير باركود ولا أسعار («WinMed 500» على ويندوز).
+            'include_inactive': '1',
             if (branchId != null) 'branch_id': '$branchId',
             if (sinceProducts != null) 'since': sinceProducts,
           }));

@@ -3961,7 +3961,10 @@ async function _handlerFetch(req, env) {
     if (m) {
       const [, table, id] = m, cfg = TABLES[table];
       if (req.method === "GET") {
-        if (["suppliers", "insurance_companies", "expenses"].includes(table) && !can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+        if (["suppliers", "insurance_companies"].includes(table) && !can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+        // (بند ٢ v1.2.7) المصروفات للمالك بس: المدير كان بيقراها من هنا حتى لو
+        // الواجهة مخبيّاها، فيستنتج صافي الربح.
+        if (table === "expenses" && !can(user, "owner")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
         if (["batches", "chronic_meds"].includes(table) && !can(user, "pharmacist")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
         let sql = `SELECT * FROM ${table}`;
         if (table === "batches") sql = `SELECT b.*,p.name product_name,s.name supplier_name,br.name branch_name FROM batches b JOIN products p ON p.id=b.product_id LEFT JOIN suppliers s ON s.id=b.supplier_id LEFT JOIN branches br ON br.id=b.branch_id ORDER BY b.expiry_date`;
@@ -5580,6 +5583,11 @@ async function _handlerFetch(req, env) {
       const totalRevenue = r2c(revRows.reduce((s, r) => s + r.amount, 0));
       const totalExpense = r2c(expRows.reduce((s, r) => s + r.amount, 0));
       const netProfit = r2c(totalRevenue - totalExpense);
+      // (بند ٢ v1.2.7) المدير بياخد الإيراد بس: المصروفات وصافي الربح للمالك،
+      // وإلا كان بيستنتج الربح من total_expense و net_profit.
+      if (!can(user, "owner")) {
+        return json2({ ok: true, from, to, branch_id: bid ? +bid : null, revenues: revRows, total_revenue: totalRevenue, expenses: null, total_expense: null, net_profit: null, net: null, profit: null, accounts: rows.filter((r) => r.type === "revenue") });
+      }
       return json2({ ok: true, from, to, branch_id: bid ? +bid : null, revenues: revRows, total_revenue: totalRevenue, expenses: expRows, total_expense: totalExpense, net_profit: netProfit, net: netProfit, profit: netProfit, accounts: rows });
     }
     if (path === "/api/accounting/balance-sheet") {
