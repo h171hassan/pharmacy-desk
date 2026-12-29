@@ -205,7 +205,6 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
                     controller: _codeCtrl,
                     decoration: InputDecoration(
                       labelText: tr('كود الحساب'),
-                      ,
                       suffixIcon: IconButton(
                         tooltip: tr('بحث'),
                         onPressed: () {

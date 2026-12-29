@@ -166,7 +166,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                 decoration: InputDecoration(
                   labelText: tr('بحث بالمستخدم أو الحركة أو التفاصيل'),
                   prefixIcon: const Icon(Icons.search_rounded),
-                  ,
                 ),
                 onChanged: (v) {
                   setState(() => _q = v.trim());

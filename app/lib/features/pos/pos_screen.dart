@@ -2016,7 +2016,6 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             decoration: InputDecoration(
               labelText: tr('العميل (للآجل ونقاط الولاء)'),
               hintText: tr('ابحث بالاسم أو رقم الموبايل'),
-              ,
               prefixIcon: const Icon(Icons.search, size: 18),
             ),
             onChanged: (_) => setState(() {}),
@@ -2328,7 +2327,6 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                       controller: _coupon,
                       decoration: InputDecoration(
                         labelText: tr('كود خصم'),
-                        ,
                         errorText: _couponError,
                         suffixIcon: _checkingCoupon
                             ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
@@ -2350,7 +2348,6 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
                           labelText: trf('نقاط ({points})', {'points': _customer!.loyaltyPoints}),
-                          ,
                         ),
                         onChanged: (_) {
                           setState(() {});

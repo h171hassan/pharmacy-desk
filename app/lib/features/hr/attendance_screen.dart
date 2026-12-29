@@ -209,7 +209,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
                 decoration: InputDecoration(
                   labelText: _usePin ? tr('الرقم السري السريع') : tr('كلمة المرور'),
                   border: const OutlineInputBorder(),
-                  ,
                 ),
               ),
               const SizedBox(height: 6),
