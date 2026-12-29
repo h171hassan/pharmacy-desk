@@ -117,14 +117,14 @@ if [ "${1:-full}" = "shots" ]; then
     fi
     echo "== shots) $label"
     ensure_harness
-    if [ "$file" = "v126_coupon_test.dart" ]; then set_small_screen; fi
+    if [ "$file" = "v126_coupon_test" ]; then set_small_screen; fi
     flutter drive \
       --driver=test_driver/integration_test.dart \
       --target="integration_test/$file.dart" \
       -d "$DEVICE" \
       --dart-define=SERVER_URL="$SERVER" \
       --dart-define=E2E_PASSWORD="$PASSWORD" --dart-define=E2E_HARNESS="$HARNESS" || echo "$label: الاختبار فشل (شوف اللوج)"
-    if [ "$file" = "v126_coupon_test.dart" ]; then reset_screen; fi
+    if [ "$file" = "v126_coupon_test" ]; then reset_screen; fi
   done
   exit 0
 fi
