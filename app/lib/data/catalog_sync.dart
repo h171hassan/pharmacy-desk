@@ -149,16 +149,18 @@ class CatalogSync {
     }
   }
 
-  /// مسح مؤشرات السحب التفاضلي مرة واحدة بعد الترقية لـv1.2.6.
-  Future<void> _resetCursorsOnce(Database db) async {
+  /// (بند ٦ v1.2.6) أول سحب بعد الترقية بيبقى كامل مرة واحدة: بنبعت
+  /// `since` قديم جدًا بدل مؤشر آخر سحب، فالسيرفر يرجّع كل حاجة اتغيرت من
+  /// الأول — من غير ما نمسح المؤشرات المحفوظة، وبروتوكول السحب التفاضلي
+  /// بيفضل شغال زي ما هو (فالسيرفر اللي مابيدعمش since بيتعلّم صح).
+  /// ده اللي بيجيب الأصناف القديمة اللي السيرفر عنده والجهاز لسه شايف ٤٩.
+  static const String _epoch = '1970-01-01T00:00:00Z';
+
+  Future<bool> _needsFullPullOnce(Database db) async {
     try {
       final done =
           await db.query('app_meta', where: "key = 'full_pull_v126'", limit: 1);
-      if (done.isNotEmpty) return;
-      // بنمسح مؤشرات «آخر سحب» بس. علم «السيرفر بيدعم since» بنسيبه:
-      // مسحه بيخلّي الحالة مجهولة بدل «مش بيدعم»، والاختبارات بتثبت إن
-      // التراجع للسحب الكامل بيتعلّم صح.
-      await db.delete('app_meta', where: "key LIKE 'sync_since_%'");
+      if (done.isNotEmpty) return false;
       await db.insert(
         'app_meta',
         {
@@ -168,8 +170,10 @@ class CatalogSync {
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+      return true;
     } catch (_) {
-      // قاعدة قديمة من غير app_meta — بنكمّل عادي.
+      // قاعدة قديمة من غير app_meta — بنكمّل بسحب تفاضلي عادي.
+      return false;
     }
   }
 
@@ -194,11 +198,19 @@ class CatalogSync {
       // (بند ٦ v1.2.6) بعد الترقية: مؤشرات السحب التفاضلي بتتمسح مرة واحدة
       // عشان أول سحب في النسخة الجديدة يبقى كامل — ده اللي بيجيب الأصناف
       // اللي السيرفر عنده والجهاز لسه شايف ٤٩ صنف قديم.
-      await _resetCursorsOnce(db);
-      final sinceProducts = await SyncCursor.since(db, 'products', tenant: tenant);
-      final sinceBatches = await SyncCursor.since(db, 'batches', tenant: tenant);
-      final sinceCustomers = await SyncCursor.since(db, 'customers', tenant: tenant);
-      final sinceSuppliers = await SyncCursor.since(db, 'suppliers', tenant: tenant);
+      final forceFull = await _needsFullPullOnce(db);
+      final sinceProducts = forceFull
+          ? _epoch
+          : await SyncCursor.since(db, 'products', tenant: tenant);
+      final sinceBatches = forceFull
+          ? _epoch
+          : await SyncCursor.since(db, 'batches', tenant: tenant);
+      final sinceCustomers = forceFull
+          ? _epoch
+          : await SyncCursor.since(db, 'customers', tenant: tenant);
+      final sinceSuppliers = forceFull
+          ? _epoch
+          : await SyncCursor.since(db, 'suppliers', tenant: tenant);
       final productsReq = _safe(() => api.raw('GET', '/api/products', query: {
             'all': '1',
             if (branchId != null) 'branch_id': '$branchId',
