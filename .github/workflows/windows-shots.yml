@@ -16,7 +16,7 @@ on:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -46,13 +46,35 @@ jobs:
           find pkg -type f -iname '*.exe' | grep -q . || { echo "no exe in artifact"; exit 1; }
 
       - name: تجهيز Wine + Xvfb
+        # (v1.2.7) التشغيل اللي قبله اتلغى بعد ٤٥ دقيقة وهو واقف جوّه apt-get
+        # من غير أي مخرجات. بنلفّ كل خطوة بـ timeout وبنعيد المحاولة، عشان
+        # لو المستودع اتأخر نفشل بسرعة برسالة واضحة بدل ما نعلّق التشغيل كله.
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
           set -e
-          sudo dpkg --add-architecture i386
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq wine64 xvfb x11-utils imagemagick fonts-dejavu xdotool unzip \
-            || sudo apt-get install -y -qq wine xvfb x11-utils imagemagick fonts-dejavu xdotool unzip
-          wine --version || wine64 --version
+          echo "== add i386 arch"
+          timeout 120 sudo dpkg --add-architecture i386 || echo "warn: add-architecture"
+          apt_retry() {
+            for try in 1 2 3; do
+              echo "== attempt $try: $*"
+              if timeout 300 sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 "$@"; then
+                return 0
+              fi
+              echo "warn: attempt $try failed — نستنى ١٠ ثواني"
+              sleep 10
+            done
+            return 1
+          }
+          apt_retry update -qq
+          timeout 120 sudo dpkg --configure -a || true
+          apt_retry install -y -qq --no-install-recommends xvfb x11-utils imagemagick fonts-dejavu xdotool unzip ca-certificates
+          echo "== wine"
+          if ! timeout 600 sudo apt-get install -y -qq --no-install-recommends wine64; then
+            echo "warn: wine64 مش متاح — بنجرّب wine"
+            timeout 900 sudo apt-get install -y -qq --no-install-recommends wine
+          fi
+          timeout 120 wine --version || timeout 120 wine64 --version
 
       - name: تشغيل التطبيق وتصوير الشاشات
         run: bash scripts/windows-shots.sh
