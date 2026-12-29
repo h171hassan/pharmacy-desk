@@ -2520,7 +2520,7 @@ const Map<String, String> kEnglishStrings = {
   'المرتجع ما اتنفذش': 'The return was not completed',
   'المرتجع مش مسموح لدورك': 'Your role is not allowed to make returns',
   'الربح': 'Profit',
-  'الأرباح بتظهر للمالك أو للدور اللي يحدده المالك في الإعدادات':
-      'Profit is visible to the owner or to the role the owner sets in settings',
+  'مش متاح — الأرباح بتظهر للمالك أو للدور اللي يحدده المالك في الإعدادات':
+      'Not available - profit is visible to the owner or to the role the owner sets in settings',
   'مؤقت #{id}': 'Temporary #{id}',
 };
