@@ -4384,9 +4384,25 @@ async function _handlerFetch(req, env) {
           const open = (cands || []).filter((x) => num(x.qty_strips) - num(x.returned_qty) > 0);
           if (open.length === 1) si = open[0];
         }
-        if (!si) return err("\u0628\u0646\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F");
-        const q = Math.min(numIn(it.qty_strips, "\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0631\u062A\u062C\u0639", { min: 1e-4 }), si.qty_strips - si.returned_qty);
-        if (q <= 0) continue;
+        // (بند ٧ v1.2.5) رسائل رفض محددة بدل «بند غير موجود» لكل الحالات.
+        if (!si) {
+          if (sid > 0) return err("\u0633\u0637\u0631 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u062F\u064A \u2014 \u062D\u062F\u0651\u062B \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0648\u062C\u0631\u0651\u0628 \u062A\u0627\u0646\u064A");
+          if (num(it.product_id) > 0) {
+            const cands2 = await all(env, `SELECT id FROM sale_items WHERE sale_id=? AND product_id=?`, s.id, num(it.product_id));
+            if ((cands2 || []).length > 1) return err("\u0627\u0644\u0635\u0646\u0641 \u0645\u062A\u0633\u062C\u0644 \u0641\u064A \u0623\u0643\u062A\u0631 \u0645\u0646 \u0633\u0637\u0631 \u0641\u064A \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u2014 \u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u0633\u0637\u0631 \u0628\u0639\u064A\u0646\u0647");
+            return err("\u0627\u0644\u0635\u0646\u0641 \u0645\u0634 \u0641\u064A \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u062F\u064A");
+          }
+          return err("\u0627\u0644\u0633\u0637\u0631 \u0645\u0634 \u0645\u062D\u062F\u062F \u2014 \u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u0635\u0646\u0641 \u0645\u0646 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629");
+        }
+        const wanted = numIn(it.qty_strips, "\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0631\u062A\u062C\u0639", { min: 1e-4 });
+        const left = num(si.qty_strips) - num(si.returned_qty);
+        // (بند ٧ v1.2.5) الكمية الزايدة كانت بتتقلص صامتًا وتتنفذ — بقى
+        // تترفض برسالة فيها المطلوب والمتاح.
+        if (wanted > left + 1e-4) {
+          return err("\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 (" + wanted + ") \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0645\u062A\u0628\u0642\u064A (" + left + ") \u0641\u064A \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629");
+        }
+        if (left <= 0) return err("\u0627\u0644\u0635\u0646\u0641 \u0627\u062A\u0631\u062C\u0639 \u0628\u0627\u0644\u0643\u0627\u0645\u0644 \u0642\u0628\u0644 \u0643\u062F\u0647");
+        const q = wanted;
         const paid = num(si.price_after) > 0 ? num(si.price_after) : num(si.unit_price);
         total += q * paid;
         items.push({ si, q, paid });
