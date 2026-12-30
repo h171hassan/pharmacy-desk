@@ -341,7 +341,11 @@ class ShiftRepository {
     final db = await _db;
     if (db == null) return 0;
     final rows = await db.rawQuery(
-      "SELECT COALESCE(SUM(amount),0) AS s FROM expenses WHERE method = 'cash' AND created_at >= ?",
+      // (بند ٤ v1.3.2) تواريخ المصروفات بتيجي بشكلين: محلي ISO فيه «T»،
+      // ومن السيرفر «YYYY-MM-DD HH:MM:SS» بمسافة. المقارنة النصية المباشرة
+      // كانت بتعتبر «2026-12-30 20:41» أصغر من «2026-12-30T00:00» فالمصروف
+      // مايتحسبش في الإجمالي. بنوحّد الشكل قبل المقارنة.
+      "SELECT COALESCE(SUM(amount),0) AS s FROM expenses WHERE method = 'cash' AND datetime(replace(created_at,'T',' ')) >= datetime(replace(?,'T',' '))",
       [since],
     );
     return (rows.first['s'] as num?)?.toDouble() ?? 0;
@@ -432,8 +436,11 @@ class ShiftRepository {
     if (db == null) return 0;
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day).toIso8601String();
+    // (بند ٤ v1.3.2) نفس السبب: المصروف المسحوب من السيرفر تاريخه بمسافة
+    // مش «T»، فكان بيتشال من «مصروفات النهاردة» والإجمالي يطلع 0.00.
     final rows = await db.rawQuery(
-        'SELECT COALESCE(SUM(amount),0) AS s FROM expenses WHERE created_at >= ?', [start]);
+        "SELECT COALESCE(SUM(amount),0) AS s FROM expenses WHERE datetime(replace(created_at,'T',' ')) >= datetime(replace(?,'T',' '))",
+        [start]);
     return (rows.first['s'] as num?)?.toDouble() ?? 0;
   }
 

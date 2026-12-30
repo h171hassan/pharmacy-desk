@@ -187,6 +187,17 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
     });
     try {
       if (kind == 'bluetooth') {
+        // (بند ٨ v1.3.2) ويندوز ماعندهوش بلوتوث ESC/POS في التطبيق: كان
+        // بيطلع MissingPluginException خام. رسالة عربية تقول البديل.
+        if (!Platform.isAndroid && !Platform.isIOS) {
+          if (mounted) {
+            setState(() {
+              _busy = false;
+              _error = tr('الطباعة بالبلوتوث مش متاحة على ويندوز — اختار طابعة ويندوز من القايمة أو طابعة شبكة.');
+            });
+          }
+          return;
+        }
         final list = await _bridge.bluetoothDevices();
         if (mounted) setState(() => _bluetooth = list);
       } else if (kind == 'usb') {
@@ -202,7 +213,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
         }
       }
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) setState(() => _error = printErrorText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

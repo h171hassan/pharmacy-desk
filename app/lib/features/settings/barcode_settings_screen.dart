@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/product_repository.dart';
+import '../../data/print_service.dart';
 import '../../data/receipt.dart';
 import '../../data/storage.dart';
 import '../../data/windows_print.dart';
@@ -80,7 +81,7 @@ class _BarcodeSettingsScreenState extends State<BarcodeSettingsScreen> {
       if (!mounted) return;
       setState(() => _devices = devices);
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) setState(() => _error = printErrorText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

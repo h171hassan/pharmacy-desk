@@ -346,9 +346,21 @@ class ProductRepository {
     // ما التفاصيل تقول «لسه ما اتولّدش».
     if (local.barcode.trim().isNotEmpty || local.serverId == null) return local;
     try {
-      final client = await ApiClient.fromSettings();
+      // الاختبار/الحقن: نستخدم نفس عميل الريبو لو موجود.
+      final client = api ?? await ApiClient.fromSettings();
       final res = await client.raw('GET', '/api/products/${local.serverId}');
-      final map = (res['product'] as Map?)?.cast<String, dynamic>() ?? res;
+      // (بند ٧ v1.3.2) المسار بيرجّع `rows` (قايمة) مش `product` واحد، فالقراءة
+      // القديمة كانت بتاخد الرد كله وتلاقي باركود فاضي — التفاصيل تفضل «لسه ما
+      // اتولّدش» رغم إن القايمة بتعرضه. بنقرا الشكلين.
+      Map<String, dynamic> map = (res['product'] as Map?)?.cast<String, dynamic>() ?? const {};
+      if (map.isEmpty) {
+        for (final raw in ((res['rows'] as List?) ?? const []).whereType<Map>()) {
+          if ((raw['id'] as num?)?.toInt() == local.serverId) {
+            map = Map<String, dynamic>.from(raw);
+            break;
+          }
+        }
+      }
       final barcode = (map['barcode'] ?? '').toString().trim();
       if (barcode.isEmpty) return local;
       await db.update('products', {'barcode': barcode}, where: 'id = ?', whereArgs: [id]);

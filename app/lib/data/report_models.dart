@@ -312,7 +312,7 @@ List<DateRangePreset> rangePresets(DateTime now) {
   final today = DateTime(now.year, now.month, now.day);
   return [
     DateRangePreset('اليوم', reportDate(today), reportDate(today)),
-    DateRangePreset('آخر ٧ أيام', reportDate(today.subtract(const Duration(days: 6))), reportDate(today)),
+    DateRangePreset('آخر 7 أيام', reportDate(today.subtract(const Duration(days: 6))), reportDate(today)),
     DateRangePreset('هذا الشهر', reportDate(DateTime(today.year, today.month, 1)), reportDate(today)),
   ];
 }

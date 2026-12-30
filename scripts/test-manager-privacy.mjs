@@ -52,29 +52,30 @@ const mgr = await login(mgrEmail, 'mgr1234567');
 ok('المدير بيدخل', mgr.status === 200 && !!mgr.cookie, `${mgr.status}`);
 
 const mgrExp = await call(mgr, 'GET', '/api/expenses');
-ok('المدير مايقراش /api/expenses', mgrExp.status === 403, `${mgrExp.status} ${JSON.stringify(mgrExp.body).slice(0, 120)}`);
+// (قرار حسن ٣٠ ديسمبر ٢٠٢٦) المدير بيشوف كل حاجة زي المالك.
+ok('المدير بيقرا /api/expenses', mgrExp.status === 200 && Array.isArray(mgrExp.body?.rows), `${mgrExp.status}`);
 
 const mgrPnl = await call(mgr, 'GET', '/api/accounting/pnl');
 const pnlBody = mgrPnl.body || {};
-ok('المدير مايشوفش total_expense', pnlBody.total_expense === null, JSON.stringify(pnlBody).slice(0, 160));
-ok('المدير مايشوفش net_profit', pnlBody.net_profit === null, JSON.stringify(pnlBody).slice(0, 160));
+ok('المدير بيشوف total_expense', typeof pnlBody.total_expense === 'number', JSON.stringify(pnlBody).slice(0, 160));
+ok('المدير بيشوف net_profit', typeof pnlBody.net_profit === 'number', JSON.stringify(pnlBody).slice(0, 160));
 ok('المدير لسه بيشوف الإيراد', Array.isArray(pnlBody.revenues), JSON.stringify(pnlBody).slice(0, 160));
 
 // (بند ٥ v1.2.8) باقي الأسطح اللي كانت بتسرّب للمدير.
 const mgrCash = await call(mgr, 'GET', '/api/accounting/cashbook');
-ok('المدير مايقراش دفتر النقدية', mgrCash.status === 403,
+ok('المدير بيقرا دفتر النقدية', mgrCash.status === 200,
   `${mgrCash.status} ${JSON.stringify(mgrCash.body).slice(0, 120)}`);
 const mgrLedger = await call(mgr, 'GET', '/api/accounting/ledger?account_code=5020');
-ok('المدير مايقراش دفتر حساب المصروفات 5020', mgrLedger.status === 403,
+ok('المدير بيقرا دفتر حساب المصروفات 5020', mgrLedger.status === 200,
   `${mgrLedger.status} ${JSON.stringify(mgrLedger.body).slice(0, 120)}`);
 const mgrCheck = await call(mgr, 'GET', '/api/accounting/check');
-ok('المدير مايعملش فحص المحاسبة', mgrCheck.status === 403,
+ok('المدير بيعمل فحص المحاسبة', mgrCheck.status === 200,
   `${mgrCheck.status} ${JSON.stringify(mgrCheck.body).slice(0, 120)}`);
 const mgrAudit = await call(mgr, 'GET', '/api/audit?limit=200');
 const mgrAuditRows = Array.isArray(mgrAudit.body?.rows) ? mgrAudit.body.rows : [];
 const leaksExpense = mgrAuditRows.some((r) =>
   String(r.entity || '') === 'expenses' || /expense/i.test(String(r.action || '')));
-ok('سجل التدقيق مافيهوش سطور مصروفات للمدير', mgrAudit.status === 200 && !leaksExpense,
+ok('سجل التدقيق فيه سطور مصروفات للمدير', mgrAudit.status === 200 && leaksExpense,
   `${mgrAudit.status} rows=${mgrAuditRows.length} leak=${leaksExpense}`);
 
 const ownerCash = await call(owner, 'GET', '/api/accounting/cashbook');

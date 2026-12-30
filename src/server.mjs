@@ -277,6 +277,30 @@ export async function start(cfg = loadConfig()) {
 
   /// نفس requireAuth بس المالك بس. المسارات المحلية الحساسة (تشخيص، نسخ
   /// احتياطي، سحب فواتير) مالهاش لازمة تتفتح للكاشير.
+  // (بند ١ v1.3.2) أي مستخدم داخل (مالك/مدير/كاشير/صيدلي) — مش المالك بس.
+  // سحب الفواتير كان محمي بـrequireOwner، فالكاشير والمدير كانوا بياخدوا 403
+  // والفواتير عمرها ما بتنزل عندهم، بينما الأصناف وأوامر الشراء مساراتها مفتوحة.
+  const requireLogin = async (req, res) => {
+    let me = null;
+    try {
+      const r = await worker.fetch(new Request('http://127.0.0.1/api/me', {
+        method: 'GET',
+        headers: {
+          cookie: String(req.headers.cookie || ''),
+          'x-device-id': String(req.headers['x-device-id'] || ''),
+        },
+      }), env, ctx);
+      if (r.ok) me = await r.json().catch(() => null);
+    } catch {
+      me = null;
+    }
+    const role = String((me && (me.role || (me.user && me.user.role))) || '');
+    if (role) return true;
+    res.writeHead(401, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ ok: false, code: 'auth_required', error: 'المسار ده محتاج تسجيل دخول' }));
+    return false;
+  };
+
   const requireOwner = async (req, res) => {
     let me = null;
     try {
@@ -542,7 +566,9 @@ export async function start(cfg = loadConfig()) {
         return json(out, out.ok ? 200 : 400);
       }
       if (url.pathname === '/api/local/pull/invoices' && req.method === 'GET') {
-        if (!(await requireOwner(req, res))) return;
+        // (بند ١ v1.3.2) كل الأدوار بتسحب: الكاشير محتاج يشوف فاتورة الجهاز
+        // التاني عشان يعمل عليها مرتجع، والمدير كذلك.
+        if (!(await requireLogin(req, res))) return;
         // Differential pull: invoices and returns from every device.
         const out = await pullInvoices(env.DB, {
           since: url.searchParams.get('since') || '',

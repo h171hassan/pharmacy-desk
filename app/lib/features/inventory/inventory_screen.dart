@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../app/i18n.dart';
 import '../../app/qty_format.dart';
@@ -5,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
 import '../../data/inventory_math.dart';
+import '../../data/auto_sync.dart';
 import '../../data/inventory_repository.dart';
 import '../../data/settings_repository.dart';
 import 'purchase_orders_screen.dart';
@@ -49,10 +52,19 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
   void initState() {
     super.initState();
     _load();
+    // (بند ٩ v1.3.2) الشاشة كانت بتتحمّل مرة واحدة، فمخزون اتغيّر باستلام
+    // خارجي (جهاز تاني أو ويندوز) يفضل قديم لحد ما المستخدم يفتحها تاني.
+    _autoSub = AutoSync.instance.results.listen((r) {
+      if (!mounted) return;
+      if (r.pulled > 0) _load();
+    });
   }
+
+  StreamSubscription<AutoSyncResult>? _autoSub;
 
   @override
   void dispose() {
+    _autoSub?.cancel();
     _tabs.dispose();
     _search.dispose();
     super.dispose();

@@ -178,11 +178,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tr('مبيعات آخر ٧ أيام'),
+          Text(tr('مبيعات آخر 7 أيام'),
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           const SizedBox(height: 8),
           if (d.week.isEmpty)
-            Text(tr('مفيش مبيعات في آخر ٧ أيام'),
+            Text(tr('مفيش مبيعات في آخر 7 أيام'),
                 style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)))
           else
             for (final day in d.week)

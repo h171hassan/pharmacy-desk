@@ -240,7 +240,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 unitLabel: _product?.unitKindLabel),
             PharmColors.primaryOf(context)),
         const SizedBox(width: 10),
-        _stat(tr('منتهي'), '$expired', expired > 0 ? PharmColors.dangerOf(context) : PharmColors.mutedOf(context)),
+        // (بند ٩ v1.3.2) «0.0 منتهي» — الرقم كان بيتحول نص خام. صفر يظهر «0».
+        _stat(tr('منتهي'), shortQty(expired), expired > 0 ? PharmColors.dangerOf(context) : PharmColors.mutedOf(context)),
         const SizedBox(width: 10),
         _stat(tr('متوسط التكلفة'), avgCost.toStringAsFixed(2), PharmColors.mutedOf(context)),
       ],

@@ -2277,11 +2277,18 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         // خطأ تحت خانة الكود، المحتوى بيزيد عن الارتفاع المتاح بـ29 بكسل
         // (RenderFlex overflow) — وزرار «تأكيد الدفع» بيتقص على الشاشات
         // الأقصر من Pixel 6. دلوقتي الجسم بيتمرر، والزرار دايمًا قابل للوصول.
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+        // (بند ٢ v1.3.2) الشيت: جسم قابل للتمرير + فوتر ثابت تحت.
+        // الزرار كان جوه الجسم، فكان بيتقص على 720×1280 ومابيتوصلش له بالسحب.
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
               Center(
                 child: Container(
                   width: 42,
@@ -2502,74 +2509,86 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
               ],
             ),
-            const SizedBox(height: 16),
-            PrimaryButton(
-              key: const ValueKey('pay-confirm'),
-              label: tr('تأكيد الدفع'),
-              icon: Icons.check_rounded,
-              onPressed: () {
-                final total = _totals.total;
-                final parts = _partsFor(total);
-                final credit = parts['credit'] ?? 0;
-                if (credit > 0 && _customer == null) {
-                  setState(() => _payError =
-                      tr('الجزء الآجل محتاج عميل — اختار عميل أو اكمل المبلغ.'));
-                  return;
-                }
-                // المدفوع لازم يغطي الإجمالي: الناقص يا إما آجل على عميل،
-                // يا إما الفاتورة ماتتمّش (مفيش فاتورة بمدفوع أقل من الإجمالي).
-                if (_overCreditLimit && !_creditOverrideOk) {
-                  setState(() => _payError = tr(
-                      'الفاتورة عدّت حد الائتمان للعميل — محتاج موافقة مدير للتجاوز.'));
-                  return;
-                }
-                final missing = CashMath.shortfall(total: total, parts: parts);
-                if (missing > 0) {
-                  setState(() => _payError = trf(
-                      'المدفوع أقل من الإجمالي بـ {amount} ج.م — اكمل المبلغ أو حوّل الباقي آجل على عميل.',
-                      {'amount': bidiLtr(missing.toStringAsFixed(2))}));
-                  return;
-                }
-                setState(() => _payError = null);
-                final method = _split
-                    ? (credit > 0
-                        ? 'split'
-                        : parts.entries
-                            .where((e) => e.value > 0)
-                            .map((e) => e.key)
-                            .toList()
-                            .length > 1
-                            ? 'split'
-                            : parts.entries.firstWhere((e) => e.value > 0).key)
-                    : _method;
-                Navigator.pop(
-                  context,
-                  _CheckoutResult(
-                    method: method,
-                    paid: _split
-                        ? _paidActualFor(total)
-                        : (_method == 'credit' ? 0 : _paidValue),
-                    total: total,
-                    customerId: _customerId,
-                    // (بند ٧ v1.3.0) كود غير صالح كان بيتبعت مع الدفع فيرفضه
-                    // السيرفر وتقف الفاتورة. بنبعت الكود بس لو اتطبق فعلًا؛
-                    // غير كده الفاتورة تتم من غيره والمستخدم يشيله.
-                    couponCode: _couponError == null && _couponDiscount > 0
-                        ? _coupon.text.trim()
-                        : '',
-                    loyaltyPoints: _pointsToUse,
-                    paidParts: _split || _method == 'credit' ? parts : null,
-                    totals: _totals,
-                    creditOverride: _overCreditLimit && _creditOverrideOk,
-                    creditOverrideBy: _creditOverrideBy,
-                    approvalPin: _approvalPin,
-                    approvalPassword: _approvalPassword,
-                  ),
-                );
-              },
+                  ],
+                ),
+              ),
             ),
-            ],
-          ),
+            Container(
+              padding: const EdgeInsets.only(top: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: PharmColors.lineOf(context))),
+              ),
+              child: SafeArea(
+                top: false,
+                child:                   PrimaryButton(
+                    key: const ValueKey('pay-confirm'),
+                    label: tr('تأكيد الدفع'),
+                    icon: Icons.check_rounded,
+                    onPressed: () {
+                      final total = _totals.total;
+                      final parts = _partsFor(total);
+                      final credit = parts['credit'] ?? 0;
+                      if (credit > 0 && _customer == null) {
+                        setState(() => _payError =
+                            tr('الجزء الآجل محتاج عميل — اختار عميل أو اكمل المبلغ.'));
+                        return;
+                      }
+                      // المدفوع لازم يغطي الإجمالي: الناقص يا إما آجل على عميل،
+                      // يا إما الفاتورة ماتتمّش (مفيش فاتورة بمدفوع أقل من الإجمالي).
+                      if (_overCreditLimit && !_creditOverrideOk) {
+                        setState(() => _payError = tr(
+                            'الفاتورة عدّت حد الائتمان للعميل — محتاج موافقة مدير للتجاوز.'));
+                        return;
+                      }
+                      final missing = CashMath.shortfall(total: total, parts: parts);
+                      if (missing > 0) {
+                        setState(() => _payError = trf(
+                            'المدفوع أقل من الإجمالي بـ {amount} ج.م — اكمل المبلغ أو حوّل الباقي آجل على عميل.',
+                            {'amount': bidiLtr(missing.toStringAsFixed(2))}));
+                        return;
+                      }
+                      setState(() => _payError = null);
+                      final method = _split
+                          ? (credit > 0
+                              ? 'split'
+                              : parts.entries
+                                  .where((e) => e.value > 0)
+                                  .map((e) => e.key)
+                                  .toList()
+                                  .length > 1
+                                  ? 'split'
+                                  : parts.entries.firstWhere((e) => e.value > 0).key)
+                          : _method;
+                      Navigator.pop(
+                        context,
+                        _CheckoutResult(
+                          method: method,
+                          paid: _split
+                              ? _paidActualFor(total)
+                              : (_method == 'credit' ? 0 : _paidValue),
+                          total: total,
+                          customerId: _customerId,
+                          // (بند ٧ v1.3.0) كود غير صالح كان بيتبعت مع الدفع فيرفضه
+                          // السيرفر وتقف الفاتورة. بنبعت الكود بس لو اتطبق فعلًا؛
+                          // غير كده الفاتورة تتم من غيره والمستخدم يشيله.
+                          couponCode: _couponError == null && _couponDiscount > 0
+                              ? _coupon.text.trim()
+                              : '',
+                          loyaltyPoints: _pointsToUse,
+                          paidParts: _split || _method == 'credit' ? parts : null,
+                          totals: _totals,
+                          creditOverride: _overCreditLimit && _creditOverrideOk,
+                          creditOverrideBy: _creditOverrideBy,
+                          approvalPin: _approvalPin,
+                          approvalPassword: _approvalPassword,
+                        ),
+                      );
+                    },
+                  ),
+              ),
+            ),
+          ],
         ),
       ),
     );

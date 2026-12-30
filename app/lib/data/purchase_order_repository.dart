@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
@@ -7,6 +8,7 @@ import 'auto_sync.dart';
 import 'local_db.dart';
 import 'server_identity.dart';
 import 'sync_engine.dart';
+import '../app/i18n.dart';
 
 double _num(Object? v) {
   if (v == null || v == '') return 0;
@@ -211,6 +213,27 @@ class PurchaseOrderRepository {
         }
       }
     });
+  }
+
+  /// (بند ٣/٥ v1.3.2) استلام أمر شراء من التطبيق.
+  ///
+  /// المخزون والمستحق بيتحسبوا على السيرفر (نفس مسار الويندوز بالظبط)، وبعد
+  /// النجاح بنحدّث حالة الأمر في الكاش ونسحب الكتالوج عشان الكميات تبان
+  /// فورًا. الأمر اللي لسه ما اتزامنش مينفعش يتستلم — بنقول للمستخدم يستنى.
+  Future<void> receive(PurchaseOrderRow order) async {
+    final serverId = order.serverId ?? 0;
+    if (serverId == 0) {
+      throw StateError(tr('الأمر لسه ما اتزامنش مع السيرفر — استنى المزامنة وجرّب تاني.'));
+    }
+    final client = await _client();
+    await client.raw('POST', '/api/purchase-orders/$serverId/receive');
+    final database = await _database();
+    if (database != null) {
+      await database.update('purchase_orders', {'status': 'received'},
+          where: 'id = ?', whereArgs: [order.id]);
+    }
+    // الاستلام بيغيّر المخزون واللوحة على السيرفر — نسحب الكتالوج فورًا.
+    unawaited(AutoSync.instance.pullSoon(gap: Duration.zero));
   }
 
   /// سطور أمر شراء من الكاش المحلي.

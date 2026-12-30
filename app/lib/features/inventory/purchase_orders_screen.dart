@@ -196,9 +196,16 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
       isScrollControlled: true,
       // (bnd 5 v1.2.7) the sheet was cut at the bottom with many lines:
       // now scrollable, inside SafeArea, with extra bottom padding.
+      // (بند ٣/٥ v1.3.2) الجسم بيتتمرر والزرار في فوتر ثابت تحت: على 1440×900
+      // وعلى موبايل 720×1280 الزرار مكانش بيوصل له بالسحب، وأصلاً مكانش فيه
+      // زرار استلام في تفاصيل الأمر.
       builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+        Flexible(
+          child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,6 +249,54 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
             ),
           ],
         ),
+        ),
+        ),
+        if (order.status != 'received' && order.status != 'cancelled')
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: PharmColors.lineOf(context))),
+            ),
+            child: PrimaryButton(
+              key: const ValueKey('po-receive'),
+              label: tr('استلام'),
+              icon: Icons.inventory_2_outlined,
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (dctx) => AlertDialog(
+                    title: Text(tr('استلام أمر الشراء')),
+                    content: Text(tr(
+                        'الكميات هتدخل المخزون، ومستحق المورد هيزيد بقيمة الأمر. العملية مابتترجعش.')),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(dctx, false),
+                          child: Text(tr('إلغاء'))),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(dctx, true),
+                          child: Text(tr('استلام'))),
+                    ],
+                  ),
+                );
+                if (ok != true) return;
+                try {
+                  await _repo.receive(order);
+                  if (!mounted) return;
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(tr('اتستلم — المخزون اتحدّث'))));
+                  await _load();
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', ''))));
+                }
+              },
+            ),
+          ),
+        ],
         ),
       ),
     );

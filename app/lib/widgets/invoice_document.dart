@@ -26,7 +26,10 @@ Future<void> showInvoiceDocument(
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      scrollable: true,
+      // (بند ٩ v1.3.2) scrollable هنا + SingleChildScrollView جوه المحتوى كانوا
+      // تمرير متداخل: زر «مرتجع» بيبان مقصوص من أول فتح ومابيتوصلش له بالسحب.
+      // التمرير بقى في مكان واحد بس (جوه المحتوى).
+      scrollable: false,
       title: Row(
         children: [
           Icon(data.isReturn ? Icons.assignment_return_rounded : Icons.receipt_long_rounded,

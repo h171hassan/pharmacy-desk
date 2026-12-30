@@ -974,6 +974,11 @@ function profitMinRoleOf(st) {
 }
 __name(profitMinRoleOf, "profitMinRoleOf");
 async function profitAllowed(env, user) {
+  // (قرار حسن ٣٠ ديسمبر ٢٠٢٦) المدير بيشوف كل حاجة زي المالك بالظبط — مفيش
+  // عنصر مخفي عنه ولا صفر مزيف. الكاشير والصيدلي زي ما هم (الإعداد
+  // see_profit_min_role بيتطبّق عليهم زي الأول).
+  const role = String(user && user.role || "");
+  if (role === "owner" || role === "manager") return true;
   const st = await getSettings(env).catch(() => ({}));
   return can(user, profitMinRoleOf(st));
 }
@@ -3914,7 +3919,7 @@ async function _handlerFetch(req, env) {
       if (dash) {
         const stP = Object.fromEntries(RR(0).map((r) => [r.key, r.value]));
         const minP = ["cashier", "pharmacist", "manager", "owner"].includes(stP.see_profit_min_role) ? stP.see_profit_min_role : "owner";
-        if (!can(user, minP)) {
+        if (!(await profitAllowed(env, user))) {
           dash.profit = null;
           dash.profit_hidden = true;
           // (بند ٣ v1.2.6) المصروفات كمان: المبيعات − المصروفات = صافي تقريبي،
@@ -3980,13 +3985,15 @@ async function _handlerFetch(req, env) {
       const dash = await dashboard(env);
       const stD = await getSettings(env);
       const minD = ["cashier", "pharmacist", "manager", "owner"].includes(stD.see_profit_min_role) ? stD.see_profit_min_role : "owner";
-      if (!can(user, minD)) {
+      // (قرار حسن ٣٠ ديسمبر ٢٠٢٦) المدير زي المالك: بيشوف الربح وقيمة المخزون.
+      const __moneyOK = await profitAllowed(env, user);
+      if (!__moneyOK) {
         dash.profit = null;
         dash.profit_hidden = true;
       }
       // (بند ٧ v1.3.0) قيمة المخزون كانت مخفية عن الكاشير بس؛ أي دور تحت
       // see_profit_min_role كان بيشوفها فيقدر يستنتج حجم الشغل. نفس القاعدة.
-      if (!can(user, minD)) {
+      if (!__moneyOK) {
         dash.stock = { batches: dash.stock.batches, value: null };
       }
       return json2({ ok: true, dashboard: dash });
@@ -4010,9 +4017,8 @@ async function _handlerFetch(req, env) {
         // والمالك اللي الإعداد بيسمح له كان بياخد 403 من هنا بالرغم إن
         // `/api/reports` بيرجّعله المصروفات. الاتنين بقوا نفس القاعدة.
         if (table === "expenses") {
-          const stX = await getSettings(env);
-          const minX = ["cashier", "pharmacist", "manager", "owner"].includes(stX.see_profit_min_role) ? stX.see_profit_min_role : "owner";
-          if (!can(user, minX)) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+          // (قرار حسن ٣٠ ديسمبر ٢٠٢٦) المدير بيشوف المصروفات زي المالك.
+          if (!(await profitAllowed(env, user))) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
         }
         if (["batches", "chronic_meds"].includes(table) && !can(user, "pharmacist")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
         let sql = `SELECT * FROM ${table}`;
@@ -4176,9 +4182,7 @@ async function _handlerFetch(req, env) {
         if (table === "expenses") {
           // (بند ٦ v1.3.1) «يضيف وما يشوفش» مرفوض: نفس دور الرؤية المطلوب في
           // GET /api/expenses هو المطلوب للإضافة.
-          const stW = await getSettings(env);
-          const minW = ["cashier", "pharmacist", "manager", "owner"].includes(stW.see_profit_min_role) ? stW.see_profit_min_role : "owner";
-          if (!can(user, minW)) return err("\u0645\u0641\u064a\u0634 \u0635\u0644\u0627\u062d\u064a\u0629 \u0644\u062a\u0633\u062c\u064a\u0644 \u0645\u0635\u0631\u0648\u0641 \u2014 \u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0623\u0639\u0644\u0649. \u0627\u0637\u0644\u0628 \u0645\u0646 \u0627\u0644\u0645\u0627\u0644\u0643 \u064a\u0639\u0645\u0644\u0647.", 403);
+          if (!(await profitAllowed(env, user))) return err("\u0645\u0641\u064a\u0634 \u0635\u0644\u0627\u062d\u064a\u0629 \u0644\u062a\u0633\u062c\u064a\u0644 \u0645\u0635\u0631\u0648\u0641 \u2014 \u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0623\u0639\u0644\u0649. \u0627\u0637\u0644\u0628 \u0645\u0646 \u0627\u0644\u0645\u0627\u0644\u0643 \u064a\u0639\u0645\u0644\u0647.", 403);
         }
         if (table === "expenses" && !(num(b.amount) > 0)) {
           return err("\u0645\u0628\u0644\u063a \u0627\u0644\u0645\u0635\u0631\u0648\u0641 \u0644\u0627\u0632\u0645 \u064a\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", 400);
@@ -4201,6 +4205,9 @@ async function _handlerFetch(req, env) {
           if (expUuid) await run(env, `UPDATE expenses SET client_uuid=? WHERE id=?`, expUuid, r.meta.last_row_id).catch(() => {});
           const sh = await one(env, `SELECT id FROM shifts WHERE user_id=? AND status='open'`, user.id);
           await run(env, `UPDATE expenses SET created_by=?,shift_id=? WHERE id=?`, user.id, sh?.id || null, r.meta.last_row_id);
+          // (بند ٩ v1.3.2) المصروف كان بيتسجل من غير branch_id، فمصروفات الفرع في
+          // `/api/branches/central` كانت بتطلع 0.00 رغم إن المصروف موجود.
+          await run(env, `UPDATE expenses SET branch_id=? WHERE id=? AND branch_id IS NULL`, user.branch_id || 1, r.meta.last_row_id).catch(() => {});
           await journalExpense(env, user, { id: r.meta.last_row_id, category: b.category, amount: b.amount, method: b.method, branch_id: b.branch_id || user.branch_id });
           await bustDash(env, b.branch_id || user.branch_id);
         }
@@ -4755,7 +4762,7 @@ async function _handlerFetch(req, env) {
       // (see_profit_min_role، الافتراضي owner) بتتطبّق على التقارير كمان.
       const __stP = await getSettings(env).catch(() => ({}));
       const __minP = ["cashier","pharmacist","manager","owner"].includes(__stP.see_profit_min_role) ? __stP.see_profit_min_role : "owner";
-      const __hideProfit = !can(user, __minP);
+      const __hideProfit = !(await profitAllowed(env, user));
       const from = url.searchParams.get("from") || "2000-01-01", to = url.searchParams.get("to") || "2999-12-31";
       const brRaw = String(url.searchParams.get("branch_id") || "").trim();
       const brId = /^\d+$/.test(brRaw) ? +brRaw : null;
@@ -4768,7 +4775,7 @@ async function _handlerFetch(req, env) {
         profit: __hideProfit ? null : await one(env, `SELECT COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) p,COALESCE(SUM(si.cost_strip*(si.qty_strips-si.returned_qty)),0) cogs FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb}`, from, to, ...sbp),
         profit_note: PROFIT_NOTE,
         profit_basis: "sales_after_line_discounts",
-        profit_hidden: !can(user, (["cashier", "pharmacist", "manager", "owner"].includes((await getSettings(env)).see_profit_min_role) ? (await getSettings(env)).see_profit_min_role : "owner")),
+        profit_hidden: __hideProfit,
         profit_ledger: __hideProfit ? null : await (async () => {
           const jb = brId ? " AND COALESCE(e.branch_id,1)=?" : "";
           const jp = brId ? [brId] : [];
@@ -5328,7 +5335,7 @@ async function _handlerFetch(req, env) {
     (SELECT COALESCE(SUM(total),0) FROM sales WHERE branch_id=br.id AND date(created_at)=date('now') AND status IN('completed','partial_return')) sales_today,
     (SELECT COALESCE(SUM(total),0) FROM sales WHERE branch_id=br.id AND created_at>=date('now','-${days - 1} days') AND status IN('completed','partial_return')) sales_period,
     (SELECT COUNT(*) FROM sales WHERE branch_id=br.id AND created_at>=date('now','-${days - 1} days') AND status IN('completed','partial_return')) invoices_period,
-    (SELECT COALESCE(SUM(amount),0) FROM expenses WHERE branch_id=br.id AND created_at>=date('now','-${days - 1} days')) expenses_period,
+    (SELECT COALESCE(SUM(amount),0) FROM expenses WHERE COALESCE(branch_id,1)=br.id AND created_at>=date('now','-${days - 1} days')) expenses_period,
     (SELECT COUNT(*) FROM shifts WHERE branch_id=br.id AND status='open') open_shifts,
     (SELECT COUNT(*) FROM online_orders WHERE branch_id=br.id AND status IN('new','confirmed','preparing','out_for_delivery')) open_orders
     FROM branches br LEFT JOIN users u ON u.id=br.manager_id ORDER BY br.id`);
@@ -5336,7 +5343,7 @@ async function _handlerFetch(req, env) {
       // نفس قاعدة see_profit_min_role بدل ما تكون متاحة لأي «مدير».
       const stC = await getSettings(env);
       const minC = ["cashier", "pharmacist", "manager", "owner"].includes(stC.see_profit_min_role) ? stC.see_profit_min_role : "owner";
-      const maskedC = !can(user, minC);
+      const maskedC = !(await profitAllowed(env, user));
       const safeRows = maskedC
         ? rows.map((r) => Object.assign({}, r, { stock_value: null, sales_period: null, expenses_period: null }))
         : rows;
@@ -5442,6 +5449,8 @@ async function _handlerFetch(req, env) {
     if (path === "/api/accounting/entries") {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
       if (req.method === "GET") {
+      // (بند ٦ v1.3.2) نفس سياسة الخصوصية: أي مسار فيه أرقام مصروفات/أرباح/ميزان بيمر على see_profit_min_role — المدير كان بيشوف الميزان كامل من هنا.
+      if (!(await profitAllowed(env, user))) return err("\u0645\u0634 \u0645\u0633\u0645\u0648\u062D \u0644\u0643 \u062A\u0634\u0648\u0641 \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062A \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062D", 403);
         const from = url.searchParams.get("from") || "2000-01-01", to = url.searchParams.get("to") || "2999-12-31";
         const es = await all(env, `SELECT e.*,u.name user_name,br.name branch_name FROM journal_entries e LEFT JOIN users u ON u.id=e.created_by LEFT JOIN branches br ON br.id=e.branch_id WHERE e.entry_date BETWEEN ? AND ? ORDER BY e.id DESC LIMIT 500`, from, to);
         if (es.length) {
@@ -5477,6 +5486,8 @@ async function _handlerFetch(req, env) {
     }
     if (path === "/api/accounting") {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+      // (بند ٦ v1.3.2) نفس سياسة الخصوصية: أي مسار فيه أرقام مصروفات/أرباح/ميزان بيمر على see_profit_min_role — المدير كان بيشوف الميزان كامل من هنا.
+      if (!(await profitAllowed(env, user))) return err("\u0645\u0634 \u0645\u0633\u0645\u0648\u062D \u0644\u0643 \u062A\u0634\u0648\u0641 \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062A \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062D", 403);
       const from = url.searchParams.get("from") || "2000-01-01", to = url.searchParams.get("to") || "2999-12-31";
       return json2({
         ok: true,
@@ -5498,6 +5509,8 @@ async function _handlerFetch(req, env) {
     const jem = path.match(/^\/api\/accounting\/entries\/(\d+)$/);
     if (jem) {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+      // (بند ٦ v1.3.2) نفس سياسة الخصوصية: أي مسار فيه أرقام مصروفات/أرباح/ميزان بيمر على see_profit_min_role — المدير كان بيشوف الميزان كامل من هنا.
+      if (!(await profitAllowed(env, user))) return err("\u0645\u0634 \u0645\u0633\u0645\u0648\u062D \u0644\u0643 \u062A\u0634\u0648\u0641 \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062A \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062D", 403);
       const e = await one(env, `SELECT * FROM journal_entries WHERE id=?`, jem[1]);
       if (!e) return err("\u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F", 404);
       e.lines = await all(env, `SELECT l.*,a.name account_name FROM journal_lines l LEFT JOIN accounts a ON a.code=l.account_code WHERE l.entry_id=?`, e.id);
@@ -5628,6 +5641,8 @@ async function _handlerFetch(req, env) {
     }
     if (path === "/api/accounting/opening") {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+      // (بند ٦ v1.3.2) نفس سياسة الخصوصية: أي مسار فيه أرقام مصروفات/أرباح/ميزان بيمر على see_profit_min_role — المدير كان بيشوف الميزان كامل من هنا.
+      if (!(await profitAllowed(env, user))) return err("\u0645\u0634 \u0645\u0633\u0645\u0648\u062D \u0644\u0643 \u062A\u0634\u0648\u0641 \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062A \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062D", 403);
       const postedRow = await one(env, `SELECT id,code,entry_date,created_at FROM journal_entries WHERE source='opening' AND COALESCE(ref,'') NOT LIKE 'batch:%' ORDER BY id DESC LIMIT 1`).catch(() => null);
       if (req.method === "GET") {
         const asOf = String(url.searchParams.get("as_of") || todayStr()).slice(0, 10);
@@ -5732,13 +5747,15 @@ async function _handlerFetch(req, env) {
       const netProfit = r2c(totalRevenue - totalExpense);
       // (بند ٢ v1.2.7) المدير بياخد الإيراد بس: المصروفات وصافي الربح للمالك،
       // وإلا كان بيستنتج الربح من total_expense و net_profit.
-      if (!can(user, "owner")) {
+      if (!(await profitAllowed(env, user))) {
         return json2({ ok: true, from, to, branch_id: bid ? +bid : null, revenues: revRows, total_revenue: totalRevenue, expenses: null, total_expense: null, net_profit: null, net: null, profit: null, accounts: rows.filter((r) => r.type === "revenue") });
       }
       return json2({ ok: true, from, to, branch_id: bid ? +bid : null, revenues: revRows, total_revenue: totalRevenue, expenses: expRows, total_expense: totalExpense, net_profit: netProfit, net: netProfit, profit: netProfit, accounts: rows });
     }
     if (path === "/api/accounting/balance-sheet") {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+      // (بند ٦ v1.3.2) نفس سياسة الخصوصية: أي مسار فيه أرقام مصروفات/أرباح/ميزان بيمر على see_profit_min_role — المدير كان بيشوف الميزان كامل من هنا.
+      if (!(await profitAllowed(env, user))) return err("\u0645\u0634 \u0645\u0633\u0645\u0648\u062D \u0644\u0643 \u062A\u0634\u0648\u0641 \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062A \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062D", 403);
       const asOf = url.searchParams.get("as_of") || todayStr();
       const rows = await all(env, `SELECT a.code,a.name,a.type,ROUND(SUM(l.debit),2) debit,ROUND(SUM(l.credit),2) credit FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id JOIN accounts a ON a.code=l.account_code WHERE e.entry_date<=? GROUP BY a.code ORDER BY a.code`, asOf);
       const bal = /* @__PURE__ */ __name2((r) => r.type === "asset" ? num(r.debit) - num(r.credit) : num(r.credit) - num(r.debit), "bal");
