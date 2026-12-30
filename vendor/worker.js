@@ -1460,7 +1460,11 @@ async function postStockLedger(env, user, o) {
   const pm = await one(env, `SELECT COUNT(*) n FROM stock_movements WHERE product_id=? AND COALESCE(batch_id,0)<>?`, o.productId, o.batchId).catch(() => null);
   // أول استلام لصنف بيتسجل رصيد افتتاحي (3010) — لكن لو الاستلام من مورد
   // محدد فهو شراء بدين (2010)، وإلا الدفتر مش هيطابق أرصدة الموردين.
-  const first = num(pb && pb.n) === 0 && num(pm && pm.n) === 0 && !o.supplierId;
+  // (بند ٨ v1.2.9) قرار حسن: أول إضافة لأي صنف = رصيد افتتاحي حتى لو اتحدد
+  // مورد. المخزون الافتتاحي مش دين على الصيدلية، واللي بيخلق المستحق هو أمر
+  // شراء مستلم بس (مسار /api/purchase-orders/:id/receive بيحدّث رصيد المورد
+  // بنفسه، فمش بيتأثر بالتعديل ده).
+  const first = num(pb && pb.n) === 0 && num(pm && pm.n) === 0;
   const name = String(o.name || "").slice(0, 120);
   const ref = "batch:" + o.batchId;
   if (first) {

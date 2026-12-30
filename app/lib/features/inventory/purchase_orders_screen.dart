@@ -356,9 +356,12 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           children: [
             const SizedBox(height: 4),
+            // (بند ٨ v1.2.9) العنوان العائم كان بيلبس على إطار الحقل، فبقى
+            // عنوان صغير فوق الحقل زي باقي الشاشات.
+            Align(alignment: AlignmentDirectional.centerStart, child: _fieldLabel(tr('المورد'))),
             DropdownButtonFormField<Supplier>(
               initialValue: _supplier,
-              decoration: InputDecoration(labelText: tr('المورد')),
+              decoration: const InputDecoration(),
               items: [
                 for (final s in widget.suppliers)
                   DropdownMenuItem(value: s, child: Text(s.name)),
@@ -370,7 +373,7 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
               key: const ValueKey('po-search'),
               controller: _search,
               decoration: InputDecoration(
-                labelText: tr('ابحث عن صنف (اسم / باركود / مادة فعالة)'),
+                hintText: tr('ابحث عن صنف (اسم / باركود / مادة فعالة)'),
                 prefixIcon: const Icon(Icons.search_rounded),
               ),
               onChanged: (_) => setState(() {}),
@@ -400,7 +403,7 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
             const SizedBox(height: 12),
             TextField(
               controller: _note,
-              decoration: InputDecoration(labelText: tr('ملاحظة (اختياري)')),
+              decoration: InputDecoration(hintText: tr('ملاحظة (اختياري)')),
             ),
               ],
             ),
@@ -506,6 +509,23 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
     if (leave == true && mounted) Navigator.of(context).pop(false);
   }
 
+  /// (بند ٨ v1.2.9) عنوان صغير فوق الحقل — بديل الـlabelText العائم اللي كان
+  /// بيلبس على إطار الحقل في الشاشة دي.
+  Widget _fieldLabel(String text) => Padding(
+        padding: const EdgeInsetsDirectional.only(start: 2, bottom: 4),
+        child: Text(text,
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: PharmColors.mutedOf(context))),
+      );
+
+  Widget _labeledField(String label, Widget field) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [_fieldLabel(label), field],
+      );
+
   Widget _lineTile(int index) {
     final line = _lines[index];
     return Card(
@@ -528,31 +548,34 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
             Row(
               children: [
                 Expanded(
-                  child: TextFormField(
-                    key: ValueKey('po-qty-$index'),
-                    initialValue: line.qtyBoxes.toStringAsFixed(0),
-                    decoration: InputDecoration(labelText: tr('علب')),
-                    keyboardType: TextInputType.number,
-                    onChanged: (v) => _update(index, qty: double.tryParse(v) ?? 0),
-                  ),
+                  child: _labeledField(tr('علب'),
+                      TextFormField(
+                        key: ValueKey('po-qty-$index'),
+                        initialValue: line.qtyBoxes.toStringAsFixed(0),
+                        decoration: const InputDecoration(),
+                        keyboardType: TextInputType.number,
+                        onChanged: (v) => _update(index, qty: double.tryParse(v) ?? 0),
+                      )),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: TextFormField(
-                    initialValue: line.bonusBoxes.toStringAsFixed(0),
-                    decoration: InputDecoration(labelText: tr('بونص')),
-                    keyboardType: TextInputType.number,
-                    onChanged: (v) => _update(index, bonus: double.tryParse(v) ?? 0),
-                  ),
+                  child: _labeledField(tr('بونص'),
+                      TextFormField(
+                        initialValue: line.bonusBoxes.toStringAsFixed(0),
+                        decoration: const InputDecoration(),
+                        keyboardType: TextInputType.number,
+                        onChanged: (v) => _update(index, bonus: double.tryParse(v) ?? 0),
+                      )),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: TextFormField(
-                    initialValue: line.costBox.toStringAsFixed(2),
-                    decoration: InputDecoration(labelText: tr('سعر العلبة')),
-                    keyboardType: TextInputType.number,
-                    onChanged: (v) => _update(index, cost: double.tryParse(v) ?? 0),
-                  ),
+                  child: _labeledField(tr('سعر العلبة'),
+                      TextFormField(
+                        initialValue: line.costBox.toStringAsFixed(2),
+                        decoration: const InputDecoration(),
+                        keyboardType: TextInputType.number,
+                        onChanged: (v) => _update(index, cost: double.tryParse(v) ?? 0),
+                      )),
                 ),
               ],
             ),
@@ -560,24 +583,22 @@ class _PurchaseOrderFormState extends State<_PurchaseOrderForm> {
             Row(
               children: [
                 Expanded(
-                  child: TextFormField(
-                    initialValue: line.batchNo,
-                    decoration: InputDecoration(labelText: tr('رقم التشغيلة')),
-                    onChanged: (v) => _update(index, batch: v),
-                  ),
+                  child: _labeledField(tr('رقم التشغيلة'),
+                      TextFormField(
+                        initialValue: line.batchNo,
+                        decoration: const InputDecoration(),
+                        onChanged: (v) => _update(index, batch: v),
+                      )),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: TextFormField(
-                    initialValue: line.expiryDate,
-                    // (بند ٥ v1.2.7) العنوان الطويل كان بيتقص في الحقل الضيّق
-                    // («الصلاحية (YYY…»)، فالصيغة بقت في الـhint مش في العنوان.
-                    decoration: InputDecoration(
-                      labelText: tr('الصلاحية'),
-                      hintText: 'YYYY-MM-DD',
-                    ),
-                    onChanged: (v) => _update(index, expiry: v),
-                  ),
+                  child: _labeledField(tr('الصلاحية'),
+                      TextFormField(
+                        initialValue: line.expiryDate,
+                        // (بند ٥ v1.2.7) صيغة التاريخ في الـhint مش في العنوان.
+                        decoration: const InputDecoration(hintText: 'YYYY-MM-DD'),
+                        onChanged: (v) => _update(index, expiry: v),
+                      )),
                 ),
               ],
             ),

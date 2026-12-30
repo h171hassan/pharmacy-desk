@@ -118,7 +118,8 @@ if [ "${1:-full}" = "shots" ]; then
     "v126_ui_test|واجهة v1.2.6" \
     "v124_pos_receipt_test|إيصال الكاشير" \
     "v126_diagnostics_test|تشخيص المزامنة" \
-    "v128_discovery_test|اكتشاف السيرفر (بند ٧)"; do
+    "v128_discovery_test|اكتشاف السيرفر (بند ٧)" \
+    "purchase_order_flow_test|أمر شراء ٤ علب (بند ٨: العناوين)"; do
     file="${t%%|*}"
     label="${t##*|}"
     if [ -n "$ONLY" ] && ! echo ",$ONLY," | grep -q ",${file%%_test},"; then
