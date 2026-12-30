@@ -2557,7 +2557,7 @@ const Map<String, String> kEnglishStrings = {
   'مفيش رد من /api/batches': 'No response from /api/batches',
   'مرتجعة بالكامل': 'Fully returned',
   'الصلاحية': 'Expiry',
-'مبيعات آخر 7 أيام': 'Sales for the last 7 days',
+  'مبيعات آخر 7 أيام': 'Sales for the last 7 days',
   'مفيش مبيعات في آخر 7 أيام': 'No sales in the last 7 days',
   'آخر 7 أيام': 'Last 7 days',
   'استلام أمر الشراء': 'Receive purchase order',
