@@ -6,6 +6,7 @@ import 'api_client.dart';
 import 'local_db.dart';
 import 'return_math.dart';
 import 'storage.dart';
+import 'sync_engine.dart';
 import '../app/i18n.dart';
 
 
@@ -391,6 +392,29 @@ class ReturnRepository {
 
       return ReturnResult(returnId: returnId, total: plan.total, strips: plan.strips);
     });
+
+    // (بند ٣ v1.2.8) الإيصال الفوري كان بيطبع «مؤقت #n» لحد المزامنة الجاية
+    // (كل ٣٠ ثانية)، فالعميل يمشي بإيصال برقم مؤقت. لو الشبكة موجودة بنرفع
+    // المرتجع على طول هنا ونرجّع رقم السيرفر في نفس الإيصال. لو الشبكة قطعت
+    // الطابور بيفضل زي ما هو والمزامنة بترفعه بعدين — نفس السلوك القديم.
+    String returnNo = '';
+    try {
+      final api = await ApiClient.fromSettings();
+      await SyncEngine(api: api, db: db).push();
+      final rows = await db.query('returns',
+          columns: ['invoice_no'], where: 'id = ?', whereArgs: [returnId], limit: 1);
+      final stored = rows.isEmpty ? '' : (rows.first['invoice_no'] ?? '').toString();
+      // قبل المزامنة العمود فيه رقم الفاتورة الأصلية — مش رقم مرتجع.
+      if (stored.isNotEmpty && stored != invoice.invoiceNo) returnNo = stored;
+    } catch (_) {
+      // مفيش شبكة أو السيرفر رفض — بنكمل بالإيصال المؤقت زي الأول.
+    }
+    return ReturnResult(
+      returnId: returnId,
+      total: plan.total,
+      strips: plan.strips,
+      returnNo: returnNo,
+    );
   }
 
   /// خريطة product_id → sale_item_id الرسمي.

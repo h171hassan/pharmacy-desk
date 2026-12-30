@@ -935,6 +935,49 @@ async function one(env, sql, ...b) {
   return (r.results || [])[0] || null;
 }
 __name(one, "one");
+// (بند ١ v1.2.8) الكوبون: توحيد التاريخ وفحص الكود في مكان واحد على مستوى
+// الملف. قبل كده كان فيه نسختين: نسخة في مسار البيع بتنادي دالة معرّفة في
+// نطاق تاني (`couponDate`) فكل بيع بكوبون كان بيرمي ReferenceError ويرجع 500،
+// ونسخة تانية في المعاينة. دلوقتي الاتنين بيستخدموا نفس القواعد والرسائل.
+function couponDateOf(v) {
+  if (!v) return "";
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return "";
+}
+__name(couponDateOf, "couponDateOf");
+async function couponCheck(env, codeStr, subtotal) {
+  if (!codeStr) return { disc: 0 };
+  const cp = await one(env, `SELECT * FROM coupons WHERE upper(code)=upper(?) AND active=1`, codeStr);
+  if (!cp) return { error: "كود الخصم غير صحيح" };
+  const minT = Number(cp.min_total || 0);
+  if (minT > 0 && subtotal < minT) return { error: "الحد الأدنى للكود " + minT.toFixed(2) + " ج.م" };
+  if (cp.max_uses && cp.used_count >= cp.max_uses) return { error: "انتهت استخدامات الكود" };
+  const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const startDate = couponDateOf(cp.starts_at);
+  if (startDate && startDate > today) return { error: "الكود لسه ما بدأش" };
+  const expDate = couponDateOf(cp.expires_at);
+  if (expDate && expDate < today) return { error: "انتهت صلاحية الكود" };
+  const disc = cp.discount_amount > 0 ? cp.discount_amount : subtotal * (Number(cp.discount_percent) || 0) / 100;
+  return { disc, coupon: cp };
+}
+__name(couponCheck, "couponCheck");
+// (بند ٥ v1.2.8) كل سطح فيه أرقام مصروفات أو ربح (دفتر النقدية، دفتر الحسابات،
+// فحص المحاسبة، سجل التدقيق) بيمر على نفس قاعدة see_profit_min_role بدل ما
+// كل واحد يفتح للمدير من بابه.
+function profitMinRoleOf(st) {
+  const r = st && st.see_profit_min_role;
+  return ["cashier", "pharmacist", "manager", "owner"].includes(r) ? r : "owner";
+}
+__name(profitMinRoleOf, "profitMinRoleOf");
+async function profitAllowed(env, user) {
+  const st = await getSettings(env).catch(() => ({}));
+  return can(user, profitMinRoleOf(st));
+}
+__name(profitAllowed, "profitAllowed");
 async function run(env, sql, ...b) {
   const r = await env.DB.prepare(sql).bind(...b).run();
   d1note(env, r.meta);
@@ -2148,8 +2191,13 @@ async function checkout(env, user, b, held = false) {
   }
   let couponDisc = 0;
   if (b.coupon_code && !held) {
-    const cp = await one(env, `SELECT * FROM coupons WHERE upper(code)=upper(?) AND active=1`, b.coupon_code);
-    if (cp && subtotal >= cp.min_total && (!cp.max_uses || cp.used_count < cp.max_uses) && (!couponDate(cp.expires_at) || couponDate(cp.expires_at) >= (/* @__PURE__ */ new Date()).toISOString().slice(0, 10))) couponDisc = cp.discount_amount > 0 ? cp.discount_amount : subtotal * cp.discount_percent / 100;
+    // (بند ١ v1.2.8) الكود ده كان بيعيد كتابة فحص الكوبون وبينادي
+    // `couponDate` اللي معرّفة في نطاق تاني — فكل بيع بكوبون كان بيرمي
+    // ReferenceError ويرجع 500 والبيع ما يتمّش. دلوقتي بنستخدم نفس
+    // `couponCalc` بتاعة المعاينة: نفس قواعد التاريخ ونفس الرسائل العربية.
+    const cq = await couponCheck(env, b.coupon_code, subtotal);
+    if (cq.error) return err(cq.error, 400);
+    couponDisc = cq.disc || 0;
   }
   let loyaltyDisc = 0, loyaltyUsed = 0;
   if (b.loyalty_points && b.customer_id && !held) {
@@ -3321,28 +3369,8 @@ async function _handlerFetch(req, env) {
     // فلو التاريخ متخزّن `31/12/2026` أو `2026-12-31T00:00:00Z` المقارنة
     // النصية تطلع غلط والكوبون المنتهي يفضل شغال. بنوحّد التاريخ لـYYYY-MM-DD
     // الأول وبعدين نقارن.
-    const couponDate = /* @__PURE__ */ __name((v) => {
-      if (!v) return "";
-      const s = String(v).trim();
-      let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-      if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
-      m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-      if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-      return "";
-    }, "couponDate");
-    const couponCalc = /* @__PURE__ */ __name(async (codeStr, subtotal) => {
-      if (!codeStr) return { disc: 0 };
-      const cp = await one(env, `SELECT * FROM coupons WHERE upper(code)=upper(?) AND active=1`, codeStr);
-      if (!cp) return { error: "\u0643\u0648\u062F \u0627\u0644\u062E\u0635\u0645 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D" };
-      const minT = Number(cp.min_total || 0);
-      if (minT > 0 && subtotal < minT) return { error: "\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0643\u0648\u062F " + minT.toFixed(2) + " \u062C.\u0645" };
-      if (cp.max_uses && cp.used_count >= cp.max_uses) return { error: "\u0627\u0646\u062A\u0647\u062A \u0627\u0633\u062A\u062E\u062F\u0627\u0645\u0627\u062A \u0627\u0644\u0643\u0648\u062F" };
-      const startDate = couponDate(cp.starts_at);
-      if (startDate && startDate > (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) return { error: "\u0627\u0644\u0643\u0648\u062f \u0644\u0633\u0647 \u0645\u0627 \u0628\u062f\u0623\u0634" };
-      const expDate = couponDate(cp.expires_at);
-      if (expDate && expDate < (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)) return { error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0643\u0648\u062F" };
-      return { disc: cp.discount_amount > 0 ? cp.discount_amount : subtotal * cp.discount_percent / 100, coupon: cp };
-    }, "couponCalc");
+    const couponDate = /* @__PURE__ */ __name((v) => couponDateOf(v), "couponDate");
+    const couponCalc = /* @__PURE__ */ __name((codeStr, subtotal) => couponCheck(env, codeStr, subtotal), "couponCalc");
     async function createOnlineOrder(b2, source = "store", rxId = null) {
       if (!b2.items?.length) return err("\u0627\u0644\u0633\u0644\u0629 \u0641\u0627\u0631\u063A\u0629");
       if (!b2.customer_name || !b2.phone) return err("\u0627\u0644\u0627\u0633\u0645 \u0648\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062A\u0641 \u0645\u0637\u0644\u0648\u0628\u0627\u0646");
@@ -5429,6 +5457,8 @@ async function _handlerFetch(req, env) {
     }
     if (path === "/api/accounting/check") {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+      // (بند ٥ v1.2.8) فحص المحاسبة بيكشف عدد المصروفات غير المرحّلة — نفس القاعدة.
+      if (!(await profitAllowed(env, user))) return err("\u0645\u0634 \u0645\u0633\u0645\u0648\u062d \u0644\u0643 \u062a\u0634\u0648\u0641 \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d", 403);
       const unbalanced = await all(env, `SELECT e.id,e.code,e.source,e.ref,ROUND(SUM(l.debit)-SUM(l.credit),2) diff FROM journal_entries e JOIN journal_lines l ON l.entry_id=e.id GROUP BY e.id HAVING ABS(diff)>0.02 LIMIT 50`).catch(() => []);
       const unknown = await all(env, `SELECT DISTINCT l.account_code code FROM journal_lines l LEFT JOIN accounts a ON a.code=l.account_code WHERE a.code IS NULL LIMIT 50`).catch(() => []);
       const gap = /* @__PURE__ */ __name2(async (q) => (await one(env, q).catch(() => ({ n: 0 })))?.n || 0, "gap");
@@ -5516,6 +5546,8 @@ async function _handlerFetch(req, env) {
     }
     if (path === "/api/accounting/ledger") {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+      // (بند ٥ v1.2.8) دفتر الحسابات فيه حساب المصروفات (5020) — نفس القاعدة.
+      if (!(await profitAllowed(env, user))) return err("\u0645\u0634 \u0645\u0633\u0645\u0648\u062d \u0644\u0643 \u062a\u0634\u0648\u0641 \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d", 403);
       const code2 = url.searchParams.get("account_code") || url.searchParams.get("account") || url.searchParams.get("accountCode") || url.searchParams.get("code");
       const from = url.searchParams.get("from") || "2000-01-01", to = url.searchParams.get("to") || "2999-12-31";
       if (!code2) return err("\u062D\u062F\u062F \u0631\u0642\u0645 \u0627\u0644\u062D\u0633\u0627\u0628");
@@ -5662,6 +5694,8 @@ async function _handlerFetch(req, env) {
     }
     if (path === "/api/accounting/cashbook") {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+      // (بند ٥ v1.2.8) دفتر النقدية فيه حركة المصروفات — نفس قاعدة الربح.
+      if (!(await profitAllowed(env, user))) return err("\u0645\u0634 \u0645\u0633\u0645\u0648\u062d \u0644\u0643 \u062a\u0634\u0648\u0641 \u0627\u0644\u0645\u0635\u0631\u0648\u0641\u0627\u062a \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d", 403);
       const from = url.searchParams.get("from") || "2000-01-01", to = url.searchParams.get("to") || "2999-12-31";
       const rows = await all(env, `SELECT e.id entry_id,e.entry_date,e.source,e.ref,e.description,l.account_code,l.debit,l.credit FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id WHERE l.account_code IN('1010','1020') AND e.entry_date BETWEEN ? AND ? ORDER BY e.entry_date,e.id`, from, to);
       let bal = 0;
@@ -5946,6 +5980,11 @@ async function _handlerFetch(req, env) {
         cond.push("(a.user_name LIKE ? OR a.action LIKE ? OR a.entity LIKE ? OR a.details LIKE ? OR a.entity_id LIKE ?)");
         const l = "%" + q + "%";
         pr.push(l, l, l, l, l);
+      }
+      // (بند ٥ v1.2.8) سجل التدقيق بيكشف مبالغ المصروفات (action/entity).
+      // اللي تحت see_profit_min_role بيشوف السجل من غير سطور المصروفات.
+      if (!(await profitAllowed(env, user))) {
+        cond.push("COALESCE(a.entity,'') <> 'expenses' AND COALESCE(a.action,'') NOT LIKE '%expense%' AND COALESCE(a.action,'') NOT LIKE '%profit%'");
       }
       const where = cond.length ? "WHERE " + cond.join(" AND ") : "";
       const total = await one(env, `SELECT COUNT(*) n FROM audit_log a ${where}`, ...pr).catch(() => ({ n: 0 }));

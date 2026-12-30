@@ -559,6 +559,11 @@ class SyncEngine {
         await db.delete('stocktake_drafts', where: 'session_id = ?', whereArgs: [localId]);
         break;
       case 'purchase_order':
+        // (بند ٢ v1.2.8) لو السحب من السيرفر سبق رفع الطابور، الصف اللي
+        // اتضاف من السحب أخد نفس server_id — بنشيله قبل ما نحدّث صف الطابور
+        // عشان ما يبقاش فيه صفين لنفس الأمر.
+        await db.delete('purchase_orders',
+            where: 'server_id = ? AND id <> ?', whereArgs: [newServerId, localId]);
         // السيرفر بيرجّع الأمر من غير كود في بعض الأحيان — بنجيبه من القايمة.
         var code = (response['code'] ?? '').toString();
         if (code.isEmpty) {

@@ -60,6 +60,42 @@ ok('المدير مايشوفش total_expense', pnlBody.total_expense === null, 
 ok('المدير مايشوفش net_profit', pnlBody.net_profit === null, JSON.stringify(pnlBody).slice(0, 160));
 ok('المدير لسه بيشوف الإيراد', Array.isArray(pnlBody.revenues), JSON.stringify(pnlBody).slice(0, 160));
 
+// (بند ٥ v1.2.8) باقي الأسطح اللي كانت بتسرّب للمدير.
+const mgrCash = await call(mgr, 'GET', '/api/accounting/cashbook');
+ok('المدير مايقراش دفتر النقدية', mgrCash.status === 403,
+  `${mgrCash.status} ${JSON.stringify(mgrCash.body).slice(0, 120)}`);
+const mgrLedger = await call(mgr, 'GET', '/api/accounting/ledger?account_code=5020');
+ok('المدير مايقراش دفتر حساب المصروفات 5020', mgrLedger.status === 403,
+  `${mgrLedger.status} ${JSON.stringify(mgrLedger.body).slice(0, 120)}`);
+const mgrCheck = await call(mgr, 'GET', '/api/accounting/check');
+ok('المدير مايعملش فحص المحاسبة', mgrCheck.status === 403,
+  `${mgrCheck.status} ${JSON.stringify(mgrCheck.body).slice(0, 120)}`);
+const mgrAudit = await call(mgr, 'GET', '/api/audit?limit=200');
+const mgrAuditRows = Array.isArray(mgrAudit.body?.rows) ? mgrAudit.body.rows : [];
+const leaksExpense = mgrAuditRows.some((r) =>
+  String(r.entity || '') === 'expenses' || /expense/i.test(String(r.action || '')));
+ok('سجل التدقيق مافيهوش سطور مصروفات للمدير', mgrAudit.status === 200 && !leaksExpense,
+  `${mgrAudit.status} rows=${mgrAuditRows.length} leak=${leaksExpense}`);
+
+const ownerCash = await call(owner, 'GET', '/api/accounting/cashbook');
+ok('المالك لسه بيشوف دفتر النقدية', ownerCash.status === 200,
+  `${ownerCash.status} ${JSON.stringify(ownerCash.body).slice(0, 120)}`);
+const ownerLedger = await call(owner, 'GET', '/api/accounting/ledger?account_code=5020');
+ok('المالك لسه بيشوف دفتر 5020', ownerLedger.status === 200,
+  `${ownerLedger.status} ${JSON.stringify(ownerLedger.body).slice(0, 120)}`);
+const ownerCheck = await call(owner, 'GET', '/api/accounting/check');
+ok('المالك لسه بيعمل فحص المحاسبة', ownerCheck.status === 200,
+  `${ownerCheck.status} ${JSON.stringify(ownerCheck.body).slice(0, 120)}`);
+const ownerAudit = await call(owner, 'GET', '/api/audit?limit=200');
+const ownerAuditRows = Array.isArray(ownerAudit.body?.rows) ? ownerAudit.body.rows : [];
+ok('المالك بيشوف سطور المصروفات في التدقيق',
+  ownerAuditRows.some((r) => String(r.entity || '') === 'expenses' || /expense/i.test(String(r.action || ''))),
+  `rows=${ownerAuditRows.length}`);
+
+// (بند ٤ v1.2.8) إصدار السيرفر لازم يقول 1.2.8 في /health
+const health = await (await fetch(`${base}/health`)).json();
+ok('/health بيقول 1.2.8', health.version === '1.2.8', JSON.stringify(health).slice(0, 160));
+
 const ownerExp = await call(owner, 'GET', '/api/expenses');
 ok('المالك لسه بيشوف المصروفات', ownerExp.status === 200 && Array.isArray(ownerExp.body.rows) && ownerExp.body.rows.length > 0);
 const ownerPnl = await call(owner, 'GET', '/api/accounting/pnl');

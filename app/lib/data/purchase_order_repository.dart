@@ -157,6 +157,15 @@ class PurchaseOrderRepository {
               where: 'code = ? AND (server_id IS NULL OR server_id = 0)', whereArgs: [code], limit: 1);
           if (byCode.isNotEmpty) existing = byCode;
         }
+        // (بند ٢ v1.2.8) السحب ممكن يسبق رفع الأمر من الطابور: الصف المحلي
+        // ساعتها من غير server_id ومن غير كود، فمابيتطابقش — والمطابقة
+        // بالـclient_uuid بتمنع الصف التاني.
+        final uuid = _str(json['client_uuid']);
+        if (existing.isEmpty && uuid.isNotEmpty) {
+          final byUuid = await txn.query('purchase_orders',
+              where: 'client_uuid = ?', whereArgs: [uuid], limit: 1);
+          if (byUuid.isNotEmpty) existing = byUuid;
+        }
         final values = <String, Object?>{
           'server_id': serverId,
           'code': _str(json['code']),
@@ -183,7 +192,12 @@ class PurchaseOrderRepository {
             columns: ['id', 'server_id'], where: "COALESCE(sync_status,'') <> 'pending'");
         for (final row in cached) {
           final sid = (row['server_id'] as num?)?.toInt() ?? 0;
-          if (sid == 0) continue;
+          if (sid == 0) {
+            // (بند ٢ v1.2.8) صف من غير server_id ومش معلّق = بقايا كاش من
+            // سيرفر قديم (زي أمر v1.2.6 اللي كان بيفضل ظاهر على سيرفر جديد).
+            await txn.delete('purchase_orders', where: 'id = ?', whereArgs: [row['id']]);
+            continue;
+          }
           if (!seen.contains(sid)) {
             await txn.delete('purchase_orders', where: 'id = ?', whereArgs: [row['id']]);
           }
@@ -262,6 +276,9 @@ class PurchaseOrderRepository {
         'note': note.trim(),
         'created_at': DateTime.now().toIso8601String(),
         'sync_status': 'pending',
+        // (بند ٢ v1.2.8) بنخزنه عشان السحب يعرف يطابق صف السيرفر بالصف
+        // المحلي حتى لو السحب حصل قبل ما الطابور يرفع الأمر (كان بيطلع صفين).
+        'client_uuid': clientUuid,
       });
       for (final item in items) {
         await txn.insert('purchase_order_items', {

@@ -33,7 +33,7 @@ class LocalDb {
       _db = await factory.openDatabase(
         path,
         options: OpenDatabaseOptions(
-        version: 28,
+        version: 29,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE app_meta (
@@ -106,6 +106,7 @@ class LocalDb {
           if (from < 26) await _addSaleReceiptTotalsColumns(db);
           if (from < 27) await _addProductRowVersion(db);
           if (from < 28) await _addSaleServerTag(db);
+          if (from < 29) await _addPoClientUuid(db);
         },
         ),
       );
@@ -268,7 +269,8 @@ class LocalDb {
         total REAL DEFAULT 0,
         note TEXT,
         created_at TEXT,
-        sync_status TEXT DEFAULT 'synced'
+        sync_status TEXT DEFAULT 'synced',
+        client_uuid TEXT
       )
     ''');
     await db.execute('''
@@ -407,6 +409,33 @@ class LocalDb {
       await db.execute('ALTER TABLE products ADD COLUMN row_version INTEGER DEFAULT 1');
     } catch (_) {
       // العمود موجود بالفعل.
+    }
+  }
+
+  /// v29: (بند ٢ v1.2.8) معرّف العميل لأمر الشراء + تنظيف الصفوف المكررة.
+  ///
+  /// سبب التكرار: القايمة بتسحب من السيرفر قبل ما الطابور يرفع الأمر، فالصف
+  /// المحلي (من غير server_id ومن غير كود) مابيتطابقش مع صف السيرفر، فيتضاف
+  /// صف تاني — وبعد ما الطابور يخلص يبقى فيه صفين بنفس server_id.
+  static Future<void> _addPoClientUuid(Database db) async {
+    try {
+      await db.execute('ALTER TABLE purchase_orders ADD COLUMN client_uuid TEXT');
+    } catch (_) {
+      // العمود موجود بالفعل.
+    }
+    // نفس server_id مرتين = صف مكرر. بنسيب الصف اللي عليه كود سيرفر
+    // (أو الأحدث) ونشيل الباقي.
+    try {
+      await db.execute('''
+        DELETE FROM purchase_orders
+        WHERE id NOT IN (
+          SELECT MIN(id) FROM purchase_orders
+          WHERE server_id IS NOT NULL
+          GROUP BY server_id
+        ) AND server_id IS NOT NULL
+      ''');
+    } catch (_) {
+      // قاعدة قديمة — بنكمّل.
     }
   }
 
