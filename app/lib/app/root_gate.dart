@@ -154,7 +154,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       // (بند ١/٢/٣ v1.3.1) قبل أي شاشة: لو السيرفر اتغير، الكاش القديم بيتشال
       // وكود الصيدلية بيتسحب من السيرفر الجديد — الإيصالات ما تطلعش بكود قديم.
       final db = await LocalDb.instance();
-      await ServerIdentity.ensure(db, _api);
+      if (db != null) await ServerIdentity.ensure(db, _api);
       final ctx = await _api.raw('GET', '/api/context');
       await PharmacyCode.saveContext(ctx);
     } catch (_) {
