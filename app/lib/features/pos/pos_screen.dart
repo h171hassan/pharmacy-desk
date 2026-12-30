@@ -1643,7 +1643,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
               Text(
                   trf('{items} صنف · {strips} شريط', {
                     'items': _cart.itemCount,
-                    'strips': _cart.stripsCount,
+                    'strips': shortQty(_cart.stripsCount),
                   }),
                   style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
               Text(trf('{amount} ج.م', {'amount': bidiLtr(_totals.total.toStringAsFixed(2))}),
@@ -2482,7 +2482,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   color: payment.due > 0 ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context),
                 ),
                 Spacer(),
-                Text(trf('{count} شريط', {'count': widget.cart.stripsCount}),
+                // (بند ٨ v1.2.9) «10.0 شريط» بدل «10 شريط» — ده اللي حسن شافه.
+                Text(trf('{count} شريط', {'count': shortQty(widget.cart.stripsCount)}),
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
               ],
             ),
