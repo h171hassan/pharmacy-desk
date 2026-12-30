@@ -94,8 +94,9 @@ Future<void> _draftFourBoxes(WidgetTester tester) async {
   await tester.tap(find.text('باراسيتامول').last);
   await tester.pumpAndSettle();
 
-  // أول خانة في سطر الصنف = عدد العلب.
-  final qty = find.widgetWithText(TextFormField, 'علب').first;
+  // أول خانة في سطر الصنف = عدد العلب. (بند ٨ v1.2.9) العنوان بقى Text
+  // فوق الحقل مش labelText جواه، فالبحث بقى بالمفتاح.
+  final qty = find.byKey(const ValueKey('po-qty-0'));
   await tester.enterText(qty, '4');
   await tester.pumpAndSettle();
 }
