@@ -47,23 +47,27 @@ Future<void> showInvoiceDocument(
       // في منطقة مستقلة تحت الإيصال، ظاهر وقابل للضغط من غير أي حيلة.
       content: SizedBox(
         width: 340,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: below == null ? maxBody : maxBody * 0.72),
-              child: SingleChildScrollView(
-                child: InvoiceDocumentBody(data: data, note: note),
-              ),
-            ),
-            if (below != null)
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: maxBody * 0.28),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxBody),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // الإيصال نفسه بيتمرر لوحده…
+              Flexible(
+                flex: 3,
                 child: SingleChildScrollView(
-                  child: below(ctx),
+                  child: InvoiceDocumentBody(data: data, note: note),
                 ),
               ),
-          ],
+              // …والأزرار اللي تحته (زي «مرتجع») ليها مساحة محجوزة، فبتظهر
+              // من أول فتح مهما كان طول الإيصال.
+              if (below != null)
+                Flexible(
+                  flex: 2,
+                  child: SingleChildScrollView(child: below(ctx)),
+                ),
+            ],
+          ),
         ),
       ),
       actions: [

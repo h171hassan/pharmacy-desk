@@ -26,7 +26,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('maintenance-confirm')), 'short');
     await tester.tap(find.byKey(const ValueKey('maintenance-create')));
     await tester.pump();
-    expect(find.textContaining('١٢ حرف'), findsWidgets);
+    expect(find.textContaining('12 حرف'), findsWidgets);
   });
 
   testWidgets('التأكيد المش مطابق بيتوقف قبل أي حفظ', (tester) async {
@@ -46,7 +46,7 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('maintenance-confirm')), 'longpassword12');
     await tester.tap(find.byKey(const ValueKey('maintenance-create')));
     await tester.pump();
-    expect(find.textContaining('٣ حروف'), findsOneWidget);
+    expect(find.textContaining('3 حروف'), findsOneWidget);
   });
 
   testWidgets('الشاشة بتوضّح إن مفيش استرجاع من التطبيق', (tester) async {
