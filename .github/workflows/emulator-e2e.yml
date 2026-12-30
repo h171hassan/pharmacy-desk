@@ -23,6 +23,18 @@ on:
         description: '1 = شغّل على شاشة صغيرة 360×640 dp (لاختبار شيت الدفع)'
         required: false
         default: ''
+      api-level:
+        description: 'مستوى أندرويد للمحاكي (افتراضي 34). بند ٧ v1.2.8: جرّب 24'
+        required: false
+        default: '34'
+      arch:
+        description: 'معمارية المحاكي (x86_64 افتراضي). بند ٧ v1.2.8'
+        required: false
+        default: 'x86_64'
+      profile:
+        description: 'بروفايل الجهاز (pixel_6 افتراضي)'
+        required: false
+        default: 'pixel_6'
 
 jobs:
   e2e:
@@ -74,10 +86,10 @@ jobs:
       - name: "المحاكي — تفعيل + شاشة الترخيص + القفل عند الانتهاء"
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ github.event.inputs.api-level || '34' }}
           target: default
-          arch: x86_64
-          profile: pixel_6
+          arch: ${{ github.event.inputs.arch || 'x86_64' }}
+          profile: ${{ github.event.inputs.profile || 'pixel_6' }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           # السكربت في ملف: الـrunner بينفّذ السطر بسطر، فالحلقات لازم تكون جوه ملف.
