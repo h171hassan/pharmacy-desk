@@ -50,7 +50,8 @@ void main() {
     await db.insert('purchase_orders', {'server_id': 900, 'code': 'PO-OLD', 'sync_status': 'synced'});
     await db.insert('purchase_orders', {'code': 'PO-LOCAL', 'sync_status': 'pending'});
     await db.insert('sales', {'server_id': 300, 'invoice_no': 'WR28-000001', 'total': 12});
-    await db.insert('returns', {'server_id': 400, 'invoice_no': 'RT-000001'});
+    final saleId = await db.insert('sales', {'server_id': 301, 'invoice_no': 'WR28-000002', 'total': 5});
+    await db.insert('returns', {'server_id': 400, 'sale_id': saleId, 'invoice_no': 'RT-000001'});
     await db.insert('app_meta', {'key': 'sync_since_invoices', 'value': '2026-12-30T10:00:00Z'});
     await db.insert('app_meta', {'key': 'invoice_seq_WR28', 'value': '30'});
     await db.insert('app_meta', {'key': 'pharmacy_code', 'value': 'WR28'});
