@@ -112,6 +112,20 @@ void main() {
     await shot(binding, 'C5_home');
 
     // ---- شاشة الترخيص: نفس كود المدة اللي شغال عليها ----
+    // (v1.3.2) على الشاشات الصغيرة (360×640dp) بلاطة module-1 مش بتتبني قبل
+    // ما الصفحة تتزحزح، فـensureVisible لوحدها بترمي «No element». بنحاول
+    // الأول، ولو مش موجودة بنزحزح الرئيسية لحد ما تظهر.
+    if (find.byKey(const ValueKey('module-1')).evaluate().isEmpty) {
+      final scrollable = find.byType(Scrollable);
+      if (scrollable.evaluate().isNotEmpty) {
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('module-1')),
+          300,
+          scrollable: scrollable.first,
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
     await tester.ensureVisible(find.byKey(const ValueKey('module-1')));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byKey(const ValueKey('module-1')));
