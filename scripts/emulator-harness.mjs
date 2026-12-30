@@ -236,6 +236,48 @@ const helper = createServer(async (req, res) => {
       const t = await r.text();
       return send(200, { ok: r.ok, status: r.status, body: t.slice(0, 200) });
     }
+    if (url.pathname === '/seed-opening-stock') {
+      // (بند ٨ v1.2.9) مورد + صنف جديد + تشغيلة افتتاحية مربوطة بالمورد.
+      // المفروض المستحق يفضل 0.00 لأن الافتتاحي مش دين.
+      const login = await fetch(`${base}/api/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD }),
+      });
+      if (!login.ok) return send(200, { ok: false, error: 'login failed' });
+      const cookie = (login.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
+      const post = async (path, obj) => {
+        const r = await fetch(`${base}${path}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', cookie },
+          body: JSON.stringify(obj),
+        });
+        const t = await r.text();
+        let j = null;
+        try { j = JSON.parse(t); } catch {}
+        return { ok: r.ok, status: r.status, body: j || t.slice(0, 200) };
+      };
+      const sup = await post('/api/suppliers', { name: 'مورد افتتاحي E2E', phone: '01110000000' });
+      const supId = sup.body && (sup.body.id || (sup.body.row && sup.body.row.id));
+      const prod = await post('/api/products', {
+        name: 'E2E صنف افتتاحي ' + Date.now(), price_box: 60, price_strip: 6,
+        strips_per_box: 10, category: 'أدوية', form: 'أقراص', active: 1,
+      });
+      const prodId = prod.body && (prod.body.id || (prod.body.row && prod.body.row.id));
+      if (!supId || !prodId) return send(200, { ok: false, sup, prod });
+      const batch = await post('/api/batches', {
+        product_id: prodId, supplier_id: supId, batch_no: 'OPN-' + Date.now(),
+        expiry_date: '2027-12-31', qty_strips: 10, cost_strip: 6,
+      });
+      const list = await (await fetch(`${base}/api/suppliers`, { headers: { cookie } })).json();
+      const rows = Array.isArray(list) ? list : (list.rows || list.suppliers || []);
+      const mine = rows.find((x) => Number(x.id) === Number(supId));
+      return send(200, {
+        ok: batch.ok, supplier_id: supId, product_id: prodId,
+        supplier_balance: mine ? Number(mine.balance || 0) : null,
+        batch: batch.body && batch.body.ok ? 'ok' : batch.body,
+      });
+    }
     if (url.pathname === '/seed-coupon') {
       // (بند ٦ v1.2.6) كوبونان للاختبار: واحد منتهي بتاريخ متخزّن بصيغة
       // `DD/MM/YYYY` (اللي كانت بتخلي المقارنة النصية تتجاهل الانتهاء) وواحد

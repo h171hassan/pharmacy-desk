@@ -109,6 +109,9 @@ if [ "${1:-full}" = "shots" ]; then
   # والـseed ده كان في الوضع الكامل بس — عشان كده PO1 ما كانش بيتصوّر.
   curl -sf "http://127.0.0.1:8788/seed-supplier" | head -c 200 || true
   echo
+  # (بند ٨ v1.2.9) مورد + صنف + تشغيلة افتتاحية لإثبات إن المستحق 0.00.
+  curl -sf "http://127.0.0.1:8788/seed-opening-stock" | head -c 300 || true
+  echo
   for t in \
     "v126_return_number_test|رقم المرتجع" \
     "v126_po_restart_a_test|أمر شراء (قبل)" \
@@ -119,7 +122,8 @@ if [ "${1:-full}" = "shots" ]; then
     "v124_pos_receipt_test|إيصال الكاشير" \
     "v126_diagnostics_test|تشخيص المزامنة" \
     "v128_discovery_test|اكتشاف السيرفر (بند ٧)" \
-    "purchase_order_flow_test|أمر شراء ٤ علب (بند ٨: العناوين)"; do
+    "purchase_order_flow_test|أمر شراء ٤ علب (بند ٨: العناوين)" \
+    "v129_parties_test|مستحق المورد بعد مخزون افتتاحي"; do
     file="${t%%|*}"
     label="${t##*|}"
     if [ -n "$ONLY" ] && ! echo ",$ONLY," | grep -q ",${file%%_test},"; then

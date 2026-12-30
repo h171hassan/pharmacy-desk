@@ -2331,8 +2331,10 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                     child: TextField(
                       key: const ValueKey('coupon-code'),
                       controller: _coupon,
+                      // (بند ٨ v1.2.9) العنوان العائم كان بيلبس على إطار الحقل
+                      // زي شاشة أمر الشراء — بقى hint جوه الحقل.
                       decoration: InputDecoration(
-                        labelText: tr('كود خصم'),
+                        hintText: tr('كود خصم'),
                         errorText: _couponError,
                         suffixIcon: _checkingCoupon
                             ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
