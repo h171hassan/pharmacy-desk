@@ -245,8 +245,20 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                 padding: EdgeInsetsDirectional.only(end: 8),
                 child: Icon(Icons.cloud_off_rounded, size: 16, color: PharmColors.warnOf(context)),
               ),
-            Text(bidiLtr(row.netTotal.toStringAsFixed(2)),
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(bidiLtr(row.netTotal.toStringAsFixed(2)),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                // (بند ٨ v1.2.9) «إجمالي فاتورة قبل المرتجع»: الرقم الكبير هو
+                // الصافي بعد المرتجع، فبنكتب الأصل جنبه عشان ما يلتبسش.
+                if (row.hasReturns)
+                  Text(
+                      trf('قبل المرتجع {amount}', {'amount': bidiLtr(row.total.toStringAsFixed(2))}),
+                      style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 10)),
+              ],
+            ),
           ],
         ),
       ),
@@ -798,6 +810,15 @@ class _ReturnSheetState extends State<_ReturnSheet> {
             line.productId: (double.tryParse(_controllers[line.productId]!.text.trim()) ?? 0) * _factorOf(line)
       };
 
+  /// إجمالي الفاتورة قبل أي مرتجع = (المباع بالشرائط × سعر الشريط) لكل سطر.
+  double get _invoiceTotalBeforeReturns {
+    var total = 0.0;
+    for (final l in widget.lines) {
+      total += round2(l.pricePerStrip * l.soldStrips);
+    }
+    return round2(total);
+  }
+
   double get _preview {
     var total = 0.0;
     for (final l in widget.lines) {
@@ -938,13 +959,21 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                       style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
                 ),
               const SizedBox(height: 12),
-              Row(
+              // (بند ٨ v1.2.9) «الإجمالي» لوحده كان بيتقرا كإجمالي الفاتورة وهو
+              // إجمالي المرتجع. بقى مكتوب صريح، وجنبه إجمالي الفاتورة قبل المرتجع.
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   InfoPill(
-                      text: trf('الإجمالي {amount} ج.م',
+                      text: trf('إجمالي المرتجع {amount} ج.م',
                           {'amount': bidiLtr(_preview.toStringAsFixed(2))}),
                       color: PharmColors.primaryOf(context)),
-                  Spacer(),
+                  Text(
+                      trf('الفاتورة قبل المرتجع {amount} ج.م',
+                          {'amount': bidiLtr(_invoiceTotalBeforeReturns.toStringAsFixed(2))}),
+                      style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                   Text(
                       trf('{qty} شريط', {
                         'qty': shortQty(_qty.values.fold<double>(0, (a, b) => a + b)),

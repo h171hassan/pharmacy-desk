@@ -1480,6 +1480,10 @@ const Map<String, String> kEnglishStrings = {
   'الأذونات (بلوتوث/USB) بتتطلب وقت أول طباعة بس، ومش إلزامية لو مش بتطبع.': 'Bluetooth/USB permissions are requested on the first print only, and are optional if you do not print.',
   'الأساسي {base} + عمولة {commission}': 'Base {base} + commission {commission}',
   'الإجمالي {amount} ج.م': 'Total EGP {amount}',
+  // (بند ٨ v1.2.9) تمييز إجمالي المرتجع عن إجمالي الفاتورة قبل المرتجع.
+  'إجمالي المرتجع {amount} ج.م': 'Return total EGP {amount}',
+  'الفاتورة قبل المرتجع {amount} ج.م': 'Invoice before return EGP {amount}',
+  'قبل المرتجع {amount}': 'Before return {amount}',
   'الاعتماد خد وقت أطول من المتوقع. السيرفر ممكن يكون سجّل الجرد فعلًا. اضغط «تحديث البنود» واتأكد قبل ما تعيد الاعتماد.': 'Approval took longer than expected. The server may have recorded the count already. Tap "Refresh lines" and check before approving again.',
   'البورت': 'Port',
   'الجهاز مفعّل · {name}': 'Device activated · {name}',
