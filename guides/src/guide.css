@@ -1,0 +1,148 @@
+/* ستايل موحّد لأدلة فارما ديسك وورقة «اللي اتغير».
+   الخط: Noto Sans Arabic (موجود في بيئة البناء). الصفحة A4. */
+
+@page {
+  size: A4;
+  margin: 12mm 12mm 13mm;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+body {
+  font-family: "Noto Sans Arabic", "Noto Naskh Arabic", sans-serif;
+  direction: rtl;
+  text-align: right;
+  color: #1d2b2f;
+  font-size: 11.5pt;
+  line-height: 1.85;
+  margin: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  font-size: 10pt;
+  color: #0f766e;
+  font-weight: 700;
+  margin-bottom: 3mm;
+}
+.brand .dot {
+  width: 3mm; height: 3mm; border-radius: 50%;
+  background: #0f766e; display: inline-block;
+}
+
+h1 {
+  font-size: 19pt;
+  line-height: 1.35;
+  margin: 0 0 2mm;
+  color: #0b3b3a;
+}
+
+.sub {
+  color: #5b6b6e;
+  font-size: 10.5pt;
+  margin: 0 0 5mm;
+}
+
+h2 {
+  font-size: 12.5pt;
+  margin: 5mm 0 1.5mm;
+  color: #0b3b3a;
+  border-right: 3px solid #0f766e;
+  padding-right: 2.5mm;
+}
+
+p { margin: 0 0 2.5mm; }
+
+.callout {
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-radius: 3mm;
+  padding: 3mm 3.5mm;
+  margin: 0 0 4mm;
+}
+.callout b { color: #0b3b3a; }
+
+code, .file {
+  font-family: "DejaVu Sans Mono", monospace;
+  direction: ltr;
+  unicode-bidi: embed;
+  background: #f1f5f9;
+  border-radius: 1mm;
+  padding: 0 1mm;
+  font-size: 10.5pt;
+}
+
+ul, ol { margin: 0 0 2.5mm; padding-right: 5mm; }
+li { margin-bottom: 1.2mm; }
+
+.tag {
+  display: inline-block;
+  font-size: 9pt;
+  font-weight: 700;
+  color: #0f766e;
+  background: #ccfbf1;
+  border-radius: 1.5mm;
+  padding: 0 1.5mm;
+  margin-inline-start: 1.5mm;
+}
+
+.foot {
+  margin-top: 5mm;
+  padding-top: 2.5mm;
+  border-top: 1px solid #e2e8f0;
+  font-size: 9pt;
+  color: #64748b;
+}
+
+/* ---- صفحات الأدلة الكاملة ---- */
+
+.shot {
+  margin: 2mm 0 3.5mm;
+  text-align: center;
+  break-inside: avoid;
+}
+.shot img {
+  max-width: 50mm;
+  border: 1px solid #cbd5e1;
+  border-radius: 2mm;
+}
+.shot figcaption {
+  font-size: 9pt;
+  color: #64748b;
+  margin-top: 1mm;
+}
+
+ol.steps { padding-right: 6mm; }
+ol.steps > li {
+  break-inside: avoid;
+  margin-bottom: 2.2mm;
+}
+ol.steps > li > span { display: block; color: #4b5b5e; font-size: 10.5pt; }
+
+.note {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 2mm;
+  padding: 2mm 3mm;
+  font-size: 10pt;
+  margin: 2mm 0 3mm;
+}
+
+.pb { break-before: page; }
+
+/* ---- ورقة «اللي اتغير»: كل حاجة في صفحة A4 واحدة ---- */
+
+body.sheet { font-size: 9.2pt; line-height: 1.55; }
+body.sheet h1 { font-size: 16pt; margin-bottom: 1.5mm; }
+body.sheet .sub { font-size: 9pt; margin-bottom: 2.8mm; }
+body.sheet h2 { font-size: 10.4pt; margin: 2.6mm 0 0.8mm; }
+body.sheet ul { margin-bottom: 1.5mm; padding-right: 4.5mm; }
+body.sheet li { margin-bottom: 0.5mm; }
+body.sheet .callout { padding: 2mm 2.8mm; margin-bottom: 2.5mm; }
+body.sheet .callout p { margin: 0 0 0.8mm; }
+body.sheet .foot { margin-top: 3mm; padding-top: 1.8mm; }
+body.sheet code, body.sheet .file { font-size: 9pt; }

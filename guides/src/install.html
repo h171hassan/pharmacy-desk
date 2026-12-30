@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>دليل تركيب فارما ديسك</title>
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+
+<div class="brand"><span class="dot"></span> فارما ديسك</div>
+<h1>دليل التركيب</h1>
+<p class="sub">البرنامج بيتثبت على جهاز الكاشير. باقي الأجهزة بتوصل عليه من نفس الشبكة. مفيش إنترنت ولا إعدادات معقدة.</p>
+
+<h2>١. البرنامج بيشتغل إزاي</h2>
+<ol class="steps">
+  <li><b>جهاز الكاشير هو السيرفر</b><span>عليه قاعدة البيانات، وهو اللي بيحفظ كل حاجة.</span></li>
+  <li><b>باقي الأجهزة (موبايل أو ويندوز) بتوصل عليه</b><span>من نفس شبكة الواي فاي أو السلك، من غير إنترنت.</span></li>
+  <li><b>النسخ الاحتياطي اليومي بيتعمل على جهاز الكاشير لوحده</b><span>في <span class="file">C:\PharmaDeskData\backups</span>، بيحتفظ بآخر ١٤ نسخة.</span></li>
+</ol>
+
+<h2>٢. الملفات وأسماءها</h2>
+<ul>
+  <li><span class="file">PharmaDesk-Setup-1.3.1.exe</span> — مثبّت جهاز الكاشير (ويندوز ١٠/١١ ٦٤-بت).</li>
+  <li><span class="file">pharmadesk.apk</span> — تطبيق الموبايل لأغلب الأجهزة، و<span class="file">pharmadesk-arm32.apk</span> للموبايلات القديمة.</li>
+  <li><span class="file">pharmadesk-windows-portable.zip</span> — نسخة محمولة لو مش عايز تثبيت.</li>
+</ul>
+
+<h2>٣. تثبيت ويندوز</h2>
+<ol class="steps">
+  <li><b>نزّل <span class="file">PharmaDesk-Setup-1.3.1.exe</span> على جهاز الكاشير ودوس عليه دبل كليك</b><span>لو ويندوز قال «Windows protected your PC»: اضغط <b>More info</b> ثم <b>Run anyway</b>. ده طبيعي لأن المثبّت مش موقّع بشهادة تجارية مدفوعة.</span></li>
+  <li><b>وافق على رسالة UAC</b><span>اضغط <b>Yes</b> لما ويندوز يسأل عن السماح بالتعديل.</span></li>
+  <li><b>Next ← Install ← Finish</b><span>مفيش أي أوامر ولا إعدادات في النص.</span></li>
+  <li><b>هتلاقي اختصار «PharmaDesk» على سطح المكتب وفي قائمة ابدأ</b><span>والبرنامج في <span class="file">C:\Program Files\PharmaDesk</span>، والبيانات في <span class="file">C:\PharmaDeskData</span>.</span></li>
+</ol>
+<div class="note">المثبّت بيفتح البورت <span class="file">8787/TCP</span> و<span class="file">47801/UDP</span> في الفايروول على الشبكة الخاصة، وبيسجّل مهمة مجدولة اسمها «PharmaDesk Server» تشتغل مع بدء تشغيل ويندوز وترجع تشتغل لو وقعت.</div>
+
+<h2>٤. إعداد الصيدلية أول مرة</h2>
+<ol class="steps">
+  <li><b>افتح البرنامج من الاختصار</b><span>أول تشغيل على جهاز السيرفر بس هو اللي بيعمل الإعداد.</span></li>
+  <li><b>اكتب بيانات الصيدلية</b><span>اسم الصيدلية، اسم الفرع، اسم المالك، بريد المالك، كلمة السر، والتليفون.</span></li>
+  <li><b>دوس «حفظ» وادخل بالبريد وكلمة السر</b><span>الحساب ده هو حساب المالك، وهو اللي بيشوف كل حاجة.</span></li>
+</ol>
+<figure class="shot"><img src="../shots/owner_home_360_light.png" alt="الشاشة الرئيسية"><figcaption>الشاشة الرئيسية بعد الدخول.</figcaption></figure>
+
+<h2>٥. السيرفر والتأكد إنه شغال</h2>
+<ol class="steps">
+  <li><b>من جهاز الكاشير افتح المتصفح على <span class="file">http://localhost:8787/health</span></b><span>لازم يرجع <span class="file">ok: true</span>. لو رجع كده، السيرفر شغال.</span></li>
+  <li><b>اعرف عنوان جهاز الكاشير على الشبكة</b><span>من موجه الأوامر اكتب <span class="file">ipconfig</span> وخد رقم IPv4 بتاع الشبكة المحلية، زي <span class="file">192.168.1.10</span>.</span></li>
+  <li><b>جرّب من الموبايل</b><span>افتح المتصفح على <span class="file">http://192.168.1.10:8787/health</span>. لو مفتحش: اتأكد إن الموبايل على نفس الشبكة، وإن عزل الأجهزة (AP isolation) مقفول في الراوتر.</span></li>
+</ol>
+
+<h2>٦. تركيب التطبيق على الأجهزة التانية</h2>
+<ol class="steps">
+  <li><b>انقل <span class="file">pharmadesk.apk</span> للموبايل وثبّته</b><span>لو الموبايل قديم وجالك خطأ في التثبيت، جرّب <span class="file">pharmadesk-arm32.apk</span>.</span></li>
+  <li><b>اسمح بالتثبيت من مصدر غير معروف</b><span>أندرويد هيسألك، وافق. ولو Play Protect حذّر، اختار «تثبيت على أي حال».</span></li>
+</ol>
+
+<h2>٧. توصيل التطبيقات بالسيرفر</h2>
+<ol class="steps">
+  <li><b>افتح التطبيق، وفي شاشة التفعيل اضغط «ابحث على الشبكة»</b><span>هيلاقي جهاز الكاشير ويظهرلك اختاره.</span></li>
+  <li><b>أو اكتب العنوان بإيدك</b><span><span class="file">http://192.168.1.10:8787</span> — نفس عنوان جهاز الكاشير.</span></li>
+  <li><b>سجّل دخول بحساب المالك أو بحساب كاشير تعمله من الإعدادات</b><span>كل جهاز بيفضل فاكر السيرفر بعد كده.</span></li>
+</ol>
+<figure class="shot"><img src="../shots/activation_light.png" alt="شاشة التفعيل"><figcaption>شاشة التفعيل والدخول.</figcaption></figure>
+
+<h2>٨. شاشة القفل وكود الاشتراك</h2>
+<ol class="steps">
+  <li><b>التجربة ١٤ يوم بتبدأ لوحدها</b><span>بعدها البرنامج يقفل ويطلّع شاشة القفل.</span></li>
+  <li><b>اختار المدة من الخمس مدد</b><span>شهري ٥٠٠ · ربع سنوي ١٥٠٠ · نص سنوي ٣٠٠٠ · سنوي ٦٠٠٠ · دائم ١٥٠٠٠.</span></li>
+  <li><b>هيطلعلك كود اشتراك واحد شايل جهازك والمدة</b><span>انسخه وابعته للمالك، وهو يرجّعلك مفتاح التفعيل بنفس المدة.</span></li>
+  <li><b>الصق المفتاح ودوس تفعيل</b><span>البرنامج بيفتح، والأيام المتبقية بتتضاف لو التفعيل بدري.</span></li>
+</ol>
+
+<h2>٩. كود الاشتراك من جوه البرنامج</h2>
+<ol class="steps">
+  <li><b>من «التفعيل والدخول» في الإعدادات</b><span>الكود والمفتاح وحالة الترخيص كلهم هناك، مش لازم تستنى شاشة القفل.</span></li>
+  <li><b>الكود بيتغير لما الجهاز يتغير</b><span>كل جهاز ليه كوده، والمفتاح بيخصه هو.</span></li>
+</ol>
+
+<h2>١٠. النسخة المحمولة</h2>
+<ol class="steps">
+  <li><b>فك ضغط <span class="file">pharmadesk-windows-portable.zip</span> وشغّل <span class="file">PharmaDesk.exe</span></b><span>من غير تثبيت ولا اختصارات.</span></li>
+  <li><b>البيانات بتفضل في <span class="file">C:\PharmaDeskData</span> زي التثبيت العادي</b><span>فلو هتنقل النسخة المحمولة، خد بالك من مجلد البيانات.</span></li>
+</ol>
+
+<h2>١١. مشاكل شائعة</h2>
+<ul>
+  <li><b>التطبيق مش لاقي السيرفر:</b> اتأكد إن الجهازين على نفس الشبكة، وإن السيرفر شغال (<span class="file">/health</span>)، وإن البورت 8787 مفتوح في الفايروول.</li>
+  <li><b>السيرفر مش بيرد بعد إعادة التشغيل:</b> افتح «Task Scheduler» واتأكد إن مهمة «PharmaDesk Server» شغالة، وشوف اللوج في <span class="file">C:\PharmaDeskData\logs</span>.</li>
+  <li><b>المثبّت ما فتحش خالص:</b> شغّل <span class="file">install.ps1</span> من PowerShell كمسؤول.</li>
+  <li><b>هتستعيد نسخة احتياطية:</b> وقّف مهمة «PharmaDesk Server» الأول، رجّع النسخة، وبعدين شغّلها تاني — الخطوات بالتفصيل في <span class="file">installer\README.md</span>.</li>
+</ul>
+
+<div class="foot">الإصدار 1.3.1 (بناء 24) · السيرفر على البورت 8787 · البيانات في C:\PharmaDeskData</div>
+
+</body>
+</html>
