@@ -108,7 +108,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('login-submit')));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byKey(const ValueKey('login-submit')));
-    await waitStable(tester, find.byType(GridView), label: 'الرئيسية بعد الدخول');
+    await waitStable(tester, find.byTooltip('تسجيل الخروج'), label: 'الرئيسية بعد الدخول');
     await shot(binding, 'C5_home');
 
     // ---- شاشة الترخيص: نفس كود المدة اللي شغال عليها ----

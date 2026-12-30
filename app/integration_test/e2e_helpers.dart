@@ -99,9 +99,10 @@ Future<bool> ensureLoggedIn(
   Duration timeout = const Duration(seconds: 180),
 }) async {
   final login = find.byKey(const ValueKey('login-email'));
-  // (v1.2.7) على شاشة قصيرة (360×640 dp) أول بلاطة في الجريد بتبقى تحت
-  // الشاشة فمش بتتبني — إشارة «إحنا على الرئيسية» بقت وجود الجريد نفسه.
-  final home = find.byType(GridView);
+  // (v1.2.7) على شاشة قصيرة (360×640 dp) الجريد نفسه بيبقى تحت الشاشة
+  // فمش بيتبني خالص. إشارة «إحنا على الرئيسية» بقت زرار الخروج في الأبار
+  // — ظاهر في أعلى الشاشة على أي مقاس.
+  final home = find.byTooltip('تسجيل الخروج');
   final end = DateTime.now().add(timeout);
   var attempts = 0;
   while (DateTime.now().isBefore(end)) {
