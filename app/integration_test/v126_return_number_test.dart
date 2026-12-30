@@ -48,7 +48,11 @@ void main() {
     await tester.enterText(
         find.byKey(const ValueKey('return-reason')), 'مرتجع تجربة رقم');
     await hideKeyboard(tester);
+    // (بند ٨ v1.2.9) لقطة شيت المرتجع قبل التنفيذ: إثبات «إجمالي المرتجع»
+    // و«الفاتورة قبل المرتجع» جنب بعض.
     await tester.ensureVisible(find.byKey(const ValueKey('return-exec')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await shot(binding, 'RT0_return_sheet');
     await tester.tap(find.byKey(const ValueKey('return-exec')));
     await waitStable(tester, find.byKey(const ValueKey('return-confirm')),
         label: 'تأكيد المرتجع', timeout: const Duration(seconds: 30));
