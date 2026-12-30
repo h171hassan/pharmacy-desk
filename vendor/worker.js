@@ -1569,13 +1569,20 @@ async function journalReturn(env, user, retId, sale, total, cogs, branchId, refu
   const taxRate = num(sale.tax_rate), taxPart = taxRate > 0 ? r2c(total * taxRate / (100 + taxRate)) : 0;
   const rm = String(refundMethod || "cash").toLowerCase();
   const cashAcct = rm === "credit" ? "1040" : rm === "card" || rm === "wallet" ? "1020" : "1010";
-  return await safeJournal(env, user, "return", String(retId), "\u0645\u0631\u062A\u062C\u0639 " + sale.code, [
-    ["4010", r2c(total - taxPart), 0],
+  // (بند ٤ v1.3.0) الخصم (كوبون/عرض) بيتسجل مدين على 5040 وقت البيع، والمرتجع
+  // كان بيرجّع الإيراد بالصافي بس — فبعد مرتجع كامل يفضل 1.20 في مجمل الربح.
+  // بنعكس حصة الخصم المكافئ للجزء المرتجع، فيبقى الإيراد والخصم صفر.
+  const saleNet = num(sale.subtotal) - num(sale.discount);
+  const discShare = saleNet > 4e-3 ? r2c(num(sale.discount) * ((r2c(total) - taxPart) / saleNet)) : 0;
+  const lines = [
+    ["4010", r2c(r2c(total) - taxPart + discShare), 0],
     ["2030", taxPart, 0],
     [cashAcct, 0, r2c(total)],
     ["1030", r2c(cogs), 0],
     ["5010", 0, r2c(cogs)]
-  ], branchId || sale.branch_id);
+  ];
+  if (discShare > 4e-3) lines.push(["5040", 0, discShare]);
+  return await safeJournal(env, user, "return", String(retId), "\u0645\u0631\u062A\u062C\u0639 " + sale.code, lines, branchId || sale.branch_id);
 }
 __name(journalReturn, "journalReturn");
 async function journalStocktake(env, user, stId, value, branchId) {

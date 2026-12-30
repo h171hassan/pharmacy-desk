@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'api_client.dart';
 import 'local_db.dart';
+import 'server_identity.dart';
 import 'sync_cursor.dart';
 import '../app/i18n.dart';
 import 'storage.dart';
@@ -58,6 +59,10 @@ class InvoiceSync {
   Future<InvoicePullReport> pull() async {
     final db = await _db;
     if (db == null) return InvoicePullReport(error: tr('قاعدة البيانات المحلية مش متاحة'));
+    // (بند ١/٢/٥ v1.3.0) لو السيرفر اتغير، المؤشر والكاش القديم بيتشالوا قبل
+    // أي سحب — وإلا السحب التفاضلي بيكمّل من نقطة سيرفر تاني والفواتير
+    // الجديدة ما بتنزلش خالص.
+    await ServerIdentity.ensure(db, api);
     final tenant = api.tenantSlug;
     final had = await SyncCursor.since(db, 'invoices', tenant: tenant);
     var since = had;
@@ -142,7 +147,42 @@ class InvoiceSync {
         deleted++;
       }
     });
+    await _liftInvoiceSequence(db, saleRows);
     return (sales: sales, returns: returns, deleted: deleted);
+  }
+
+  /// (بند ٢ v1.3.0) عدّاد أكواد الإيصالات المحلي بيتأخر عن السيرفر لما تكون
+  /// فيه فواتير من جهاز تاني (WR29 على السيرفر والجهاز لسه هيكتب WR28).
+  /// بعد كل سحب بنرفع العدّاد لأعلى رقم شفناه.
+  Future<void> _liftInvoiceSequence(Database db, List saleRows) async {
+    final top = <String, int>{};
+    for (final raw in saleRows) {
+      if (raw is! Map) continue;
+      final code = (raw['code'] ?? '').toString().trim();
+      if (code.isEmpty) continue;
+      final m = RegExp(r'^(.*?)(\d+)$').firstMatch(code);
+      if (m == null) continue;
+      final prefix = m.group(1) ?? '';
+      final n = int.tryParse(m.group(2) ?? '') ?? 0;
+      if (prefix.isEmpty || n <= 0) continue;
+      if ((top[prefix] ?? 0) < n) top[prefix] = n;
+    }
+    for (final entry in top.entries) {
+      final key = 'invoice_seq_${entry.key}';
+      final rows = await db.query('app_meta',
+          columns: ['value'], where: 'key = ?', whereArgs: [key], limit: 1);
+      final current = rows.isEmpty ? 0 : int.tryParse((rows.first['value'] ?? '').toString()) ?? 0;
+      if (current >= entry.value) continue;
+      await db.insert(
+        'app_meta',
+        {
+          'key': key,
+          'value': '${entry.value}',
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
   }
 
   Future<bool> _upsertSale(
@@ -204,7 +244,12 @@ class InvoiceSync {
         if (raw is! Map) continue;
         final item = Map<String, dynamic>.from(raw);
         final qtyStrips = _d(item['qty_strips']);
-        final price = _d(item['unit_price']);
+        // (بند ٤ v1.3.0) السعر اللي بعد توزيع الخصومات (`price_after`) هو اللي
+        // السيرفر بيرجّعه في المرتجع. استخدام `unit_price` كان بيخلي شاشة
+        // المرتجع تقول 12.00 والسيرفر يرجّع 10.80 على بيع بكوبون.
+        final gross = _d(item['unit_price']);
+        final after = _d(item['price_after']);
+        final price = after > 0 ? after : gross;
         final discount = _d(item['discount_amount']);
         final lineTotal = (qtyStrips * price - discount);
         await db.insert('sale_items', {

@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 import 'api_client.dart';
 import 'auto_sync.dart';
 import 'local_db.dart';
+import 'server_identity.dart';
 import 'sync_engine.dart';
 
 double _num(Object? v) {
@@ -111,6 +112,9 @@ class PurchaseOrderRepository {
     if (refresh) {
       try {
         final client = await _client();
+        // (بند ١ v1.3.0) سيرفر جديد = كاش قديم بيتشال قبل السحب، وإلا أمر
+        // شراء من سيرفر تاني بيفضل ظاهر لحد ما يتعمل أمر جديد.
+        if (db0 != null) await ServerIdentity.ensure(db0, client);
         final res = await client.raw('GET', '/api/purchase-orders');
         final rows = ((res['rows'] as List?) ?? const []).whereType<Map>().toList();
         await _cacheOrders(rows);
@@ -188,7 +192,9 @@ class PurchaseOrderRepository {
       // (بند ٤ v1.2.5) صفوف الكاش اللي جاية من سيرفر تاني ومش موجودة في رد
       // السيرفر الحالي بتتشال، عشان القايمة تطابق السيرفر صفًا صفًا. الصفوف
       // المعلّقة (لسه ما اتزامنتش) مابنلمسهاش.
-      if (seen.isNotEmpty) {
+      // (بند ١ v1.3.0) المسح بيتنفذ حتى لو رد السيرفر فاضي: سيرفر جديد بيرجّع
+      // `[]` وكان `seen.isNotEmpty` بيمنع المسح — فالأمر اليتيم بيفضل ظاهر.
+      {
         final cached = await txn.query('purchase_orders',
             columns: ['id', 'server_id'], where: "COALESCE(sync_status,'') <> 'pending'");
         for (final row in cached) {

@@ -1,5 +1,6 @@
 // PharmaDesk local server: HTTP -> worker bundle (fetch handler) with a D1 shim.
 import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { existsSync, statSync, createReadStream, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
@@ -20,20 +21,39 @@ import { validateRequest } from './validate.mjs';
 // --- Cloudflare globals the bundle may touch -------------------------------
 if (!globalThis.caches) {
   const store = new Map();
+  // (بند ٣ v1.3.0) مفتاح الكاش لازم يكون **مستقل عن العنوان**: الجهاز بيسأل
+  // السيرفر مرة بـ192.168.x.x ومرة بـ10.0.2.2، وكان كل عنوان بيعمل نسخة كاش
+  // لوحده — فالبيع من عنوان بيمسح مفتاحه بس، والقارئ من العنوان التاني بيلاقي
+  // نسخة قديمة. بنستخدم المسار بس، وكمان مدة صلاحية قصيرة شبكة أمان لأي
+  // مفتاح اتنسى مسحه.
+  const TTL_MS = 10 * 60 * 1000;
+  const keyOf = (req) => {
+    const raw = typeof req === 'string' ? req : req.url;
+    try {
+      const u = new URL(raw, 'http://local.invalid');
+      return u.pathname + u.search;
+    } catch {
+      return String(raw).replace(/^https?:\/\/[^/]+/, '');
+    }
+  };
   const cache = {
     async match(req) {
-      const key = typeof req === 'string' ? req : req.url;
+      const key = keyOf(req);
       const hit = store.get(key);
-      return hit ? new Response(hit.body, { headers: hit.headers }) : undefined;
+      if (!hit) return undefined;
+      if (hit.exp && hit.exp < Date.now()) {
+        store.delete(key);
+        return undefined;
+      }
+      return new Response(hit.body, { headers: hit.headers });
     },
     async put(req, res) {
-      const key = typeof req === 'string' ? req : req.url;
+      const key = keyOf(req);
       const body = Buffer.from(await res.arrayBuffer());
-      store.set(key, { body, headers: Object.fromEntries(res.headers) });
+      store.set(key, { body, headers: Object.fromEntries(res.headers), exp: Date.now() + TTL_MS });
     },
     async delete(req) {
-      const key = typeof req === 'string' ? req : req.url;
-      return store.delete(key);
+      return store.delete(keyOf(req));
     },
   };
   globalThis.caches = { default: cache, async open() { return cache; } };
@@ -92,6 +112,37 @@ export function ensureDatabase(cfg) {
   return true;
 }
 
+/// معرّف السيرفر الثابت (بيتولّد أول مرة ويفضل). الكاش منه: النداء بيتكرر مع
+/// كل /health، ومفتوح قاعدة لكل نداء مش مقبول.
+const _instanceCache = new Map();
+
+export function serverInstance(cfg) {
+  const key = cfg && cfg.dbFile ? cfg.dbFile : 'default';
+  const cached = _instanceCache.get(key);
+  if (cached) return cached;
+  let id = '';
+  try {
+    if (existsSync(cfg.dbFile)) {
+      const db = new DatabaseSync(cfg.dbFile);
+      try {
+        db.exec('CREATE TABLE IF NOT EXISTS server_meta(key TEXT PRIMARY KEY, value TEXT)');
+        const row = db.prepare("SELECT value FROM server_meta WHERE key='instance_id'").get();
+        id = row && row.value ? String(row.value) : '';
+        if (!id) {
+          id = randomUUID();
+          db.prepare("INSERT INTO server_meta(key,value) VALUES('instance_id',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(id);
+        }
+      } finally {
+        db.close();
+      }
+    }
+  } catch {
+    id = '';
+  }
+  if (id) _instanceCache.set(key, id);
+  return id;
+}
+
 /// ترقيات على قاعدة موجودة (التثبيتات القديمة) — كل واحدة آمنة تتكرر.
 export function migrateDatabase(cfg) {
   if (!existsSync(cfg.dbFile)) return;
@@ -103,6 +154,10 @@ export function migrateDatabase(cfg) {
       db.exec('ALTER TABLE products ADD COLUMN row_version INTEGER DEFAULT 1');
       console.log('migrated: products.row_version');
     }
+    // (بند ١/٢/٥ v1.3.0) هوية السيرفر: معرّف ثابت بيتولّد مرة واحدة لكل قاعدة.
+    // الأجهزة بتخزنه، ولما يتغير (سيرفر جديد) بتمسح كاش السيرفر القديم بدل ما
+    // تخلط صفوف وأكواد من سيرفرين.
+    db.exec('CREATE TABLE IF NOT EXISTS server_meta(key TEXT PRIMARY KEY, value TEXT)');
     // خريطة معرّف التثبيت (INS) → كود الجهاز (DC1): العميل بيبعت الـINS في
     // هيدر x-device-id، وبكده نقدر نولّد مفتاح من أي واحد فيهم.
     db.exec(`CREATE TABLE IF NOT EXISTS install_devices(
@@ -291,7 +346,14 @@ export async function start(cfg = loadConfig()) {
       if (url.pathname === '/health') {
         // الحد الأدنى: من غير اسم صيدلية ولا أي بيانات. الاكتشاف بيتم بـUDP
         // وبيرد باسم الصيدلية على الشبكة المحلية بس.
-        const body = JSON.stringify({ ok: true, app: 'pharmadesk', edition: 'local', version: VERSION });
+        const body = JSON.stringify({
+          ok: true,
+          app: 'pharmadesk',
+          edition: 'local',
+          version: VERSION,
+          // معرّف عشوائي بحت — مفيش أي بيانات عن الصيدلية.
+          instance: serverInstance(cfg),
+        });
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
         return res.end(body);
       }
