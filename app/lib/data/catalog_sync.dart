@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart' hide Batch;
 import 'active_branch.dart';
 import 'api_client.dart';
 import 'local_db.dart';
+import 'server_identity.dart';
 import 'party_models.dart';
 import 'product_models.dart';
 import 'sync_cursor.dart';
@@ -157,6 +158,9 @@ class CatalogSync {
     final db = await _db;
     if (db == null) return PullReport(error: tr('قاعدة البيانات المحلية مش متاحة'));
     try {
+      // (بند ١/٣ v1.3.1) سحب الكتالوج هو أول حاجة بترسم المخزون على ويندوز
+      // وأندرويد — لو السيرفر اتغير، الكاش القديم بيتشال هنا قبل أي بيانات.
+      await ServerIdentity.ensure(db, api);
       final boot = await api.bootstrap();
       // إعلان التحديث ممكن يجي جوه bootstrap كمان.
       UpdateService.captureBootstrap(boot);

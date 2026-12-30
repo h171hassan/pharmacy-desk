@@ -47,11 +47,15 @@ class PharmacyCode {
     }
   }
 
-  /// للاختبارات: تفريغ الكاش بين قاعدة وقاعدة.
-  static void resetForTests() {
+  /// (بند ١ v1.3.1) تفريغ كاش الكود من الذاكرة — بيتنادى لما يتغيّر السيرفر
+  /// عشان أول إيصال يطلع بكود الصيدلية الجديدة مش القديمة.
+  static void reset() {
     _cached = null;
     _prefixCached = null;
   }
+
+  /// للاختبارات: تفريغ الكاش بين قاعدة وقاعدة.
+  static void resetForTests() => reset();
 
   /// تنضيف الكود: حروف وأرقام إنجليزي كبير، بحد أقصى ١٢ حرف.
   static String normalize(String? raw) {

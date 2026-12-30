@@ -255,6 +255,15 @@ class ReturnRepository {
   }
 
   /// الكميات القابلة للمرتجع لكل سطر (بعد خصم اللي اترجع قبل كده).
+  static double _netPerStrip(Map<String, Object?> item) {
+    final qty = (item['qty_strips'] as num?)?.toDouble() ?? 0;
+    final price = (item['price'] as num?)?.toDouble() ?? 0;
+    final discount = (item['discount'] as num?)?.toDouble() ?? 0;
+    if (qty <= 0) return price;
+    final net = (qty * price - discount) / qty;
+    return net < 0 ? 0 : net;
+  }
+
   Future<List<ReturnableLine>> returnableLines(int saleId) async {
     final db = await _db;
     if (db == null) return const [];
@@ -294,7 +303,10 @@ class ReturnRepository {
         productName: (item['product_name'] ?? '').toString(),
         soldStrips: (item['qty_strips'] as num?)?.toDouble() ?? 0,
         returnedStrips: returnedMap[productId] ?? 0,
-        pricePerStrip: (item['price'] as num?)?.toDouble() ?? 0,
+        // (بند ٥ v1.3.1) سعر الشريط **بعد** توزيع الخصم: (الكمية × السعر −
+        // الخصم) ÷ الكمية. ده اللي السيرفر بيرجّعه في المرتجع، وبيخلي شاشة
+        // المرتجع تقول 10.80 على بيع 12.00 بكوبون 10%.
+        pricePerStrip: _netPerStrip(item),
         batchId: (item['batch_id'] as num?)?.toInt(),
         unit: (item['unit'] ?? '').toString(),
         unitFactor: (item['unit_factor'] as num?)?.toDouble() ?? 1,

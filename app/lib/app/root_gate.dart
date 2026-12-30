@@ -9,6 +9,7 @@ import '../data/active_branch.dart';
 import '../data/api_client.dart';
 import '../data/platform_owner_repository.dart';
 import '../data/pharmacy_code.dart';
+import '../data/server_identity.dart';
 
 import 'dart:io';
 
@@ -150,6 +151,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   /// بيقرا كود الصيدلية وبادئة الباركود من السيرفر ويخزنهم محليًا.
   Future<void> _captureContext() async {
     try {
+      // (بند ١/٢/٣ v1.3.1) قبل أي شاشة: لو السيرفر اتغير، الكاش القديم بيتشال
+      // وكود الصيدلية بيتسحب من السيرفر الجديد — الإيصالات ما تطلعش بكود قديم.
+      final db = await LocalDb.instance();
+      await ServerIdentity.ensure(db, _api);
       final ctx = await _api.raw('GET', '/api/context');
       await PharmacyCode.saveContext(ctx);
     } catch (_) {

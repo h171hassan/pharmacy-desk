@@ -339,7 +339,23 @@ class ProductRepository {
     final db = await _db;
     if (db == null) return null;
     final rows = await db.query('products', where: 'id = ?', whereArgs: [id], limit: 1);
-    return rows.isEmpty ? null : Product.fromDb(rows.first);
+    if (rows.isEmpty) return null;
+    final local = Product.fromDb(rows.first);
+    // (بند ٦ v1.3.1) الباركود في القايمة بييجي من السيرفر، والتفاصيل بتقرا
+    // المحلي — لو المحلي فاضي والسيرفر عنده رقم، بنجيب الرقم من السيرفر بدل
+    // ما التفاصيل تقول «لسه ما اتولّدش».
+    if (local.barcode.trim().isNotEmpty || local.serverId == null) return local;
+    try {
+      final client = await ApiClient.fromSettings();
+      final res = await client.raw('GET', '/api/products/${local.serverId}');
+      final map = (res['product'] as Map?)?.cast<String, dynamic>() ?? res;
+      final barcode = (map['barcode'] ?? '').toString().trim();
+      if (barcode.isEmpty) return local;
+      await db.update('products', {'barcode': barcode}, where: 'id = ?', whereArgs: [id]);
+      return local.copyWith(barcode: barcode);
+    } catch (_) {
+      return local;
+    }
   }
 
   Future<Product?> byBarcode(String barcode) async {

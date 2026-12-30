@@ -386,8 +386,45 @@ class ShiftRepository {
   Future<List<Expense>> expenses({int limit = 100}) async {
     final db = await _db;
     if (db == null) return const [];
+    // (بند ٦ v1.3.1) المصروفات اللي اتسجلت على السيرفر (أو من جهاز تاني) ما
+    // كانتش بتنزل خالص — التطبيق ما كانش بيندي `GET /api/expenses`، فتبويب
+    // المصروفات يفضل فاضي على ويندوز. بنسحب ونكاش، ولو أوفلاين بنكمل بالمحلي.
+    await _pullExpenses(db);
     final rows = await db.query('expenses', orderBy: 'created_at DESC', limit: limit);
     return rows.map(Expense.fromDb).toList();
+  }
+
+  /// سحب المصروفات من السيرفر وتخزينها محليًا (upsert بمفتاح server_id).
+  Future<void> _pullExpenses(Database db) async {
+    try {
+      final api = await ApiClient.fromSettings();
+      final res = await api.raw('GET', '/api/expenses');
+      final rows = ((res['rows'] as List?) ?? const []).whereType<Map>();
+      for (final raw in rows) {
+        final row = Map<String, dynamic>.from(raw);
+        final serverId = (row['id'] as num?)?.toInt() ?? 0;
+        if (serverId == 0) continue;
+        final values = <String, Object?>{
+          'server_id': serverId,
+          'category': (row['category'] ?? '').toString(),
+          'amount': (row['amount'] as num?)?.toDouble() ?? 0,
+          'method': (row['method'] ?? 'cash').toString(),
+          'note': (row['note'] ?? '').toString(),
+          'shift_id': (row['shift_id'] as num?)?.toInt(),
+          'user_name': (row['user_name'] ?? '').toString(),
+          'created_at': (row['created_at'] ?? '').toString(),
+        };
+        final existing =
+            await db.query('expenses', columns: ['id'], where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+        if (existing.isEmpty) {
+          await db.insert('expenses', values);
+        } else {
+          await db.update('expenses', values, where: 'id = ?', whereArgs: [existing.first['id']]);
+        }
+      }
+    } catch (_) {
+      // أوفلاين أو مفيش صلاحية رؤية — القايمة المحلية كفاية.
+    }
   }
 
   Future<double> expensesToday() async {

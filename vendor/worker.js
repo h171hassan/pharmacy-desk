@@ -4173,6 +4173,13 @@ async function _handlerFetch(req, env) {
         if (["products", "suppliers", "customers", "insurance_companies"].includes(table) && !String(b.name || "").trim()) {
           return err("\u0627\u0644\u0627\u0633\u0645 \u0645\u0637\u0644\u0648\u0628", 400);
         }
+        if (table === "expenses") {
+          // (بند ٦ v1.3.1) «يضيف وما يشوفش» مرفوض: نفس دور الرؤية المطلوب في
+          // GET /api/expenses هو المطلوب للإضافة.
+          const stW = await getSettings(env);
+          const minW = ["cashier", "pharmacist", "manager", "owner"].includes(stW.see_profit_min_role) ? stW.see_profit_min_role : "owner";
+          if (!can(user, minW)) return err("\u0645\u0641\u064a\u0634 \u0635\u0644\u0627\u062d\u064a\u0629 \u0644\u062a\u0633\u062c\u064a\u0644 \u0645\u0635\u0631\u0648\u0641 \u2014 \u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0629 \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0623\u0639\u0644\u0649. \u0627\u0637\u0644\u0628 \u0645\u0646 \u0627\u0644\u0645\u0627\u0644\u0643 \u064a\u0639\u0645\u0644\u0647.", 403);
+        }
         if (table === "expenses" && !(num(b.amount) > 0)) {
           return err("\u0645\u0628\u0644\u063a \u0627\u0644\u0645\u0635\u0631\u0648\u0641 \u0644\u0627\u0632\u0645 \u064a\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", 400);
         }
@@ -4665,6 +4672,9 @@ async function _handlerFetch(req, env) {
       await journalPurchase(env, user, po);
       const payable = r2c(num(po._payTotal !== void 0 ? po._payTotal : po.total));
       if (po.supplier_id && payable > 4e-3) await run(env, `UPDATE suppliers SET balance=balance+? WHERE id=?`, payable, po.supplier_id);
+      // (بند ٤ v1.3.1) الاستلام بيضيف تشغيلات ومخزون، واللوحة كانت بتفضل
+      // قديمة لأن المسار ده ما كانش بينضّف كاش اللوحة زي باقي المسارات.
+      await bustDash(env, po.branch_id || user.branch_id || null);
       await audit(env, user, "purchase_receive", "purchase_orders", po.id, po.code);
       return json2({ ok: true });
     }
@@ -5322,7 +5332,15 @@ async function _handlerFetch(req, env) {
     (SELECT COUNT(*) FROM shifts WHERE branch_id=br.id AND status='open') open_shifts,
     (SELECT COUNT(*) FROM online_orders WHERE branch_id=br.id AND status IN('new','confirmed','preparing','out_for_delivery')) open_orders
     FROM branches br LEFT JOIN users u ON u.id=br.manager_id ORDER BY br.id`);
-      return json2({ ok: true, rows, days, expiry_alert_days: expDays });
+      // (بند ٦ v1.3.1) قيمة المخزون ومبيعات الفترة والأرباح أرقام مالية:
+      // نفس قاعدة see_profit_min_role بدل ما تكون متاحة لأي «مدير».
+      const stC = await getSettings(env);
+      const minC = ["cashier", "pharmacist", "manager", "owner"].includes(stC.see_profit_min_role) ? stC.see_profit_min_role : "owner";
+      const maskedC = !can(user, minC);
+      const safeRows = maskedC
+        ? rows.map((r) => Object.assign({}, r, { stock_value: null, sales_period: null, expenses_period: null }))
+        : rows;
+      return json2({ ok: true, rows: safeRows, days, expiry_alert_days: expDays, money_hidden: maskedC });
     }
     if (path === "/api/branch-prices" && req.method === "GET") return json2({ ok: true, rows: await all(env, `SELECT bp.*,p.name product_name,p.price_box base_box,p.price_strip base_strip,br.name branch_name FROM branch_prices bp JOIN products p ON p.id=bp.product_id JOIN branches br ON br.id=bp.branch_id ORDER BY br.name,p.name`) });
     if (path === "/api/branch-prices" && req.method === "POST") {

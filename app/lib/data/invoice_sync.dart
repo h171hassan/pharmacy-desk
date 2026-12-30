@@ -247,9 +247,11 @@ class InvoiceSync {
         // (بند ٤ v1.3.0) السعر اللي بعد توزيع الخصومات (`price_after`) هو اللي
         // السيرفر بيرجّعه في المرتجع. استخدام `unit_price` كان بيخلي شاشة
         // المرتجع تقول 12.00 والسيرفر يرجّع 10.80 على بيع بكوبون.
-        final gross = _d(item['unit_price']);
-        final after = _d(item['price_after']);
-        final price = after > 0 ? after : gross;
+        // (بند ٥ v1.3.1) السطر بيتخزن بسعره الأصلي وخصمه زي ما الاتنين على
+        // السيرفر: 12.00 − 1.20 = 10.80. اللي كان غلط في 1.3.0 إني كنت بحط
+        // السعر بعد الخصم (10.80) وأطرح الخصم تاني (يطلع 9.60). المرتجع بياخد
+        // الصافي من `returnableLines` مش من العمود ده.
+        final price = _d(item['unit_price']);
         final discount = _d(item['discount_amount']);
         final lineTotal = (qtyStrips * price - discount);
         await db.insert('sale_items', {
