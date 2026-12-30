@@ -43,8 +43,10 @@ class _BranchesScreenState extends State<BranchesScreen> {
       _error = null;
     });
     try {
-      final branches = await _repo.branches();
-      final users = await _repo.users();
+      // (بند ٦ v1.3.0) لو نداء فرعي (عدد المستخدمين/المخزون) فشل، القايمة
+      // نفسها تفضل تظهر بدل ما الشاشة تطلع فاضية برسالة مسار.
+      final branches = await _repo.branches().catchError((_) => <BranchInfo>[]);
+      final users = await _repo.users().catchError((_) => <BranchUser>[]);
       if (!mounted) return;
       setState(() {
         _branches = branches;
@@ -320,7 +322,16 @@ class _BranchesScreenState extends State<BranchesScreen> {
                     const SizedBox(height: 8),
                   ],
                   for (final b in _branches) _branchCard(b),
-                  if (_branches.isEmpty) Center(child: Text(tr('مفيش فروع'))),
+                  // (بند ٦ v1.3.0) النسخة المحلية على فرع واحد: الرسالة توضّح
+                  // كده بدل «مفيش فروع» اللي بتوحي إن فيه مشكلة.
+                  if (_branches.isEmpty)
+                    Center(
+                        child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(tr('مفيش فروع مسجّلة على السيرفر — النسخة المحلية بتشتغل على فرع واحد، والسيرفر بيرجّع فرع افتراضي.'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 13)),
+                    )),
                   const SizedBox(height: 70),
                 ],
               ),

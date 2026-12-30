@@ -92,9 +92,10 @@ ok('المالك بيشوف سطور المصروفات في التدقيق',
   ownerAuditRows.some((r) => String(r.entity || '') === 'expenses' || /expense/i.test(String(r.action || ''))),
   `rows=${ownerAuditRows.length}`);
 
-// (بند ٤ v1.2.8) إصدار السيرفر لازم يقول 1.2.8 في /health
+// (بند ٤ v1.2.8) إصدار السيرفر لازم يطابق package.json في /health
 const health = await (await fetch(`${base}/health`)).json();
-ok('/health بيقول 1.2.8', health.version === '1.2.8', JSON.stringify(health).slice(0, 160));
+const pkgVersion = JSON.parse((await import('node:fs/promises')).readFile('package.json', 'utf8') ? await (await import('node:fs/promises')).readFile('package.json', 'utf8') : '{}').version;
+ok(`/health بيقول إصدار package.json (${pkgVersion})`, health.version === pkgVersion, JSON.stringify(health).slice(0, 160));
 
 const ownerExp = await call(owner, 'GET', '/api/expenses');
 ok('المالك لسه بيشوف المصروفات', ownerExp.status === 200 && Array.isArray(ownerExp.body.rows) && ownerExp.body.rows.length > 0);

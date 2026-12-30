@@ -3984,7 +3984,9 @@ async function _handlerFetch(req, env) {
         dash.profit = null;
         dash.profit_hidden = true;
       }
-      if (user.role === "cashier") {
+      // (بند ٧ v1.3.0) قيمة المخزون كانت مخفية عن الكاشير بس؛ أي دور تحت
+      // see_profit_min_role كان بيشوفها فيقدر يستنتج حجم الشغل. نفس القاعدة.
+      if (!can(user, minD)) {
         dash.stock = { batches: dash.stock.batches, value: null };
       }
       return json2({ ok: true, dashboard: dash });
@@ -4003,9 +4005,15 @@ async function _handlerFetch(req, env) {
       const [, table, id] = m, cfg = TABLES[table];
       if (req.method === "GET") {
         if (["suppliers", "insurance_companies"].includes(table) && !can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
-        // (بند ٢ v1.2.7) المصروفات للمالك بس: المدير كان بيقراها من هنا حتى لو
-        // الواجهة مخبيّاها، فيستنتج صافي الربح.
-        if (table === "expenses" && !can(user, "owner")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+        // (بند ٢ v1.2.7 + بند ٧ v1.3.0) المصروفات بتتحكم بيها
+        // `see_profit_min_role`: المدير كان بيضيف مصروف وما يقدرش يشوفه،
+        // والمالك اللي الإعداد بيسمح له كان بياخد 403 من هنا بالرغم إن
+        // `/api/reports` بيرجّعله المصروفات. الاتنين بقوا نفس القاعدة.
+        if (table === "expenses") {
+          const stX = await getSettings(env);
+          const minX = ["cashier", "pharmacist", "manager", "owner"].includes(stX.see_profit_min_role) ? stX.see_profit_min_role : "owner";
+          if (!can(user, minX)) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+        }
         if (["batches", "chronic_meds"].includes(table) && !can(user, "pharmacist")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
         let sql = `SELECT * FROM ${table}`;
         if (table === "batches") sql = `SELECT b.*,p.name product_name,s.name supplier_name,br.name branch_name FROM batches b JOIN products p ON p.id=b.product_id LEFT JOIN suppliers s ON s.id=b.supplier_id LEFT JOIN branches br ON br.id=b.branch_id ORDER BY b.expiry_date`;
@@ -4439,8 +4447,14 @@ async function _handlerFetch(req, env) {
       // من غير أي حركة مخزون أو قيد جديد.
       const retUuid = String(b.client_uuid || "").trim();
       if (retUuid) {
-        const dup = await one(env, `SELECT id,sale_id,total,refund_method FROM returns WHERE client_uuid=?`, retUuid).catch(() => null);
-        if (dup) return json2({ ok: true, id: dup.id, sale_id: dup.sale_id, total: num(dup.total), refund_method: dup.refund_method, duplicate: true });
+        const dup = await one(env, `SELECT r.id,r.sale_id,r.total,r.refund_method,s.code FROM returns r LEFT JOIN sales s ON s.id=r.sale_id WHERE r.client_uuid=?`, retUuid).catch(() => null);
+        // (بند ٧ v1.3.0) الرد المكرر كان بيرجع من غير `code`، فالتطبيق يطبع
+        // مرتجع بلا رقم. بنجيب كود الفاتورة ونبني رقم المرتجع بنفس الصيغة.
+        if (dup) {
+          // نفس صيغة الرقم اللي بتترجع في المرتجع الجديد بالظبط.
+          const code = "RT-" + String(dup.id).padStart(6, "0");
+          return json2({ ok: true, id: dup.id, sale_id: dup.sale_id, total: num(dup.total), refund_method: dup.refund_method, code, return_no: code, sale_code: dup.code || "", duplicate: true });
+        }
       }
       const s = await one(env, `SELECT * FROM sales WHERE id=?`, b.sale_id);
       if (!s || s.status === "held") return err("\u0641\u0627\u062A\u0648\u0631\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
@@ -5129,6 +5143,9 @@ async function _handlerFetch(req, env) {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
       if (t === "branches" && !(b.name || "").trim()) return err("\u0627\u0633\u0645 \u0627\u0644\u0641\u0631\u0639 \u0645\u0637\u0644\u0648\u0628");
       if (t === "branches" && (b.active === "" || b.active == null)) b.active = 1;
+      // (بند ٧ v1.3.0) كوبون/عرض من غير `active` كان بيتسجل 0 ويبقى غير قابل
+      // للاستخدام من غير أي رسالة. الافتراضي بقى مفعّل، والإيقاف صريح بـ0.
+      if ((t === "coupons" || t === "offers") && (b.active === "" || b.active == null)) b.active = 1;
       if (t === "offers" || t === "coupons") {
         if (t === "offers" && !String(b.title || "").trim()) return err("\u0627\u0633\u0645 \u0627\u0644\u0639\u0631\u0636 \u0645\u0637\u0644\u0648\u0628", 400);
         if (t === "coupons" && !String(b.code || "").trim()) return err("\u0643\u0648\u062f \u0627\u0644\u0643\u0648\u0628\u0648\u0646 \u0645\u0637\u0644\u0648\u0628", 400);

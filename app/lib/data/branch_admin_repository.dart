@@ -124,8 +124,9 @@ class BranchAdminRepository {
     final client = await _client();
     final res = await client.raw('GET', '/api/branches');
     final rows = ((res['rows'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    final users = await this.users();
-    final stock = await _stockByBranch();
+    final users = await this.users().catchError((_) => <BranchUser>[]);
+    // (بند ٦ v1.3.0) أرصدة الفروع نداء إضافي؛ فشله ما يمنعش عرض الفروع.
+    final stock = await _stockByBranch().catchError((_) => <int, ({int products, double stock})>{});
     final userCount = <int, int>{};
     for (final u in users) {
       if (u.branchId == null) continue;
