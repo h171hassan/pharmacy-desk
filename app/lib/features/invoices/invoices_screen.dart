@@ -684,7 +684,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ReturnSheet(lines: lines),
+      builder: (_) => _ReturnSheet(lines: lines, invoiceTotal: row.total),
     );
     if (result == null) return;
 
@@ -752,9 +752,13 @@ class _ReturnInput {
 }
 
 class _ReturnSheet extends StatefulWidget {
-  const _ReturnSheet({required this.lines});
+  const _ReturnSheet({required this.lines, required this.invoiceTotal});
 
   final List<ReturnableLine> lines;
+
+  /// إجمالي الفاتورة الأصلي زي ما هو مسجّل (بعد أي خصم على الفاتورة) — مش
+  /// (المباع × سعر الشريط)، لأن الاتنين بيختلفوا لو فيه خصم.
+  final double invoiceTotal;
 
   @override
   State<_ReturnSheet> createState() => _ReturnSheetState();
@@ -809,15 +813,6 @@ class _ReturnSheetState extends State<_ReturnSheet> {
           if ((double.tryParse(_controllers[line.productId]?.text.trim() ?? '') ?? 0) > 0)
             line.productId: (double.tryParse(_controllers[line.productId]!.text.trim()) ?? 0) * _factorOf(line)
       };
-
-  /// إجمالي الفاتورة قبل أي مرتجع = (المباع بالشرائط × سعر الشريط) لكل سطر.
-  double get _invoiceTotalBeforeReturns {
-    var total = 0.0;
-    for (final l in widget.lines) {
-      total += round2(l.pricePerStrip * l.soldStrips);
-    }
-    return round2(total);
-  }
 
   double get _preview {
     var total = 0.0;
@@ -972,7 +967,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
                       color: PharmColors.primaryOf(context)),
                   Text(
                       trf('الفاتورة قبل المرتجع {amount} ج.م',
-                          {'amount': bidiLtr(_invoiceTotalBeforeReturns.toStringAsFixed(2))}),
+                          {'amount': bidiLtr(widget.invoiceTotal.toStringAsFixed(2))}),
                       style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 11.5)),
                   Text(
                       trf('{qty} شريط', {
