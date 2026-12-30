@@ -299,8 +299,14 @@ class _LicenseStatusScreenState extends State<LicenseStatusScreen> {
                     const SizedBox(width: 8),
                     // (توحيد المصطلح) العنوان بيستخدم نفس شارة الحالة في كل
                     // الشاشات: تجربة / مفعّل / التجربة انتهت — مفيش «مقفول».
-                    Text(license?.stateBadge ?? tr('الترخيص غير مفعّل'),
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    // (بند ٨ v1.2.9) الشارة الطويلة («التجربة انتهت») كانت
+                    // بتزقّ الكارت وتتقص على الشاشات الضيقة — Expanded بتحلّها.
+                    Expanded(
+                      child: Text(license?.stateBadge ?? tr('الترخيص غير مفعّل'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
