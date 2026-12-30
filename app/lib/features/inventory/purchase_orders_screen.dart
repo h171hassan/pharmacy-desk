@@ -8,6 +8,7 @@ import '../../data/product_models.dart';
 import '../../data/product_repository.dart';
 import '../../data/purchase_order_repository.dart';
 import '../../app/bidi.dart';
+import '../../widgets/common.dart';
 
 /// أوامر الشراء: إنشاء أمر لمورد، قائمة بالأوامر، وتفاصيل كل أمر.
 class PurchaseOrdersScreen extends StatefulWidget {
