@@ -332,7 +332,13 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
     switch (_report) {
       case 'pnl':
         final revenue = _list(data['revenue'] ?? data['revenues']);
-        final expense = _list(data['expenses']);
+        // (بند ٧ v1.3.0) السيرفر بيرجّع `expenses` كرقم إجمالي، وسجل المصروفات
+        // في `expenses_ledger.rows` — الشاشة كانت بتقرا الرقم كأنه قايمة،
+        // فتبويب المصروفات يطلع فاضي عند المالك رغم إن المصروفات موجودة.
+        final expenseLedger = data['expenses_ledger'];
+        final expense = (expenseLedger is Map && expenseLedger['rows'] is List)
+            ? _list(expenseLedger['rows'])
+            : _list(data['expenses']);
         return [
           _sectionTitle(tr('الإيرادات')),
           for (final row in revenue)
@@ -346,7 +352,11 @@ class _AccountingReportsViewState extends State<AccountingReportsView> {
             _line('${row['name'] ?? row['code'] ?? '—'}',
                 r.read(row['amount'] ?? row['balance'], '${tr('المصروفات')}: ${row['name'] ?? row['code'] ?? ''}')),
           _total(tr('إجمالي المصروفات'),
-              r.orZero(data['total_expense'] ?? data['expense_total'], tr('إجمالي المصروفات'))),
+              r.orZero(
+                  data['total_expense'] ??
+                      data['expense_total'] ??
+                      (expenseLedger is Map ? expenseLedger['total'] : null),
+                  tr('إجمالي المصروفات'))),
           const SizedBox(height: 10),
           _total(tr('صافي الربح'),
               r.read(data['net_profit'] ?? data['net'] ?? data['profit'], tr('صافي الربح')),

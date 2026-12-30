@@ -460,7 +460,15 @@ class CatalogSync {
         continue;
       }
 
-      await db.update('products', {...product.toDb(), 'on_server': 1},
+      // (بند ٧ v1.3.0) السيرفر لو رجّع باركود فاضي ما نمسحش الباركود المحلي:
+      // الصنف كان بيبان بباركود في القايمة (نفس مصدر السيرفر) وفاضي في
+      // التفاصيل (بتقرا القاعدة المحلية).
+      final row = {...product.toDb(), 'on_server': 1};
+      final localBarcode = (existing.first['barcode'] ?? '').toString().trim();
+      if ((row['barcode'] ?? '').toString().trim().isEmpty && localBarcode.isNotEmpty) {
+        row['barcode'] = localBarcode;
+      }
+      await db.update('products', row,
           where: 'id = ?', whereArgs: [localId]);
       count++;
     }

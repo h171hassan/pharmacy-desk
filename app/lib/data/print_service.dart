@@ -89,3 +89,20 @@ class PrintService {
 
   Future<void> print(ReceiptData data) => printer.print(data);
 }
+
+/// (بند ٧ v1.3.0) رسالة طباعة مفهومة بدل `PlatformException(...)` الخام.
+/// المستخدم مش عارف يعني إيه كود خطأ من البلوتوث — لازم يعرف يعمل إيه.
+String printErrorText(Object e) {
+  final raw = e.toString();
+  final low = raw.toLowerCase();
+  if (low.contains('bluetooth')) {
+    return tr('مش قادر أوصل للطابعة بالبلوتوث — اتأكد إنها مشغولة ومقترنة بالجهاز، أو اختار طابعة تانية من إعدادات الطباعة.');
+  }
+  if (low.contains('permission')) {
+    return tr('التطبيق محتاج إذن البلوتوث/الملفات للطباعة — فعّله من إعدادات الجهاز وجرّب تاني.');
+  }
+  if (low.contains('platformexception') || low.contains('missingpluginexception')) {
+    return tr('الطباعة مش متاحة على الجهاز ده بالطريقة المختارة — راجع إعدادات الطباعة (بلوتوث/شبكة/USB).');
+  }
+  return raw.replaceFirst('Exception: ', '');
+}

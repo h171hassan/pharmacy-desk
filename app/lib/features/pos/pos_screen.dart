@@ -2551,7 +2551,12 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                         : (_method == 'credit' ? 0 : _paidValue),
                     total: total,
                     customerId: _customerId,
-                    couponCode: _coupon.text.trim(),
+                    // (بند ٧ v1.3.0) كود غير صالح كان بيتبعت مع الدفع فيرفضه
+                    // السيرفر وتقف الفاتورة. بنبعت الكود بس لو اتطبق فعلًا؛
+                    // غير كده الفاتورة تتم من غيره والمستخدم يشيله.
+                    couponCode: _couponError == null && _couponDiscount > 0
+                        ? _coupon.text.trim()
+                        : '',
                     loyaltyPoints: _pointsToUse,
                     paidParts: _split || _method == 'credit' ? parts : null,
                     totals: _totals,

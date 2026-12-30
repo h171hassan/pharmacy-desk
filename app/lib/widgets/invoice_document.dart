@@ -20,9 +20,13 @@ Future<void> showInvoiceDocument(
   Widget Function(BuildContext dialogContext)? below,
 }) {
   final accent = data.isReturn ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context);
+  // (بند ٧ v1.3.0) زر المرتجع (below) كان بيقع تحت حدود الحوار على الشاشات
+  // القصيرة. الحوار بقى قابل للتمرير بارتفاع محدود وأزراره ظاهرة دايمًا.
+  final maxBody = MediaQuery.of(context).size.height * 0.6;
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
+      scrollable: true,
       title: Row(
         children: [
           Icon(data.isReturn ? Icons.assignment_return_rounded : Icons.receipt_long_rounded,
@@ -36,11 +40,14 @@ Future<void> showInvoiceDocument(
       ),
       content: SizedBox(
         width: 340,
-        child: SingleChildScrollView(
-          child: InvoiceDocumentBody(
-            data: data,
-            note: note,
-            below: below == null ? null : below(ctx),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxBody),
+          child: SingleChildScrollView(
+            child: InvoiceDocumentBody(
+              data: data,
+              note: note,
+              below: below == null ? null : below(ctx),
+            ),
           ),
         ),
       ),
@@ -65,7 +72,8 @@ Future<void> showInvoiceDocument(
               } catch (e) {
                 if (ctx.mounted) {
                   ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(content: Text(trf('تعذرت الطباعة: {error}', {'error': '$e'}))));
+                      // (بند ٧ v1.3.0) رسالة عربية واضحة بدل PlatformException.
+                      SnackBar(content: Text(trf('تعذرت الطباعة: {error}', {'error': printErrorText(e)}))));
                 }
               }
             },
