@@ -1484,6 +1484,15 @@ const Map<String, String> kEnglishStrings = {
   'إجمالي المرتجع {amount} ج.م': 'Return total EGP {amount}',
   'الفاتورة قبل المرتجع {amount} ج.م': 'Invoice before return EGP {amount}',
   'قبل المرتجع {amount}': 'Before return {amount}',
+  // (بند ٦/٧ v1.3.0)
+  'مفيش فروع مسجّلة على السيرفر — النسخة المحلية بتشتغل على فرع واحد، والسيرفر بيرجّع فرع افتراضي.':
+      'No branches registered on the server — the local edition runs on one branch, and the server returns a default branch.',
+  'مش قادر أوصل للطابعة بالبلوتوث — اتأكد إنها مشغولة ومقترنة بالجهاز، أو اختار طابعة تانية من إعدادات الطباعة.':
+      'Cannot reach the printer over Bluetooth — make sure it is on, paired, and not busy, or pick another printer in print settings.',
+  'التطبيق محتاج إذن البلوتوث/الملفات للطباعة — فعّله من إعدادات الجهاز وجرّب تاني.':
+      'The app needs the Bluetooth/files permission to print — enable it in the device settings and try again.',
+  'الطباعة مش متاحة على الجهاز ده بالطريقة المختارة — راجع إعدادات الطباعة (بلوتوث/شبكة/USB).':
+      'Printing is not available on this device with the selected method — check print settings (Bluetooth/network/USB).',
   'الاعتماد خد وقت أطول من المتوقع. السيرفر ممكن يكون سجّل الجرد فعلًا. اضغط «تحديث البنود» واتأكد قبل ما تعيد الاعتماد.': 'Approval took longer than expected. The server may have recorded the count already. Tap "Refresh lines" and check before approving again.',
   'البورت': 'Port',
   'الجهاز مفعّل · {name}': 'Device activated · {name}',
