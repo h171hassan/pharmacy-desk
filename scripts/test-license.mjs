@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { deviceCodeFromFingerprint, verifyLicense, deviceHash, crockfordEncode, RESULT, LicenseStore } from '../src/license.mjs';
 import { buildRequest, parseRequest } from '../src/license_v2.mjs';
+import { carriedDays, priorExpiryMs, renewalBaseMs, renewalExpiryMs, DAY_MS } from '../src/license_renewal.mjs';
 import { D1 } from '../src/d1.mjs';
 import { loadConfig } from '../src/env.mjs';
+import { prepareTestEnv } from './_testenv.mjs';
 
 const vectors = JSON.parse(readFileSync(new URL('../test/fixtures/phl1-vectors.json', import.meta.url), 'utf8'));
 let pass = 0;
@@ -61,8 +63,37 @@ const legacyCode = 'REQ1-' + (crockfordEncode(legacy).match(/.{1,4}/g) || []).jo
 const legacyParsed = parseRequest(legacyCode);
 ok('كود REQ1 القديم لسه مقبول', legacyParsed.ok === true && legacyParsed.plan.code === 'Q' && legacyParsed.legacy === true, JSON.stringify(legacyParsed).slice(0, 120));
 
+// (v1.1.0) التجديد المبكر: الأيام المتبقية بتتضاف على المدة الجديدة.
+{
+  const at = Date.parse('2026-12-30T10:00:00.000Z');
+  const hex = 'aabbccddeeff00112233';
+  const other = 'ffeeddccbbaa33221100';
+  const entries = [
+    { deviceHash: hex, expiresAtMs: at + 10 * DAY_MS, perpetual: false },
+    { deviceHash: other, expiresAtMs: at + 99 * DAY_MS, perpetual: false },
+    { deviceHash: hex, expiresAtMs: at + 4 * DAY_MS, perpetual: false },
+  ];
+  ok('renewal: no prior key starts today', renewalBaseMs(at, priorExpiryMs([], hex, at)) === at);
+  ok('renewal: prior active key found for the same device only', priorExpiryMs(entries, hex, at) === at + 10 * DAY_MS, String(priorExpiryMs(entries, hex, at)));
+  ok('renewal: other device expiry ignored', priorExpiryMs(entries, other, at) === at + 99 * DAY_MS);
+  ok('renewal: expired prior key does not extend', priorExpiryMs([{ deviceHash: hex, expiresAtMs: at - DAY_MS }], hex, at) === null);
+  ok('renewal: perpetual prior key does not extend', priorExpiryMs([{ deviceHash: hex, perpetual: true, expiresAtMs: at + 30 * DAY_MS }], hex, at) === null);
+  ok('renewal: 30-day renewal on 10 remaining = 40 days total', renewalExpiryMs(at, 30, priorExpiryMs(entries, hex, at)) === at + 40 * DAY_MS);
+  ok('renewal: carried days reported', carriedDays(at, priorExpiryMs(entries, hex, at)) === 10);
+  ok('renewal: expired license restarts from today', renewalExpiryMs(at, 90, null) === at + 90 * DAY_MS);
+  ok('renewal: perpetual plan has no expiry', renewalExpiryMs(at, 0, priorExpiryMs(entries, hex, at)) === null);
+  // السجلات القديمة مخزّنة تاريخ بس: بنحسبها من أول اليوم (مش آخره) عشان ما
+  // ندّيش أيام زيادة عن المدفوع.
+  const legacy = [{ deviceHash: hex, expiresAt: '2027-01-09' }];
+  ok('renewal: legacy date-only entry parsed at start of day', priorExpiryMs(legacy, hex, at) === Date.parse('2027-01-09T00:00:00.000Z'), String(priorExpiryMs(legacy, hex, at)));
+  ok('renewal: legacy entry inside the same day is not counted', priorExpiryMs([{ deviceHash: hex, expiresAt: '2026-12-30' }], hex, at) === null);
+}
+
 // trial + lock
-const cfg = loadConfig();
+// (v1.1.0) الاختبار ده بيشتغل من نسخة نظيفة: بيبني قاعدة مؤقتة في /tmp بدل ما
+// يفترض إن فيه data/pharmacy.db جاهز في مجلد الشغل.
+const testEnv = prepareTestEnv('test-license', 8799);
+const cfg = { ...loadConfig(), dbFile: testEnv.db, dataDir: testEnv.dataDir };
 const db = new D1(cfg.dbFile);
 const store = new LicenseStore(db, cfg.dataDir);
 const fp = vectors.vectors[0].fingerprint_string;

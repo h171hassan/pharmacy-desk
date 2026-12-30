@@ -13,6 +13,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'keys.dart';
 import 'license.dart';
+import 'renewal.dart';
 import 'store.dart';
 
 const Color _brand = Color(0xFF0F6E5C);
@@ -494,8 +495,15 @@ class _IssueTabState extends State<IssueTab> {
       final random = Random.secure();
       final nonce =
           Uint8List.fromList(List<int>.generate(4, (_) => random.nextInt(256)));
-      final expires =
-          info.plan.perpetual ? null : now.add(Duration(days: info.plan.days));
+      // (v1.1.0) التجديد المبكر: لو الجهاز ده ليه مفتاح ساري في السجل، المدة
+      // الجديدة بتبدأ من تاريخ انتهائه — الأيام المتبقية بتتضاف مش بتضيع.
+      final priorExpiry = widget.register.latestExpiryFor(info.deviceCode);
+      final carried = carriedDays(now: now, priorExpiry: priorExpiry);
+      final expires = renewalExpiry(
+        now: now,
+        planDays: info.plan.days,
+        priorExpiry: priorExpiry,
+      );
       final key = await widget.signer.issue(
         deviceHashBytes: info.deviceHash,
         planCode: info.plan.code,
@@ -525,6 +533,7 @@ class _IssueTabState extends State<IssueTab> {
         requestCode: info.code,
         issuedAt: _isoDate(now),
         expiresAt: expires == null ? null : _isoDate(expires),
+        expiresAtMs: expires?.millisecondsSinceEpoch,
         perpetual: info.plan.perpetual,
         nonce: nonceHex,
         key: key,
@@ -539,6 +548,9 @@ class _IssueTabState extends State<IssueTab> {
         _parseError = null;
         _serialCtrl.text = widget.register.nextSerial.toString();
       });
+      if (carried > 0) {
+        _snack('الجهاز ده كان ليه $carried يوم متبقية — اتضافوا على المدة الجديدة');
+      }
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,

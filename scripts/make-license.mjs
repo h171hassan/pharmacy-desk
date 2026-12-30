@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
 import { crockfordEncode, crockfordDecode, deviceHash, PUBLIC_KEY_B64 } from '../src/license.mjs';
 import { PLANS, V2_PAYLOAD_LEN, V2_TOTAL_LEN, buildPayload, parseRequest, verifyLicenseV2 } from '../src/license_v2.mjs';
+import { carriedDays, priorExpiryMs, renewalExpiryMs } from '../src/license_renewal.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
@@ -151,7 +152,12 @@ function issue({ pharmacy, planCode, hashBytes, installId = null, note = '', req
   }
   const key = privateKey();
   const issuedAt = arg('issued') ? new Date(arg('issued')) : today();
-  const expiresAt = plan.days ? new Date(issuedAt.getTime() + plan.days * DAY) : null;
+  // (v1.1.0) التجديد المبكر: لو الجهاز ده ليه مفتاح ساري، المدة بتبدأ من
+  // تاريخ انتهائه — الأيام المتبقية بتتضاف.
+  const priorMs = priorExpiryMs(reg.entries, hashBytes.toString('hex'), issuedAt.getTime());
+  const carried = carriedDays(issuedAt.getTime(), priorMs);
+  const expiresMs = renewalExpiryMs(issuedAt.getTime(), plan.days, priorMs);
+  const expiresAt = expiresMs ? new Date(expiresMs) : null;
   const payload = buildPayload({
     deviceHashBytes: hashBytes,
     planCode,
@@ -200,6 +206,7 @@ function issue({ pharmacy, planCode, hashBytes, installId = null, note = '', req
     installId,
     issuedAt: issuedAt.toISOString().slice(0, 10),
     expiresAt: expiresAt ? expiresAt.toISOString().slice(0, 10) : null,
+    expiresAtMs: expiresAt ? expiresAt.getTime() : null,
     perpetual: !expiresAt,
     nonce: payload.subarray(10, 14).toString('hex'),
     key: text,
@@ -229,6 +236,7 @@ function issue({ pharmacy, planCode, hashBytes, installId = null, note = '', req
   console.log('  كود الجهاز  :', entry.deviceCode, '(داخلي للسجل)');
   if (installId) console.log('  معرّف التثبيت:', installId);
   console.log('  الإصدار     :', entry.issuedAt);
+  if (carried > 0) console.log('  تجديد مبكر  :', 'الجهاز ده كان ليه', carried, 'يوم متبقية — اتضافوا على المدة الجديدة');
   console.log('  الانتهاء    :', entry.perpetual ? 'دائم' : entry.expiresAt + ' (آخر اليوم)');
   console.log('  المفتاح     :', text);
   console.log('  بصيغة مقروءة:', prettyKey(text));

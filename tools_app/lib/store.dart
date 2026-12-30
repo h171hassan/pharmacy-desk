@@ -19,6 +19,7 @@ class RegisterEntry {
     required this.nonce,
     required this.key,
     required this.createdAt,
+    this.expiresAtMs,
     this.note = '',
   });
 
@@ -35,6 +36,10 @@ class RegisterEntry {
   final String nonce;
   final String key;
   final String createdAt;
+
+  /// (v1.1.0) الانتهاء بالمللي ثانية — أساس التجديد المبكر بدقة.
+  /// اختياري: السجلات القديمة عندها `expiresAt` تاريخ بس.
+  final int? expiresAtMs;
   final String note;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -51,6 +56,7 @@ class RegisterEntry {
         'nonce': nonce,
         'key': key,
         'createdAt': createdAt,
+        'expiresAtMs': expiresAtMs,
         'note': note,
       };
 
@@ -68,6 +74,7 @@ class RegisterEntry {
         nonce: (json['nonce'] ?? '') as String,
         key: (json['key'] ?? '') as String,
         createdAt: (json['createdAt'] ?? '') as String,
+        expiresAtMs: (json['expiresAtMs'] as num?)?.toInt(),
         note: (json['note'] ?? '') as String,
       );
 }
@@ -89,6 +96,26 @@ class Register {
   int get totalPrice => entries.fold<int>(0, (s, e) => s + e.price);
 
   bool hasSerial(int serial) => entries.any((e) => e.serial == serial);
+
+  /// (v1.1.0) آخر تاريخ انتهاء مسجّل للجهاز ده — أساس التجديد المبكر.
+  /// بترجع null لو مفيش مفتاح سابق للجهاز أو كل مفاتيحه دائمة.
+  DateTime? latestExpiryFor(String deviceCode) {
+    final code = deviceCode.trim();
+    if (code.isEmpty) return null;
+    DateTime? latest;
+    for (final e in entries) {
+      if (e.deviceCode.trim() != code) continue;
+      if (e.perpetual) continue;
+      DateTime? at;
+      final ms = e.expiresAtMs;
+      if (ms != null) at = DateTime.fromMillisecondsSinceEpoch(ms);
+      final raw = (e.expiresAt ?? '').trim();
+      if (at == null && raw.isNotEmpty) at = DateTime.tryParse(raw);
+      if (at == null) continue;
+      if (latest == null || at.isAfter(latest)) latest = at;
+    }
+    return latest;
+  }
 
   bool hasKey(String key) => entries.any((e) => e.key == key);
 
