@@ -2328,24 +2328,37 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      key: const ValueKey('coupon-code'),
-                      controller: _coupon,
-                      // (بند ٨ v1.2.9) العنوان العائم كان بيلبس على إطار الحقل
-                      // زي شاشة أمر الشراء — بقى hint جوه الحقل.
-                      decoration: InputDecoration(
-                        hintText: tr('كود خصم'),
-                        errorText: _couponError,
-                        suffixIcon: _checkingCoupon
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                            : IconButton(
-                                key: const ValueKey('coupon-apply'),
-                                icon: const Icon(Icons.check_circle_outline, size: 18),
-                                onPressed: _previewCoupon,
-                                tooltip: tr('تحقق من الكود'),
-                              ),
-                      ),
-                      onSubmitted: (_) => _previewCoupon(),
+                    // (بند ٨ v1.2.9) العنوان العائم كان بيلبس على إطار الحقل
+                    // زي شاشة أمر الشراء — بقى سطر صغير فوق الحقل.
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 2, bottom: 4),
+                          child: Text(tr('كود خصم'),
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: PharmColors.mutedOf(context))),
+                        ),
+                        TextField(
+                          key: const ValueKey('coupon-code'),
+                          controller: _coupon,
+                          decoration: InputDecoration(
+                            errorText: _couponError,
+                            suffixIcon: _checkingCoupon
+                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                : IconButton(
+                                    key: const ValueKey('coupon-apply'),
+                                    icon: const Icon(Icons.check_circle_outline, size: 18),
+                                    onPressed: _previewCoupon,
+                                    tooltip: tr('تحقق من الكود'),
+                                  ),
+                          ),
+                          onSubmitted: (_) => _previewCoupon(),
+                        ),
+                      ],
                     ),
                   ),
                   if (_customer != null && _customer!.loyaltyPoints > 0) ...[
