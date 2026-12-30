@@ -165,10 +165,11 @@ class LicenseStatus {
     if (expiresAt.isEmpty) return tr('دائم');
     if (daysLeft != null) {
       if (daysLeft! < 0)
-        return trf('منتهي من {days} يوم', {'days': -daysLeft!});
+        // (بند ٦ v1.3.1) الأيام كانت بتطلع «0.0 منتهي» لأنها double — بنقرّبها.
+        return trf('منتهي من {days} يوم', {'days': '${(-daysLeft!).round()}'});
       return trf('{date} (باقي {days} يوم)', {
         'date': expiresAt,
-        'days': daysLeft!,
+        'days': '${daysLeft!.round()}',
       });
     }
     return expiresAt;
