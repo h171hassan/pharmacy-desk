@@ -103,7 +103,8 @@ class ProductRepository {
         final found = await db.query('products', where: 'server_id = ?', whereArgs: [serverProduct.serverId], limit: 1);
         if (found.isNotEmpty) local = found.first;
       }
-      final product = local == null ? serverProduct : Product.fromDb(local).copyWith(
+      final localProduct = local == null ? null : Product.fromDb(local);
+      final product = localProduct == null ? serverProduct : localProduct.copyWith(
             name: serverProduct.name,
             priceStrip: serverProduct.priceStrip,
             priceBox: serverProduct.priceBox,
@@ -112,7 +113,12 @@ class ProductRepository {
             priceUnit: serverProduct.priceUnit,
             unitsPerStrip: serverProduct.unitsPerStrip,
             activeIngredient: serverProduct.activeIngredient,
-            barcode: serverProduct.barcode,
+            // (بند ٨ v1.2.8) السيرفر لو رجّع باركود فاضي ما نمسحش الباركود
+            // المحلي: الصنف اللي باركوده اتولّد محليًا كان بيرجع فاضي بعد أول
+            // مزامنة، فشاشة تفاصيل المنتج على ويندوز كانت بتقول «لسه ما اتولّدش».
+            barcode: serverProduct.barcode.trim().isEmpty
+                ? (localProduct?.barcode ?? serverProduct.barcode)
+                : serverProduct.barcode,
             // رصيد السيرفر: من غيره البديل اللي في فرع تاني بيطلع «مخزون صفر»
             // ويتشال من قايمة البدائل.
             stockStrips: serverProduct.stockStrips,
