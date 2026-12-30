@@ -329,8 +329,8 @@ class ReturnRepository {
     // معرّف المرتجع الفريد — بره الترانزاكشن عشان يفضل ثابت لو اتعادت.
     final returnUuid = 'rt-${invoice.id}-${DateTime.now().microsecondsSinceEpoch}';
 
-    return db.transaction((txn) async {
-      final returnId = await txn.insert('returns', {
+    final returnId = await db.transaction((txn) async {
+      final newId = await txn.insert('returns', {
         'sale_id': invoice.id,
         'invoice_no': invoice.invoiceNo,
         'total': plan.total,
@@ -343,7 +343,7 @@ class ReturnRepository {
       final payloadItems = <Map<String, Object?>>[];
       for (final line in plan.lines) {
         await txn.insert('return_items', {
-          'return_id': returnId,
+          'return_id': newId,
           'product_id': line.productId,
           'product_name': line.productName,
           'batch_id': line.batchId,
@@ -373,7 +373,7 @@ class ReturnRepository {
       await txn.insert('outbox', {
         'entity': 'return',
         'op': 'create',
-        'local_id': returnId,
+        'local_id': newId,
         'payload': jsonEncode({
           'sale_id': invoice.serverId,
           // (بند ٣ v1.2.5) معرّف ثابت للمرتجع ده: بيتولد مرة واحدة وقت
@@ -390,7 +390,7 @@ class ReturnRepository {
         'created_at': DateTime.now().toIso8601String(),
       });
 
-      return ReturnResult(returnId: returnId, total: plan.total, strips: plan.strips);
+      return newId;
     });
 
     // (بند ٣ v1.2.8) الإيصال الفوري كان بيطبع «مؤقت #n» لحد المزامنة الجاية

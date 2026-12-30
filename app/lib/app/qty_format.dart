@@ -12,7 +12,7 @@ String _num(double v) {
 }
 
 /// رقم مختصر من غير أصفار على الشمال: 1.00 → 1، و1.50 → 1.5.
-String shortQty(double v) => _num(v);
+String shortQty(num v) => _num(v.toDouble());
 
 /// [strips] إجمالي الشرائط، [stripsPerBox] شريط في العلبة،
 /// [unitsPerStrip] قرص/كبسولة في الشريط، و[unitLabel] اسم الوحدة الصغيرة
