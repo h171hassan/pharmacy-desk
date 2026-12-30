@@ -63,11 +63,11 @@ void main() {
       RegisterEntry(
         serial: 4, pharmacy: 'د', planCode: 'M', planLabel: 'شهري', price: 500,
         deviceCode: 'DC1-AAAA', requestCode: 'REQ2-4', issuedAt: '2026-12-28',
-        expiresAt: '2027-01-28', expiresAtMs: DateTime(2027, 1, 28, 18, 30).millisecondsSinceEpoch,
+        expiresAt: '2027-03-05', expiresAtMs: DateTime(2027, 3, 5, 18, 30).millisecondsSinceEpoch,
         perpetual: false, nonce: 'n4', key: 'k4', createdAt: '2026-12-28T00:00:00Z',
       ),
     ]);
-    expect(precise.latestExpiryFor('DC1-AAAA'), DateTime(2027, 1, 28, 18, 30));
+    expect(precise.latestExpiryFor('DC1-AAAA'), DateTime(2027, 3, 5, 18, 30));
     expect(register.latestExpiryFor('DC1-AAAA'), DateTime(2027, 2, 10));
     expect(register.latestExpiryFor('DC1-BBBB'), DateTime(2027, 3, 1));
     expect(register.latestExpiryFor('DC1-CCCC'), isNull);
