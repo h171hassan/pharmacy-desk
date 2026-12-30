@@ -41,11 +41,34 @@ class ServerDiscovery {
     bool scanSubnet = true,
   }) async {
     final found = <String, DiscoveredServer>{};
-    await _broadcast(found, timeout: timeout);
+    // (بند ٧ v1.2.8) عناوين معروفة بنجرّبها الأول قبل البث: مضيف المحاكي
+    // (10.0.2.2) والبوابة. على محاكي قديم بطيء البث UDP بيضيع والمهلة
+    // القصيرة بتخلي المسح ما يلاقي حاجة، فالتجربة المباشرة دي بتنجّي الحالة.
+    await _probeKnown(found);
+    if (found.isEmpty) await _broadcast(found, timeout: timeout);
     if (found.isEmpty && scanSubnet) {
       await _scanSubnet(found);
     }
     return found.values.toList();
+  }
+
+  /// تجربة عناوين معروفة على طول (مضيف المحاكي + البوابة).
+  static Future<void> _probeKnown(Map<String, DiscoveredServer> found) async {
+    final client = HttpClient()..connectionTimeout = const Duration(milliseconds: 1500);
+    try {
+      final hosts = <String>{'10.0.2.2'};
+      try {
+        for (final iface in await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false)) {
+          for (final addr in iface.addresses) {
+            final p = addr.address.split('.');
+            if (p.length == 4) hosts.add('${p[0]}.${p[1]}.${p[2]}.1');
+          }
+        }
+      } catch (_) {}
+      await Future.wait([for (final h in hosts) _probeHost(client, h, found)]);
+    } finally {
+      client.close(force: true);
+    }
   }
 
   /// بث UDP على كل العناوين الممكنة، وبيجمع كل الردود لحد انتهاء المدة.
@@ -122,13 +145,15 @@ class ServerDiscovery {
       }
     } catch (_) {}
     if (prefixes.isEmpty) return;
-    final client = HttpClient()..connectionTimeout = const Duration(milliseconds: 400);
+    // (بند ٧ v1.2.8) ٤٠٠ مللي كانت قصيرة على محاكي/جهاز قديم: الطلب بيتأخر
+    // فالسيرفر الشغال ما بيتلقاش. وسّعناها وبقى التوازي ٦٤.
+    final client = HttpClient()..connectionTimeout = const Duration(milliseconds: 1500);
     try {
       for (final prefix in prefixes) {
         final pending = <Future<void>>[];
         for (var host = 1; host <= 254; host++) {
           pending.add(_probeHost(client, '$prefix.$host', found));
-          if (pending.length >= 32) {
+          if (pending.length >= 64) {
             await Future.wait(pending);
             pending.clear();
             if (found.isNotEmpty) return;
@@ -146,9 +171,9 @@ class ServerDiscovery {
     try {
       final req = await client
           .getUrl(Uri.parse('http://$host:8787/health'))
-          .timeout(const Duration(milliseconds: 500));
-      final res = await req.close().timeout(const Duration(milliseconds: 700));
-      final body = await res.transform(utf8.decoder).join().timeout(const Duration(milliseconds: 700));
+          .timeout(const Duration(milliseconds: 2500));
+      final res = await req.close().timeout(const Duration(milliseconds: 3000));
+      final body = await res.transform(utf8.decoder).join().timeout(const Duration(milliseconds: 3000));
       if (res.statusCode == 200 && body.contains('pharmadesk')) {
         final url = 'http://$host:8787';
         found[url] = DiscoveredServer(url: url, name: '', version: '');
