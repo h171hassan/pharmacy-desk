@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 import 'api_client.dart';
 import 'auto_sync.dart';
 import 'local_db.dart';
+import 'sync_engine.dart';
 
 double _num(Object? v) {
   if (v == null || v == '') return 0;
@@ -303,6 +304,15 @@ class PurchaseOrderRepository {
       });
       return id;
     });
+    // (بند ٨ v1.2.8) أول رسم للقايمة كان بيعرض «مستني المزامنة» لحد الدورة
+    // الجاية (٣٠ ثانية). بنرفع الأمر على طول لو الشبكة موجودة، والطابور بيفضل
+    // زي ما هو لو مفيش شبكة.
+    try {
+      final api = await _client();
+      await SyncEngine(api: api, db: database).push();
+    } catch (_) {
+      // أوفلاين — المزامنة الدورية هترفعه.
+    }
     AutoSync.instance.kick();
     return orderId;
   }
