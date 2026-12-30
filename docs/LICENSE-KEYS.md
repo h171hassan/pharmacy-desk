@@ -12,17 +12,26 @@
   + إصدار جديد بـ`PUBLIC_KEY_B64` جديد. احتفظ بنسخة احتياطية.
 
 
-## نسخة احتياطية مشفّرة (داخل الريبو)
-الملف المشفّر آمن يتخزن في الريبو لأنه مشفّر بمفتاح مشتق من عبارة سرية:
+## نسخة احتياطية مشفّرة (بره الريبو — ٣٠ ديسمبر ٢٠٢٦)
+**الملف المشفّر مابقاش في الريبو.** كان متسجّل في ريبو عام (تاريخ ٢٧–٣٠ ديسمبر)،
+والقرار إنه يتحفظ في مكان خاص ويتحقن وقت البناء من سر `LICENSE_KEY_ENC_B64`:
+
+- مكانه الدائم: الـvault (`~/.vault/pharmadesk-license-key/license-key.enc`)، ونسخة عند المالك.
+- وقت البناء: وركفلو `build-tools-app` و`test-dart` بيكتبوا `tools_app/assets/license-key.enc`
+  من السر ده قبل `flutter pub get`، وبيرفضوا البناء لو السر مش موجود أو الملف متسجّل في الريبو.
+- الملف القديم اللي كان في الريبو لسه موجود في تاريخ الجيت — أي حد عمل clone قبل التنظيف معاه نسخة،
+  والحماية عليه هي قوة العبارة السرية بس.
+
+طريقة التشفير (نفسها، بتشتغل على أي مسار):
 
 ```bash
 # تشفير (العبارة السرية من متغيّر بيئة أو stdin — مش بتتكتب في أي ملف)
 PHARMADESK_KEY_PASSPHRASE='…' node scripts/encrypt-license-key.mjs \
-  --in /path/to/private.b64 --out secrets/license-key.enc
+  --in /path/to/private.b64 --out ~/.vault/pharmadesk-license-key/license-key.enc
 
 # فك التشفير عند الحاجة
 PHARMADESK_KEY_PASSPHRASE='…' node scripts/decrypt-license-key.mjs \
-  --in secrets/license-key.enc > /tmp/private.b64
+  --in ~/.vault/pharmadesk-license-key/license-key.enc > /tmp/private.b64
 ```
 
 - AES-256-GCM + scrypt (N=32768, r=8, p=1)، وعبارة سرية ١٢ حرف على الأقل.

@@ -26,11 +26,22 @@ jobs:
           channel: stable
           cache: true
 
-      - name: المفتاح المشفّر لازم يكون موجود (الأداة بتفتحه بالعبارة السرية)
+      - name: حقن المفتاح المشفّر من الأسرار (مش من الريبو)
+        env:
+          LICENSE_KEY_ENC_B64: ${{ secrets.LICENSE_KEY_ENC_B64 }}
         run: |
           set -e
-          test -s assets/license-key.enc
-          echo "assets/license-key.enc موجود ($(wc -c < assets/license-key.enc) بايت)"
+          if [ -z "$LICENSE_KEY_ENC_B64" ]; then
+            echo "مفيش سر LICENSE_KEY_ENC_B64 — الأداة مش هتتبني من غير المفتاح المشفّر."
+            exit 1
+          fi
+          if git ls-files --error-unmatch assets/license-key.enc >/dev/null 2>&1; then
+            echo "المفتاح المشفّر متسجّل في الريبو — مرفوض. لازم يتحقن وقت البناء بس."
+            exit 1
+          fi
+          mkdir -p assets
+          printf '%s' "$LICENSE_KEY_ENC_B64" | base64 -d > assets/license-key.enc
+          python3 -c "import json;b=json.load(open('assets/license-key.enc'));assert b.get('kdf')=='scrypt' and b.get('cipher')=='aes-256-gcm', 'صيغة المفتاح المشفّر غلط';assert b.get('data') and b.get('salt') and b.get('iv') and b.get('tag'), 'الملف المشفّر ناقص';print('assets/license-key.enc جاهز من السر —', len(open('assets/license-key.enc','rb').read()), 'بايت')"
 
       - name: Gradle memory for the runner (Metaspace OOM otherwise)
         run: |

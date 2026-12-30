@@ -185,7 +185,7 @@ node scripts/make-license.mjs --export licenses/licenses.csv
 | GitHub token (fine-grained, repo واحد) | `/home/sandbox/.vault/github-fine-grained-pat-h171hassan-ef398b/password` |
 | المفتاح الخاص للتوقيع (base64 seed 32 بايت) | `/workspace/secrets/pharmadesk-license-2026/private.b64` |
 | نسخة احتياطية من المفتاح الخاص | `/workspace/pharmacy-desk-keys-backup/private.b64` (md5 `ead29d8a5aca33bfc2fdbfe96301cb94`) |
-| نسخة مشفّرة من المفتاح الخاص **جوه الريبو** | `secrets/license-key.enc` (AES-256-GCM + scrypt، ٣٦٦ بايت) — بيفتح بـ`node scripts/decrypt-license-key.mjs` ومعاها passphrase من الـvault (عنصر `pharmadesk-5abb4c`، ٨ حروف — العنصر ده اتمسح من الـvault بعد الاستخدام، فلو محتاج العبارة اطلبها من الـvault تاني أو اسأل الأب). **المفتاح الخاص مايدخلش الريبو ولا الـAPK ولا الـexe بأي شكل غير مشفّر.** |
+| نسخة مشفّرة من المفتاح الخاص **بره الريبو** (كانت جوه الريبو لحد ٣٠ ديسمبر، واتشالت — لسه في تاريخ الجيت) | `secrets/license-key.enc` (AES-256-GCM + scrypt، ٣٦٦ بايت) — بيفتح بـ`node scripts/decrypt-license-key.mjs` ومعاها passphrase من الـvault (عنصر `pharmadesk-5abb4c`، ٨ حروف — العنصر ده اتمسح من الـvault بعد الاستخدام، فلو محتاج العبارة اطلبها من الـvault تاني أو اسأل الأب). **المفتاح الخاص مايدخلش الريبو ولا الـAPK ولا الـexe بأي شكل غير مشفّر.** |
 | السجل | `<repo>/licenses/licenses.json` + `licenses.csv` (مستثني في `.gitignore`) |
 
 **قواعد أمان ثابتة:** قبل أي push شغّل `node scripts/check-secrets.mjs` (بيفحص الريبو + بيطابق `vendor/worker.js` مع `vendor/worker.sha256`). أي تعديل في `vendor/worker.js` لازم يتسجل في `vendor/PATCHES.md` والهاش يتختم من جديد.

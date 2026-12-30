@@ -8,3 +8,7 @@ license.key
 config/server.local.json
 /data/
 licenses/
+
+# المفتاح المشفّر بيتحقن وقت البناء من سر LICENSE_KEY_ENC_B64 — ممنوع يرجع الريبو
+secrets/*.enc
+tools_app/assets/license-key.enc
