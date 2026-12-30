@@ -69,13 +69,14 @@ void main() {
     // ---- قبل المزامنة: رقم مؤقت ----
     final before = await visibleTexts(tester);
     await shot(binding, 'RT1_return_before_sync');
+    // (بند ٣ v1.2.8) الإيصال الفوري بقى بيرفع المرتجع على السيرفر قبل ما
+    // يظهر، فلازم يطلع برقم السيرفر RT-0000xx مش «مؤقت #n».
+    final hasServerNo = before.any((t) => RegExp(r'RT-\d{4,}').hasMatch(t));
+    expect(hasServerNo, isTrue,
+        reason: 'الإيصال الفوري لازم يحمل رقم السيرفر RT-0000xx: $before');
     final hasTemp = before.any((t) => t.contains('مؤقت #'));
-    expect(hasTemp, isTrue,
-        reason: 'قبل المزامنة لازم رقم مؤقت واضح: $before');
-    final fakeOfficial =
-        before.any((t) => RegExp(r'RT-\d{4,}').hasMatch(t));
-    expect(fakeOfficial, isFalse,
-        reason: 'ممنوع رقم يبان رسمي قبل المزامنة: $before');
+    expect(hasTemp, isFalse,
+        reason: 'ممنوع رقم مؤقت والإيصال الفوري متاح: $before');
 
     // ---- رجوع للقايمة، ونستنى المزامنة (AutoSync كل ٣٠ ثانية) ----
     // مستند المرتجع ← مستند الفاتورة ← القايمة. قسم «المرتجعات على الفاتورة»

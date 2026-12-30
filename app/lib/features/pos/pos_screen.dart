@@ -1056,7 +1056,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(trf('الكمية أكبر من المتاح: {name} — متاح {available} شريط', {
           'name': first.name,
-          'available': first.availableStrips,
+          'available': shortQty(first.availableStrips),
         })),
       ));
       return;
@@ -1571,13 +1571,13 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                                     line.overStock
                                         ? trf('{price} ج.م × {qty} {unit} · المتاح {available} شريط', {
                                             'price': line.unitPrice.toStringAsFixed(2),
-                                            'qty': line.qty,
+                                            'qty': shortQty(line.qty),
                                             'unit': line.unitName,
-                                            'available': line.availableStrips,
+                                            'available': shortQty(line.availableStrips),
                                           })
                                         : trf('{price} ج.م × {qty} {unit}', {
                                             'price': line.unitPrice.toStringAsFixed(2),
-                                            'qty': line.qty,
+                                            'qty': shortQty(line.qty),
                                             'unit': line.unitName,
                                           }),
                                     style: TextStyle(

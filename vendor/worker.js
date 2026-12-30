@@ -4801,6 +4801,19 @@ async function _handlerFetch(req, env) {
         stValue += num(it.counted_qty - si.system_qty) * num(bt?.cost_strip);
       }
       await journalStocktake(env, user, b.id, stValue, user.branch_id);
+      // (بند ٦ v1.2.8) الجرد بيغيّر قيمة المخزون واللوحة محفوظة في كاش، فمن
+      // غير ما نفضّي الكاش اللوحة تفضل بأرقام ما قبل الجرد (872/109 مقابل
+      // 856/107 على السيرفر). بنفضّي كاش اللوحة لكل الفروع المتأثرة.
+      await bustDash(env, null);
+      await bustDash(env, user.branch_id);
+      const stBranches = new Set();
+      for (const it of b.items || []) {
+        const si2 = await one(env, `SELECT batch_id FROM stocktake_items WHERE id=?`, it.id).catch(() => null);
+        if (!si2) continue;
+        const bt2 = await one(env, `SELECT branch_id FROM batches WHERE id=?`, si2.batch_id).catch(() => null);
+        if (bt2 && bt2.branch_id) stBranches.add(+bt2.branch_id);
+      }
+      for (const br of stBranches) await bustDash(env, br);
       await audit(env, user, "stocktake_apply", "stocktakes", b.id, "");
       return json2({ ok: true });
     }

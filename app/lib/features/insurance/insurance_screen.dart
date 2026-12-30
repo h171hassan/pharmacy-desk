@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../app/i18n.dart';
+import '../../app/qty_format.dart';
 
 import '../../app/theme.dart';
 import '../../data/insurance_models.dart';
@@ -550,7 +551,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> with SingleTickerProv
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 ),
-                Text(trf('{count} شريط', {'count': entry.qtyStrips}),
+                Text(trf('{count} شريط', {'count': shortQty(entry.qtyStrips)}),
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
               ],
             ),

@@ -89,6 +89,22 @@ void main() {
     expect(validTexts.any((t) => t.contains('115')), isTrue,
         reason: 'الخصم ما اتطبقش على الإجمالي: $validTexts');
 
+    // ---- (بند ١ v1.2.8) البيع نفسه بكوبون: لازم يتنفذ مش 500 ----
+    final payConfirm = find.byKey(const ValueKey('pay-confirm'));
+    expect(payConfirm, findsOneWidget, reason: 'زرار تأكيد الدفع مش موجود');
+    await tester.ensureVisible(payConfirm);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(payConfirm);
+    await tester.pump(const Duration(seconds: 4));
+    await shot(binding, 'CP3_sale_done');
+    // الشيت بيتقفل بعد نجاح البيع. لو السيرفر رد 500 الشيت بيفضل مفتوح
+    // ومكتوب فيه سبب الرفض.
+    expect(find.byKey(const ValueKey('pay-confirm')), findsNothing,
+        reason: 'شيت الدفع لسه مفتوح — البيع ما تمّش');
+    final afterPay = await visibleTexts(tester);
+    expect(afterPay.any((t) => t.contains('500') || t.contains('خطأ غير متوقع')), isFalse,
+        reason: 'في رسالة خطأ بعد الدفع: $afterPay');
+
     expect(shotFailures, isEmpty, reason: 'لقطات فشلت: $shotFailures');
   });
 }
