@@ -1,0 +1,45 @@
+name: test-dart
+
+# اختبارات Dart بس (بدون بناء APK) — أرخص من build-android وبيدّي نفس الحكم
+# على المنطق: تطبيق الصيدلية (app) وأداة المفاتيح (tools_app).
+on:
+  workflow_dispatch:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: analyze (fails on errors only)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: unit tests
+        run: flutter test --exclude-tags golden --reporter compact
+
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: tools_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: analyze (fails on errors only)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: unit tests
+        run: flutter test --reporter compact
