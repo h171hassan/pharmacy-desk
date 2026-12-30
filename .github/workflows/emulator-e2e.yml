@@ -19,6 +19,10 @@ on:
         description: 'في وضع shots: أسماء اختبارات مفصولة بفاصلة (فاضي = الكل)'
         required: false
         default: ''
+      small:
+        description: '1 = شغّل على شاشة صغيرة 360×640 dp (لاختبار شيت الدفع)'
+        required: false
+        default: ''
 
 jobs:
   e2e:
@@ -80,6 +84,7 @@ jobs:
           script: bash scripts/e2e-run.sh ${{ github.event.inputs.mode || 'full' }}
         env:
           E2E_ONLY: ${{ github.event.inputs.only }}
+          E2E_SMALL: ${{ github.event.inputs.small }}
 
       - uses: actions/upload-artifact@v4
         if: always()
