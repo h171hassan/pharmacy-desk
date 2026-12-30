@@ -141,6 +141,20 @@ class Register {
       Register(<RegisterEntry>[...entries, entry]);
 }
 
+/// (v1.1.0) بوابة «مفيش مفتاح يتكرر»: بترجّع رسالة رفض أو null لو الإصدار سليم.
+///
+/// السجل تراكمي ومفيش حذف، فأي مفتاح أو nonce اتسجل قبل كده بيترفض — ولو
+/// المفتاح نفسه اتولد تاني (نفس المدخلات) بيترفض بدل ما يتسجل مرتين.
+String? duplicateIssueError(Register register, String key, String nonceHex) {
+  if (register.hasKey(key)) {
+    return 'اتولد مفتاح مطابق للسجل — مش هيتسجل. جرّب تاني.';
+  }
+  if (register.hasNonce(nonceHex)) {
+    return 'اتولد نفس الـnonce قبل كده — جرّب تاني بدون ما تحدده.';
+  }
+  return null;
+}
+
 const List<String> csvHeaders = <String>[
   'المسلسل',
   'الصيدلية',

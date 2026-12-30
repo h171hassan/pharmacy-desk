@@ -515,10 +515,11 @@ class _IssueTabState extends State<IssueTab> {
       final nonceHex = nonce
           .map((int b) => b.toRadixString(16).padLeft(2, '0'))
           .join();
-      if (widget.register.hasKey(key) || widget.register.hasNonce(nonceHex)) {
+      final duplicate = duplicateIssueError(widget.register, key, nonceHex);
+      if (duplicate != null) {
         if (!mounted) return;
         setState(() => _busy = false);
-        _snack('اتولد مفتاح مطابق للسجل — مش هيتسجل. جرّب تاني.');
+        _snack(duplicate);
         return;
       }
       final entry = RegisterEntry(
