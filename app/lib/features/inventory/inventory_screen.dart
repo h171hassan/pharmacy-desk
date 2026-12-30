@@ -51,7 +51,9 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
   @override
   void initState() {
     super.initState();
-    _load();
+    // (بند ٦ v1.3.3) الأرقام كانت محلية بحتة: استلام خارجي (جهاز تاني) يفضل
+    // قديم لحد ما يحصل سحب تلقائي. فتح الشاشة بقى بيسحب الأول.
+    _load(sync: true);
     // (بند ٩ v1.3.2) الشاشة كانت بتتحمّل مرة واحدة، فمخزون اتغيّر باستلام
     // خارجي (جهاز تاني أو ويندوز) يفضل قديم لحد ما المستخدم يفتحها تاني.
     _autoSub = AutoSync.instance.results.listen((r) {
@@ -70,8 +72,16 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool sync = false}) async {
     setState(() => _loading = true);
+    // (بند ٦ v1.3.3) السحب قبل القراءة عشان أرقام المخزون تبقى من السيرفر.
+    if (sync && AutoSync.instance.enabled) {
+      try {
+        await AutoSync.instance.pullNow();
+      } catch (_) {
+        // أوفلاين: بنكمل بالمتاح محليًا.
+      }
+    }
     final stock = await widget.inventory.stock(branchId: widget.currentBranchId, query: _search.text);
     final shortages = await widget.inventory.shortages(branchId: widget.currentBranchId);
     if (!mounted) return;
@@ -167,7 +177,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         ),
         Expanded(
           child: _filtered.isEmpty
-              ? EmptyState(tr('مفيش أصناف'), icon: Icons.inventory_2_outlined, hint: tr('اسحب الأصناف من السيرفر الأول'), onRefresh: _load)
+              ? EmptyState(tr('مفيش أصناف'), icon: Icons.inventory_2_outlined, hint: tr('اسحب الأصناف من السيرفر الأول'), onRefresh: () => _load(sync: true))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   itemCount: _filtered.length,
@@ -278,7 +288,7 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         ),
         Expanded(
           child: _shortages.isEmpty
-              ? EmptyState(tr('مفيش نواقص 👌'), icon: Icons.check_circle_outline, onRefresh: _load)
+              ? EmptyState(tr('مفيش نواقص 👌'), icon: Icons.check_circle_outline, onRefresh: () => _load(sync: true))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   itemCount: _shortages.length,

@@ -124,7 +124,7 @@ class _OwnerPlanSelectionDialogState extends State<_OwnerPlanSelectionDialog> {
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: tr('إضافات الفروع'),
-                  helperText: tr('اكتب ٠ إذا لم ترد إضافة فروع.'),
+                  helperText: tr('اكتب 0 إذا لم ترد إضافة فروع.'),
                 ),
               ),
               const SizedBox(height: 8),
@@ -133,7 +133,7 @@ class _OwnerPlanSelectionDialogState extends State<_OwnerPlanSelectionDialog> {
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: tr('إضافات الأجهزة'),
-                  helperText: tr('اكتب ٠ إذا لم ترد إضافة أجهزة.'),
+                  helperText: tr('اكتب 0 إذا لم ترد إضافة أجهزة.'),
                 ),
               ),
             ],

@@ -253,7 +253,7 @@ class _StocktakeViewState extends State<StocktakeView> {
                     if (_applying)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Text(tr('جاري الاعتماد… السيرفر بيسوّي المخزون بند بند، ممكن ياخد لحد ٣ دقايق. سيب الشاشة مفتوحة.'),
+                        child: Text(tr('جاري الاعتماد… السيرفر بيسوّي المخزون بند بند، ممكن ياخد لحد 3 دقايق. سيب الشاشة مفتوحة.'),
                             style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context))),
                       ),
                   ],

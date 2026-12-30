@@ -103,7 +103,7 @@ class _DevicesScreenState extends State<DevicesScreen> {
         content: TextField(
           controller: controller,
           keyboardType: TextInputType.number,
-          decoration: InputDecoration(hintText: tr('من ١ إلى ٥٠')),
+          decoration: InputDecoration(hintText: tr('من 1 إلى 50')),
         ),
         actions: <Widget>[
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),

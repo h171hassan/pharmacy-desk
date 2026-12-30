@@ -40,11 +40,11 @@ class _MaintenanceSetupScreenState extends State<MaintenanceSetupScreen> {
     final username = _user.text.trim();
     final password = _pass.text;
     if (username.length < 3) {
-      setState(() => _error = tr('اسم المستخدم لازم ٣ حروف على الأقل'));
+      setState(() => _error = tr('اسم المستخدم لازم 3 حروف على الأقل'));
       return;
     }
     if (password.length < 12) {
-      setState(() => _error = tr('كلمة السر لازم ١٢ حرف على الأقل'));
+      setState(() => _error = tr('كلمة السر لازم 12 حرف على الأقل'));
       return;
     }
     if (password != _confirm.text) {
@@ -111,7 +111,7 @@ class _MaintenanceSetupScreenState extends State<MaintenanceSetupScreen> {
                     obscureText: true,
                     decoration: InputDecoration(
                       labelText: tr('كلمة السر'),
-                      helperText: tr('١٢ حرف على الأقل'),
+                      helperText: tr('12 حرف على الأقل'),
                       prefixIcon: const Icon(Icons.lock_outline),
                     ),
                   ),
@@ -438,7 +438,12 @@ class _MaintenanceDashboardScreenState extends State<MaintenanceDashboardScreen>
                     _kv(tr('عملاء'), '${(d['counts'] as Map?)?['customers'] ?? 0}'),
                     _kv(tr('مستخدمين'), '${(d['counts'] as Map?)?['users'] ?? 0}'),
                     _kv(tr('فواتير اليوم'), '${(d['counts'] as Map?)?['sales_today'] ?? 0}'),
-                    _kv(tr('إجمالي الفواتير'), '${(d['counts'] as Map?)?['sales_total'] ?? 0}'),
+                    _kv(
+                        tr('إجمالي الفواتير'),
+                        // (بند ٧ v1.3.3) الرقم كان بيتطبع زي ما هو (float خام).
+                        ((d['counts'] as Map?)?['sales_total'] is num
+                            ? ((d['counts'] as Map)['sales_total'] as num).toStringAsFixed(2)
+                            : '0.00')),
                     _kv(tr('حجم القاعدة'), _mb((d['db'] as Map?)?['bytes'])),
                   ]),
                   _section(tr('النسخ الاحتياطي'), [

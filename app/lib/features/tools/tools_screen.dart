@@ -386,7 +386,7 @@ class _ToolsScreenState extends State<ToolsScreen> {
             const SizedBox(height: 12),
             _card(tr('نسخ احتياطي'), [
               Text(
-                tr('نسخة يومية تلقائية على السيرفر (آخر ٣٠ نسخة).'),
+                tr('نسخة يومية تلقائية على السيرفر (آخر 30 نسخة).'),
                 style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
               ),
               const SizedBox(height: 6),

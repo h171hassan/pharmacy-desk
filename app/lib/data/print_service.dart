@@ -77,7 +77,7 @@ class PrintService {
         cashierName: tr('اختبار الطباعة'),
         paymentMethod: 'cash',
         lines: [
-          ReceiptLine(name: tr('باراسيتامول ٥٠٠'), qty: 2, unitPrice: 12.5, total: 25),
+          ReceiptLine(name: tr('باراسيتامول 500'), qty: 2, unitPrice: 12.5, total: 25),
           ReceiptLine(name: tr('فيتامين سي'), qty: 1, unitPrice: 30, total: 30),
         ],
         total: 55,

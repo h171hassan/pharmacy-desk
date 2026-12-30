@@ -573,7 +573,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         if (_list.length > 1) ...[
           const SizedBox(height: 10),
           Text(
-            t('نسخ محفوظة (آخر ٧)', 'Saved backups (last 7)'),
+            t('نسخ محفوظة (آخر 7)', 'Saved backups (last 7)'),
             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
           ),
           for (final info in _list.skip(1))
@@ -600,7 +600,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         const SizedBox(height: 6),
         Text(
           t(
-            'نسخة تلقائية يومية بتتعمل عند فتح التطبيق، وبنحتفظ بآخر ٧ نسخ.',
+            'نسخة تلقائية يومية بتتعمل عند فتح التطبيق، وبنحتفظ بآخر 7 نسخ.',
             'A daily automatic backup runs on app start and the last 7 are kept.',
           ),
           style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context)),

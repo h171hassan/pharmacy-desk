@@ -174,7 +174,7 @@ class _OffersScreenState extends State<OffersScreen> {
               const SizedBox(height: 16),
               _sectionHeader(tr('نقاط الولاء'), tr('تعديل النقاط'), _adjustPoints),
               Text(
-                tr('العميل بيكسب نقطة لكل ١٠ ج.م، والنقطة بـ٠.٥ ج.م خصم في الكاشير.'),
+                tr('العميل بيكسب نقطة لكل 10 ج.م، والنقطة بـ0.5 ج.م خصم في الكاشير.'),
                 style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
               ),
             ],

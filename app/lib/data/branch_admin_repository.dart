@@ -11,7 +11,9 @@ int _int(dynamic v) => _num(v).toInt();
 String _str(dynamic v) => v == null ? '' : v.toString();
 
 /// الفروع: إدارة الفروع وربط المستخدمين بيها. للمالك فقط.
-bool canManageBranches(String role) => (kRoleRank[role] ?? 1) >= 4;
+/// (بند ٣ v1.3.3) المدير بيشوف الفروع زي المالك — كان الحد ٤ (مالك بس)
+/// فكارت الفروع وصف الفروع في ويندوز كانوا غايبين عن المدير.
+bool canManageBranches(String role) => (kRoleRank[role] ?? 1) >= 3;
 
 class BranchInfo {
   const BranchInfo({

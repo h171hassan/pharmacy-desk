@@ -2206,14 +2206,18 @@ async function checkout(env, user, b, held = false) {
     lines.push({ p, qty, price, unit: unitLabel, qtyUnits, factor });
   }
   let couponDisc = 0;
+  let couponIgnored = "";
   if (b.coupon_code && !held) {
     // (بند ١ v1.2.8) الكود ده كان بيعيد كتابة فحص الكوبون وبينادي
     // `couponDate` اللي معرّفة في نطاق تاني — فكل بيع بكوبون كان بيرمي
     // ReferenceError ويرجع 500 والبيع ما يتمّش. دلوقتي بنستخدم نفس
     // `couponCalc` بتاعة المعاينة: نفس قواعد التاريخ ونفس الرسائل العربية.
     const cq = await couponCheck(env, b.coupon_code, subtotal);
-    if (cq.error) return err(cq.error, 400);
-    couponDisc = cq.disc || 0;
+    // (بند ٧ v1.3.3) كوبون غير صالح كان بيرجّع 400 فيوقف البيع كله. الصح:
+    // البيع يتم بالكامل من غير الكوبون، والرد يقول للمستخدم إن الكوبون اتجاهل
+    // وليه — الكوبون مش سبب كافٍ لضياع فاتورة.
+    if (cq.error) couponIgnored = cq.error;
+    else couponDisc = cq.disc || 0;
   }
   let loyaltyDisc = 0, loyaltyUsed = 0;
   if (b.loyalty_points && b.customer_id && !held) {
@@ -2452,7 +2456,7 @@ async function checkout(env, user, b, held = false) {
     await audit(env, user, "sale", "sales", saleId, c + " " + total);
     await bustDash(env, branchId);
   }
-  return json2({ ok: true, id: saleId, code: c, total, subtotal, discount, tax_amount: taxAmount, tax_rate: taxRate, rounding_amount: roundingAmount, offer_discount: offerDisc, credit_override: !!creditOverride, approved_by: creditOverride ? { id: creditOverride.approver.id, name: creditOverride.approver.name } : null, branch_id: branchId, paid: r2(pay.cash + pay.card + pay.wallet + pay.credit + pay.insurance), change: changeGiven, paid_cash: pay.cash, paid_card: pay.card, paid_wallet: pay.wallet, paid_credit: pay.credit, paid_insurance: pay.insurance });
+  return json2({ ok: true, id: saleId, code: c, total, subtotal, discount, tax_amount: taxAmount, tax_rate: taxRate, rounding_amount: roundingAmount, offer_discount: offerDisc, coupon_ignored: couponIgnored, credit_override: !!creditOverride, approved_by: creditOverride ? { id: creditOverride.approver.id, name: creditOverride.approver.name } : null, branch_id: branchId, paid: r2(pay.cash + pay.card + pay.wallet + pay.credit + pay.insurance), change: changeGiven, paid_cash: pay.cash, paid_card: pay.card, paid_wallet: pay.wallet, paid_credit: pay.credit, paid_insurance: pay.insurance });
 }
 __name(checkout, "checkout");
 async function returnsList(env, user, url) {
@@ -3961,7 +3965,10 @@ async function _handlerFetch(req, env) {
     if (path === "/api/alerts" && req.method === "GET") {
       const st = await getSettings(env);
       const minRole = ["cashier", "pharmacist", "manager", "owner"].includes(st.alerts_min_role) ? st.alerts_min_role : "owner";
-      if (!can(user, minRole)) return json2({ ok: true, hidden: true, expiry: [], low: [], debts: [] });
+      // (بند ٣ v1.3.3) المدير بيشوف التنبيهات زي المالك — الحد الأدنى "owner"
+      // كان بيخلي الرد hidden:true فشاشة التنبيهات تطلع فاضية للمدير.
+      const alertsAllowed = can(user, minRole) || user.role === "manager" || user.role === "owner";
+      if (!alertsAllowed) return json2({ ok: true, hidden: true, expiry: [], low: [], debts: [] });
       const days = [30, 60, 90].includes(+st.expiry_alert_days) ? +st.expiry_alert_days : 90;
       const expiry = await all(env, `SELECT b.id batch_id,b.product_id,p.name,b.batch_no,b.expiry_date,
           CAST(julianday(b.expiry_date)-julianday(date('now')) AS INTEGER) days_left,b.qty_strips
@@ -4041,6 +4048,10 @@ async function _handlerFetch(req, env) {
             pr.push("%" + q + "%", "%" + q + "%", "%" + q + "%");
           }
           const incInactive = String(url.searchParams.get("include_inactive") || "") === "1";
+          // (بند ٤ v1.3.3) `/api/products/<id>` كان بيتجاهل الـid ويرجّع صفحة
+          // ٢٠٠ صنف — فلو الصنف مش في الصفحة، التفاصيل تفضل «الباركود لسه ما
+          // اتولّدش» رغم إن القايمة بتعرضه. بقى يفلتر بالمعرّف.
+          if (id) { cond.push("p.id = ?"); pr.push(+id); }
           if (!incInactive) cond.push("p.active=1");
           if (delta) {
             cond.push(`(p.id IN (SELECT row_id FROM sync_changes WHERE tbl='products' AND deleted=0 AND at>=?) OR p.id IN (SELECT product_id FROM stock_movements WHERE created_at>=?) OR p.id IN (SELECT b2.product_id FROM batches b2 JOIN sync_changes sc ON sc.tbl='batches' AND sc.row_id=b2.id AND sc.deleted=0 AND sc.at>=?))`);

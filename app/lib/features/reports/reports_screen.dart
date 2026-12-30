@@ -405,7 +405,7 @@ class _ReportsScreenState extends State<ReportsScreen> with SingleTickerProvider
                 style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context))),
           ]),
       ], empty: tr('مفيش بيانات تشغيلات')),
-      _section(tr('رواكد (مفيش بيع ٩٠ يوم)'), [
+      _section(tr('رواكد (مفيش بيع 90 يوم)'), [
         for (final p in d.dead)
           _row([
             Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis)),

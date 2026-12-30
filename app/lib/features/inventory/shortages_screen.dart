@@ -115,7 +115,7 @@ class _ShortagesScreenState extends State<ShortagesScreen> {
                             children: [
                               _chip(tr('المخزون'), _qty(row.stock)),
                               _chip(tr('حد الطلب'), _qty(row.minStock)),
-                              _chip(tr('مبيعات ٣٠ يوم'), _qty(row.sold30)),
+                              _chip(tr('مبيعات 30 يوم'), _qty(row.sold30)),
                               _chip(tr('مقترح شراء (علبة)'), '${row.suggestedBoxes}', accent: true),
                             ],
                           ),

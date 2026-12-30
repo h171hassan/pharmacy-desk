@@ -159,7 +159,7 @@ class _ProductSheetState extends State<_ProductSheet> {
             FieldLabel(tr('اسم الصنف')),
             TextFormField(
               controller: _name,
-              decoration: InputDecoration(hintText: tr('مثال: أوجمنتين ١ جم')),
+              decoration: InputDecoration(hintText: tr('مثال: أوجمنتين 1 جم')),
               validator: (v) => (v == null || v.trim().isEmpty) ? tr('اسم الصنف مطلوب') : null,
             ),
             const SizedBox(height: 12),

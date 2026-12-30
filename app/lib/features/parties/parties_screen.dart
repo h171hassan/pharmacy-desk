@@ -505,7 +505,7 @@ class _SupplierSheetState extends State<_SupplierSheet> {
           TextField(controller: _email, textDirection: TextDirection.ltr),
           const SizedBox(height: 12),
           FieldLabel(tr('شروط البونص')),
-          TextField(controller: _bonus, decoration: InputDecoration(hintText: tr('مثال: ١٠+١'))),
+          TextField(controller: _bonus, decoration: InputDecoration(hintText: tr('مثال: 10+1'))),
           const SizedBox(height: 18),
           PrimaryButton(
             label: tr('حفظ'),

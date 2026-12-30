@@ -41,17 +41,29 @@ Future<void> showInvoiceDocument(
           ),
         ],
       ),
+      // (بند ٥ v1.3.3) زر «مرتجع» كان جوه نفس منطقة تمرير الفاتورة، فكان
+      // بيبان بس لما التركيز يوصله بالتاب أو المستخدم يسحب لآخر الإيصال —
+      // وعلى ويندوز كان بيتقص في فاتورة الكوبون (سطور خصم زيادة). الزر بقى
+      // في منطقة مستقلة تحت الإيصال، ظاهر وقابل للضغط من غير أي حيلة.
       content: SizedBox(
         width: 340,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxBody),
-          child: SingleChildScrollView(
-            child: InvoiceDocumentBody(
-              data: data,
-              note: note,
-              below: below == null ? null : below(ctx),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: below == null ? maxBody : maxBody * 0.72),
+              child: SingleChildScrollView(
+                child: InvoiceDocumentBody(data: data, note: note),
+              ),
             ),
-          ),
+            if (below != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxBody * 0.28),
+                child: SingleChildScrollView(
+                  child: below(ctx),
+                ),
+              ),
+          ],
         ),
       ),
       actions: [

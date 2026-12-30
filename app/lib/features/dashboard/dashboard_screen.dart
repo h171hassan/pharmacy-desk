@@ -134,7 +134,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (d.profit != null) _stat(tr('قيمة المخزون'), _money(d.stockValue), trf('{count} تشغيلة', {'count': d.stockBatches})),
       _stat(tr('تنبيهات صلاحية'), '${d.expiryAlerts}', tr('قربت تنتهي')),
       _stat(tr('نواقص'), '${d.lowStockAlerts}', tr('صنف عند حد الطلب')),
-      _stat(tr('صرف مزمن قريب'), '${d.chronicAlerts}', tr('خلال ٧ أيام')),
+      _stat(tr('صرف مزمن قريب'), '${d.chronicAlerts}', tr('خلال 7 أيام')),
       _stat(tr('مطالبات تأمين'), '${d.pendingClaims}', tr('معلقة')),
       _stat(
         tr('تحصيل اليوم'),

@@ -149,7 +149,7 @@ class EscPosReceiptPrinter implements ReceiptPrinter {
   String get id => 'escpos-80';
 
   @override
-  String get label => 'طابعة حرارية ESC/POS (٨٠ مم)';
+  String get label => 'طابعة حرارية ESC/POS (80 مم)';
 
   @override
   bool get requiresBluetooth => true;

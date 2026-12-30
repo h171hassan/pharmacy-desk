@@ -1599,7 +1599,7 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
                               onTap: () => _editQty(line),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                                child: Text('${line.qty}',
+                                child: Text(shortQty(line.qty),
                                     style: const TextStyle(fontWeight: FontWeight.w700)),
                               ),
                             ),
@@ -2509,6 +2509,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                     style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
               ],
             ),
+            // (بند ٧ v1.3.3) شارة «الباقي» كانت بتتقص نصها تحت الفوتر الثابت.
+            const SizedBox(height: 8),
                   ],
                 ),
               ),

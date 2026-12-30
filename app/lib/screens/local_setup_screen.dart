@@ -94,7 +94,7 @@ class _LocalSetupScreenState extends State<LocalSetupScreen> {
     setState(() {
       _nameError = name.length < 2 ? tr('اسم الصيدلية مطلوب') : null;
       _emailError = email.contains('@') ? null : tr('بريد المالك غير صحيح');
-      _passwordError = password.length >= 10 ? null : tr('كلمة المرور لازم ١٠ حروف أو أكثر');
+      _passwordError = password.length >= 10 ? null : tr('كلمة المرور لازم 10 حروف أو أكثر');
       _error = null;
     });
     if (_nameError != null || _emailError != null || _passwordError != null) return;

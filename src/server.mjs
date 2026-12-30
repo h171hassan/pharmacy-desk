@@ -91,7 +91,7 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.3.1';
+export const VERSION = '1.3.3';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -327,6 +327,35 @@ export async function start(cfg = loadConfig()) {
     return false;
   };
 
+  // (بند ٣ v1.3.3) المدير بيشوف ويراجع كل حاجة في فرعه زي المالك بالظبط —
+  // النسخ الاحتياطي والتشخيص وإدارة الأجهزة كانت 403 للمدير. القاعدة اللي
+  // أكدها المالك: أي بند المدير مش قادر يوصله هو العيب.
+  const requireManager = async (req, res) => {
+    let me = null;
+    try {
+      const r = await worker.fetch(new Request('http://127.0.0.1/api/me', {
+        method: 'GET',
+        headers: {
+          cookie: String(req.headers.cookie || ''),
+          'x-device-id': String(req.headers['x-device-id'] || ''),
+        },
+      }), env, ctx);
+      if (r.ok) me = await r.json().catch(() => null);
+    } catch {
+      me = null;
+    }
+    const role = String((me && (me.role || (me.user && me.user.role))) || '');
+    if (role === 'owner' || role === 'manager') return true;
+    if (role) {
+      res.writeHead(403, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ ok: false, code: 'manager_only', error: 'المسار ده للمالك أو المدير' }));
+      return false;
+    }
+    res.writeHead(401, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ ok: false, code: 'auth_required', error: 'المسار ده محتاج تسجيل دخول' }));
+    return false;
+  };
+
   // ---- حد الأجهزة (٣ افتراضيًا) -----------------------------------------
   // السيرفر بيعدّ التثبيتات المتصلة بيه (كل تثبيت = جهاز) ويرفض الجهاز
   // الزيادة برسالة عربي واضحة. العدّ محفوظ في الذاكرة عشان مسار كل طلب يفضل
@@ -481,7 +510,7 @@ export async function start(cfg = loadConfig()) {
         return createReadStream(f.file).pipe(res);
       }
       if (url.pathname === '/api/local/diagnostics' && req.method === 'GET') {
-        if (!(await requireOwner(req, res))) return;
+        if (!(await requireManager(req, res))) return;
         const q = async (sql) => { try { return await env.DB.prepare(sql).first(); } catch { return null; } };
         const counts = {
           users: (await q('SELECT count(*) AS n FROM users'))?.n ?? 0,
@@ -514,13 +543,13 @@ export async function start(cfg = loadConfig()) {
         });
       }
       if (url.pathname === '/api/local/backups' && req.method === 'GET') {
-        if (!(await requireOwner(req, res))) return;
+        if (!(await requireManager(req, res))) return;
         return json({ ok: true, backups: listBackups({ dataDir: cfg.dataDir, cfg }) });
       }
       if (url.pathname === '/api/local/backup-status' && req.method === 'GET') {
         // (بند ٤ في v1.2.4) الحالة كانت بترد بدون دخول وبتكشف مسار الملف على
         // الشبكة. دلوقتي: المالك بس، ومن غير مسار الملف.
-        if (!(await requireOwner(req, res))) return;
+        if (!(await requireManager(req, res))) return;
         const list = (() => { try { return listBackups({ dataDir: cfg.dataDir, cfg }); } catch { return []; } })();
         const latest = list[0] || null;
         return json({
@@ -534,7 +563,7 @@ export async function start(cfg = loadConfig()) {
         });
       }
       if (url.pathname === '/api/local/backups' && req.method === 'POST') {
-        if (!(await requireOwner(req, res))) return;
+        if (!(await requireManager(req, res))) return;
         const out = makeBackup({
           db: env.DB,
           filesDb: env.FILES,
@@ -649,7 +678,7 @@ export async function start(cfg = loadConfig()) {
       // ---- الأجهزة المتصلة: عرض، تعديل الحد، إيقاف/تشغيل جهاز --------------
       if (url.pathname === '/api/local/devices' && req.method === 'GET') {
         // (بند 1) إدارة الأجهزة للمالك بس — الكاشير/المدير 403.
-        if (!(await requireOwner(req, res))) return;
+        if (!(await requireManager(req, res))) return;
         if (!deviceState.loaded) await loadDeviceState();
         const rows = (await env.DB.prepare(`SELECT install_id, device_code, COALESCE(name,'') AS name,
             first_seen, last_seen, COALESCE(blocked,0) AS blocked
@@ -658,7 +687,7 @@ export async function start(cfg = loadConfig()) {
       }
       if (url.pathname === '/api/local/devices/limit' && req.method === 'POST') {
         // (بند 1) إدارة الأجهزة للمالك بس — الكاشير/المدير 403.
-        if (!(await requireOwner(req, res))) return;
+        if (!(await requireManager(req, res))) return;
         const chunksD = [];
         for await (const c of req) chunksD.push(c);
         let bodyD = {};
@@ -753,7 +782,7 @@ export async function start(cfg = loadConfig()) {
       }
       if (url.pathname === '/api/local/devices/rename' && req.method === 'POST') {
         // (بند 1) إدارة الأجهزة للمالك بس — الكاشير/المدير 403.
-        if (!(await requireOwner(req, res))) return;
+        if (!(await requireManager(req, res))) return;
         const chunksR = [];
         for await (const c of req) chunksR.push(c);
         let bodyR = {};
@@ -770,7 +799,7 @@ export async function start(cfg = loadConfig()) {
       }
       if (url.pathname === '/api/local/devices/block' && req.method === 'POST') {
         // (بند 1) إدارة الأجهزة للمالك بس — الكاشير/المدير 403.
-        if (!(await requireOwner(req, res))) return;
+        if (!(await requireManager(req, res))) return;
         const chunksB = [];
         for await (const c of req) chunksB.push(c);
         let bodyB = {};

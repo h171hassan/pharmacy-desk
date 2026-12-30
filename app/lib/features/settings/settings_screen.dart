@@ -82,9 +82,9 @@ List<_Group> _schema = [
   _Group(tr('المخزون'), [
     _Field('fefo_required', tr('إجباري FEFO (الأقرب صلاحية أولًا)'), type: 'bool'),
     _Field('expiry_alert_days', tr('تنبيه الصلاحية قبل'), type: 'select', options: [
-      ['30', tr('٣٠ يوم')],
-      ['60', tr('٦٠ يوم')],
-      ['90', tr('٩٠ يوم')],
+      ['30', tr('30 يوم')],
+      ['60', tr('60 يوم')],
+      ['90', tr('90 يوم')],
     ]),
     _Field('default_reorder_point', tr('حد إعادة الطلب الافتراضي'), type: 'number'),
     _Field('allow_zero_stock_sale', tr('البيع لما المخزون صفر'), type: 'select', options: [
@@ -103,10 +103,10 @@ List<_Group> _schema = [
     ]),
     _Field('price_rounding', tr('تقريب إجمالي الفاتورة'), type: 'select', options: [
       ['0', tr('بدون تقريب')],
-      ['0.25', tr('لأقرب ٠.٢٥')],
-      ['0.5', tr('لأقرب ٠.٥')],
+      ['0.25', tr('لأقرب 0.25')],
+      ['0.5', tr('لأقرب 0.5')],
       ['1', tr('لأقرب جنيه')],
-      ['5', tr('لأقرب ٥ جنيه')],
+      ['5', tr('لأقرب 5 جنيه')],
     ]),
     _Field('delivery_fee', tr('رسوم التوصيل'), type: 'number'),
     _Field('cashier_pin_enabled', tr('دخول الكاشير برقم سري سريع'), type: 'bool'),
@@ -117,18 +117,18 @@ List<_Group> _schema = [
   _Group(tr('الطباعة والأجهزة'), [
     _Field('receipt_printer_name', tr('طابعة الإيصالات (اسمها في النظام)')),
     _Field('receipt_width', tr('مقاس ورق الإيصال'), type: 'select', options: [
-      ['58', tr('٥٨ مم')],
-      ['80', tr('٨٠ مم')],
+      ['58', tr('58 مم')],
+      ['80', tr('80 مم')],
     ]),
     _Field('receipt_font', tr('حجم خط الإيصال'), type: 'number'),
     _Field('cash_drawer_enabled', tr('درج نقود موصول'), type: 'bool'),
     _Field('label_printer_name', tr('طابعة الملصقات')),
     _Field('label_size', tr('مقاس الملصق'), type: 'select', options: [
-      ['38x25', tr('٣٨×٢٥ مم')],
-      ['50x25', tr('٥٠×٢٥ مم')],
-      ['58x40', tr('٥٨×٤٠ مم')],
-      ['40x30', tr('٤٠×٣٠ مم')],
-      ['30x20', tr('٣٠×٢٠ مم')],
+      ['38x25', tr('38×25 مم')],
+      ['50x25', tr('50×25 مم')],
+      ['58x40', tr('58×40 مم')],
+      ['40x30', tr('40×30 مم')],
+      ['30x20', tr('30×20 مم')],
     ]),
     _Field('scanner_prefix', tr('قارئ الباركود Prefix')),
     _Field('scanner_suffix', tr('قارئ الباركود Suffix'), type: 'select', options: [
@@ -1093,15 +1093,15 @@ class _UserSheetState extends State<_UserSheet> {
     }
     final isNew = widget.member == null;
     if (isNew && password.length < 10) {
-      setState(() => _error = tr('كلمة المرور لازم ١٠ حروف على الأقل'));
+      setState(() => _error = tr('كلمة المرور لازم 10 حروف على الأقل'));
       return;
     }
     if (password.isNotEmpty && password.length < 10) {
-      setState(() => _error = tr('كلمة المرور لازم ١٠ حروف على الأقل'));
+      setState(() => _error = tr('كلمة المرور لازم 10 حروف على الأقل'));
       return;
     }
     if (pin.isNotEmpty && (pin.length < 4 || pin.length > 8 || int.tryParse(pin) == null)) {
-      setState(() => _error = tr('الرقم السري من ٤ لـ٨ أرقام'));
+      setState(() => _error = tr('الرقم السري من 4 لـ8 أرقام'));
       return;
     }
     final body = <String, dynamic>{
@@ -1167,8 +1167,8 @@ class _UserSheetState extends State<_UserSheet> {
                   Expanded(child: _field('commission_percent', tr('عمولة %'), keyboard: TextInputType.number)),
                 ],
               ),
-              _field('password', isNew ? tr('كلمة المرور (٦+ حروف)') : tr('كلمة مرور جديدة (اختياري)'), obscure: true),
-              _field('pin', tr('رقم سري ٤-٨ أرقام (اختياري)'), keyboard: TextInputType.number),
+              _field('password', isNew ? tr('كلمة المرور (6+ حروف)') : tr('كلمة مرور جديدة (اختياري)'), obscure: true),
+              _field('pin', tr('رقم سري 4-8 أرقام (اختياري)'), keyboard: TextInputType.number),
               if (!isNew)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

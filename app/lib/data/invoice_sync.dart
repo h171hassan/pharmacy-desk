@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart' hide Batch;
 
 import 'api_client.dart';
@@ -64,6 +66,9 @@ class InvoiceSync {
     // الجديدة ما بتنزلش خالص.
     await ServerIdentity.ensure(db, api);
     final tenant = api.tenantSlug;
+    // (بند ١ v1.3.3) مرتجع وصل قبل فاتورته بيتحفظ هنا ويتحل في السحب اللي بعده
+    // بدل ما يضيع: المؤشر بيمشي قدم والمرتجع ماكانش بيرجع تاني في أي صفحة.
+    _pending = await _loadPending(db);
     final had = await SyncCursor.since(db, 'invoices', tenant: tenant);
     var since = had;
     var sales = 0;
@@ -87,6 +92,12 @@ class InvoiceSync {
         final more = res['has_more'] == true || res['has_more'] == 1;
         if (!more) break;
       }
+      // محاولة أخيرة للمرتجعات اللي فاتورتها وصلت في صفحة متأخرة.
+      if (_pending.isNotEmpty) {
+        final retried = await _retryPending(db);
+        returns += retried;
+      }
+      await _savePending(db);
       return InvoicePullReport(
         sales: sales,
         returns: returns,
@@ -130,7 +141,13 @@ class InvoiceSync {
       }
       for (final raw in returnRows) {
         if (raw is! Map) continue;
-        if (await _upsertReturn(txn, Map<String, dynamic>.from(raw), maps)) returns++;
+        final row = Map<String, dynamic>.from(raw);
+        if (await _upsertReturn(txn, row, maps)) {
+          returns++;
+        } else {
+          // الفاتورة لسه ما وصلتش: بنحتفظ بالمرتجع ونحاول تاني في السحب الجاي.
+          _pending[row['id'].toString()] = row;
+        }
       }
       for (final id in goneSales) {
         final n = await txn.update('sales', {'status': 'cancelled'},
@@ -368,6 +385,72 @@ class InvoiceSync {
     if (text.contains('T')) return text;
     final parsed = DateTime.tryParse(text.replaceFirst(' ', 'T'));
     return (parsed ?? DateTime.now()).toIso8601String();
+  }
+
+  /// مرتجعات مستنية فاتورتها — مفتاحها معرّف المرتجع على السيرفر.
+  Map<String, Map<String, dynamic>> _pending = <String, Map<String, dynamic>>{};
+
+  static const String _pendingKey = 'pending_returns_v133';
+
+  Future<Map<String, Map<String, dynamic>>> _loadPending(Database db) async {
+    final out = <String, Map<String, dynamic>>{};
+    try {
+      final rows = await db.query('app_meta',
+          columns: ['value'], where: 'key = ?', whereArgs: [_pendingKey], limit: 1);
+      if (rows.isEmpty) return out;
+      final raw = (rows.first['value'] ?? '').toString().trim();
+      if (raw.isEmpty) return out;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return out;
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        final map = Map<String, dynamic>.from(item);
+        final id = (map['id'] ?? '').toString();
+        if (id.isNotEmpty) out[id] = map;
+      }
+    } catch (_) {
+      // فشل قراءة المعلّق مش بيمنع السحب.
+    }
+    return out;
+  }
+
+  Future<void> _savePending(Database db) async {
+    try {
+      if (_pending.isEmpty) {
+        await db.delete('app_meta', where: 'key = ?', whereArgs: [_pendingKey]);
+        return;
+      }
+      await db.insert(
+        'app_meta',
+        {
+          'key': _pendingKey,
+          'value': jsonEncode(_pending.values.toList()),
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (_) {
+      // مش حرج: المحاولة الجاية هتاخده من السيرفر لو لسه موجود.
+    }
+  }
+
+  /// إعادة محاولة المرتجعات المعلّقة بعد ما الفواتير كلها اتسحبت.
+  Future<int> _retryPending(Database db) async {
+    if (_pending.isEmpty) return 0;
+    var done = 0;
+    final still = <String, Map<String, dynamic>>{};
+    await db.transaction((txn) async {
+      final maps = await _Maps.load(txn);
+      for (final entry in _pending.entries) {
+        if (await _upsertReturn(txn, entry.value, maps)) {
+          done++;
+        } else {
+          still[entry.key] = entry.value;
+        }
+      }
+    });
+    _pending = still;
+    return done;
   }
 
   static String _status(Object? v) {

@@ -216,7 +216,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       rethrow;
     } catch (_) {
       throw ApiException(
-        tr('مفيش رد من العنوان ده في ٥ ثواني. اتأكد إن جهاز الكاشير شغال والجهازين على نفس الشبكة.'),
+        tr('مفيش رد من العنوان ده في 5 ثواني. اتأكد إن جهاز الكاشير شغال والجهازين على نفس الشبكة.'),
         code: 'server_unreachable',
       );
     }

@@ -29,7 +29,7 @@ class RasterImage {
 /// البيانات كل بايت فيه ٨ نقط أفقية، والأولوية للبت الأعلى (نقطة أقصى الشمال).
 List<int> encodeRasterCommand(RasterImage image) {
   if (image.width % 8 != 0 || image.width <= 0 || image.height < 0) {
-    throw ArgumentError(tr('عرض الصورة لازم يكون من مضاعفات ٨'));
+    throw ArgumentError(tr('عرض الصورة لازم يكون من مضاعفات 8'));
   }
   final bytesPerRow = image.bytesPerRow;
   final data = <int>[];

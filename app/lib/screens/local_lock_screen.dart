@@ -364,7 +364,7 @@ class _LocalLockScreenState extends State<LocalLockScreen> {
                     textDirection: TextDirection.ltr,
                     decoration: InputDecoration(
                       hintText: 'PHL2',
-                      helperText: tr('المفتاح ١٤٩ حرف — انسخه كامل زي ما وصل'),
+                      helperText: tr('المفتاح 149 حرف — انسخه كامل زي ما وصل'),
                       border: const OutlineInputBorder(),
                       isDense: true,
                     ),

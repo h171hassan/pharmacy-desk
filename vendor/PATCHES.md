@@ -144,3 +144,17 @@
   بـ`user.branch_id || 1`، والاستعلام في `branches/central` بقى
   `COALESCE(branch_id,1)=br.id` عشان الصفوف القديمة تتحسب برضه.
 - الاختبار: `scripts/test-manager-sees-all.mjs` (بند `expenses_period`).
+
+## 31 — v1.3.3: بند ٣ (تنبيهات المدير) + بند ٤ (`/api/products/<id>`) + بند ٧ (كوبون غير صالح)
+
+- **بند ٣:** `/api/alerts` كان بيرجّع `hidden: true` لما دور المستخدم أقل من
+  `alerts_min_role` (الافتراضي `owner`)، فشاشة التنبيهات تطلع فاضية للمدير.
+  الإصلاح: `alertsAllowed = can(user,minRole) || role === 'manager' || role === 'owner'`.
+  الاختبار: `scripts/test-v133.mjs` (وصول المدير) + `test-manager-sees-all.mjs`.
+- **بند ٤:** مسار `GET /api/products/<id>` كان بيتجاهل الـid ويرجّع صفحة ٢٠٠ صنف،
+  فلو الصنف مش في الصفحة تفاصيله تقول «الباركود لسه ما اتولّدش». الإصلاح:
+  `if (id) cond.push("p.id = ?")`. الاختبار: `scripts/test-v133.mjs`
+  («طلب صنف واحد بيرجّع صف واحد بس» + وجود `barcode`).
+- **بند ٧:** كوبون غير صالح وقت البيع كان بيرجّع 400 فيوقف الفاتورة كلها.
+  الإصلاح: البيع يتم بالكامل من غير الكوبون، والرد فيه `coupon_ignored` بالسبب.
+  الاختبار: `scripts/test-v133.mjs` («بيع بكوبون غير صالح بيتم» + «الرد بيقول إن الكوبون اتجاهل»).

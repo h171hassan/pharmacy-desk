@@ -80,7 +80,7 @@ class PharmacySearchController {
     if (result.needMore) {
       emit(PharmacySearchState(
         status: PharmacySearchStatus.needMore,
-        message: result.error ?? tr('اكتب ٣ حروف على الأقل'),
+        message: result.error ?? tr('اكتب 3 حروف على الأقل'),
         query: query,
       ));
       return;

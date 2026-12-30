@@ -133,7 +133,7 @@ class ReturnRepository {
     // (بند ٣ في تقرير v1.2.1) الفاتورة كانت بتظهر مرتين: نسخة شبح من السحب
     // + نسختنا المحلية. مبنعرضش إلا الفواتير الحقيقية، وبعدين بنلم أي نسخة
     // مكررة لنفس الفاتورة (نفس client_uuid أو نفس الرقم) في صف واحد.
-    final where = <String>["s.status IN ('completed','partial_return')"];
+    final where = <String>["s.status IN ('completed','partial_return','returned')"];
     final args = <Object?>[];
     // (بند ٣ v1.2.4) القايمة تخص السيرفر المتصل بس: صفوف السيرفر القديم (لها
     // server_id ومفيهاش وسم) ماتظهرش، والفاتورة المحلية اللي لسه ماتزامنتش
@@ -191,7 +191,7 @@ class ReturnRepository {
   Future<double> invoicesTotal({String query = '', bool todayOnly = false}) async {
     final db = await _db;
     if (db == null) return 0;
-    final where = <String>["s.status IN ('completed','partial_return')"];
+    final where = <String>["s.status IN ('completed','partial_return','returned')"];
     final args = <Object?>[];
     final tag = await currentServerTag();
     if (tag.isNotEmpty) {

@@ -89,7 +89,7 @@ class PharmacyDirectory {
       if (decoded is Map && decoded['need_more'] == true) {
         return PharmacySearchResult(
           needMore: true,
-          error: (decoded['message'] ?? tr('اكتب ٣ حروف على الأقل')).toString(),
+          error: (decoded['message'] ?? tr('اكتب 3 حروف على الأقل')).toString(),
         );
       }
       // السيرفر بيرجّع {"ok":true,"results":[{slug,name}],"count":N}
