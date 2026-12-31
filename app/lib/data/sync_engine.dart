@@ -258,7 +258,7 @@ class SyncEngine {
         }
         if (serverSale == null) {
           throw ApiException(
-              tr('الفاتورة لسه ما اتزامنت — المرتجع هيتاح بعد المزامنة.'),
+              tr('الفاتورة لسه ما اتزامنتش — المرتجع هيتاح بعد المزامنة.'),
               code: 'network');
         }
         out['sale_id'] = serverSale;
