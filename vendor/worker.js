@@ -4485,7 +4485,10 @@ async function _handlerFetch(req, env) {
         }
       }
       const s = await one(env, `SELECT * FROM sales WHERE id=?`, b.sale_id);
-      if (!s || s.status === "held") return err("\u0641\u0627\u062A\u0648\u0631\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
+      // (بند ٨أ v1.3.4) كود ثابت للفاتورة اللي السيرفر لسه مش شايفها: التطبيق
+      // بيستنى ويرجع يحاول بدل ما يعلّم المرتجع «فشل» ويرجّع المخزون بالعكس.
+      if (!s) return json2({ ok: false, error: "\u0641\u0627\u062A\u0648\u0631\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "sale_not_synced" }, 400);
+      if (s.status === "held") return err("\u0641\u0627\u062A\u0648\u0631\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629");
       let total = 0;
       const items = [];
       for (const it of b.items || []) {

@@ -114,6 +114,9 @@ const ghostReturn = await call(owner.cookie, 'POST', '/api/return', {
 ok('مرتجع على فاتورة مش موجودة = 400 «فاتورة غير صالحة»',
   ghostReturn.status === 400 && String(ghostReturn.body?.error || '').includes('فاتورة غير صالحة'),
   `${ghostReturn.status} ${JSON.stringify(ghostReturn.body).slice(0, 160)}`);
+ok('والرد فيه كود ثابت sale_not_synced (التطبيق بيستنى عليه)',
+  String(ghostReturn.body?.code || '') === 'sale_not_synced',
+  JSON.stringify(ghostReturn.body).slice(0, 160));
 
 const saleId = mine?.id;
 const realReturn = await call(owner.cookie, 'POST', '/api/return', {

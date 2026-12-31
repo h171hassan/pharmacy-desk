@@ -99,7 +99,7 @@ class SyncEngine {
           if (entity == 'sale_collect' && localId != null) {
             await _revertCollect(db, localId, payload);
           }
-        } else if (entity == 'return' && e.message.contains('فاتورة غير صالحة')) {
+        } else if (entity == 'return' && e.code == 'sale_not_synced') {
           // (بند ٨أ v1.3.4) السيرفر لسه مش شايف الفاتورة (اتزامنت متأخر أو
           // وصلت من جهاز تاني). ده مش رفض منطقي: بنسيب المرتجع في الطابور
           // بدل ما نعلّمه «فشل» ونرجّع المخزون بالعكس. بعد 10 دورات بنستسلم

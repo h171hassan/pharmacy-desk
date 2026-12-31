@@ -2481,6 +2481,7 @@ const Map<String, String> kEnglishStrings = {
   'الصلاحيات': 'Permissions',
   'مين يشوف الربح': 'Who can see profit',
   'المالك بس': 'Owner only',
+  'المالك والمدير': 'Owner and manager',
   'المدير والمالك': 'Manager and owner',
   'الصيدلي وأعلى': 'Pharmacist and above',
   'مين يعدّل سعر البند': 'Who can edit a line price',

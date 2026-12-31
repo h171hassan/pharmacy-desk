@@ -34,15 +34,17 @@ void main() {
 
   test('بند ٥: إجمالي قايمة الفواتير صافي بعد المرتجعات', () {
     final repo = read('lib/data/return_repository.dart');
-    final total = RegExp(r'invoicesTotal[^;]*;', dotAll: true).firstMatch(repo)?.group(0) ?? '';
-    expect(total, contains('returns'),
+    final at = repo.indexOf('Future<double> invoicesTotal');
+    expect(at, greaterThan(-1), reason: 'دالة invoicesTotal لازم تفضل موجودة');
+    final body = repo.substring(at, (at + 2500).clamp(0, repo.length));
+    expect(body, contains('SUM(r.total)'),
         reason: 'إجمالي القايمة لازم يطرح المرتجعات من إجمالي الفاتورة');
   });
 
   test('بند ٨أ: المرتجع بيستنى الفاتورة بدل ما يتعلم «فشل»', () {
     final engine = read('lib/data/sync_engine.dart');
-    expect(engine, contains('فاتورة غير صالحة'),
-        reason: 'رد السيرفر «فاتورة غير صالحة» لازم يتعامل كـ«استنى» مش فشل نهائي');
+    expect(engine, contains('sale_not_synced'),
+        reason: 'كود السيرفر sale_not_synced لازم يتعامل كـ«استنى» مش فشل نهائي');
     expect(engine, contains('local_sale_id'),
         reason: 'المرتجع لازم يشيل معرّف الفاتورة المحلي عشان يتحوّل بعد المزامنة');
   });
