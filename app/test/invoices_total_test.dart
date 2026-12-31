@@ -45,6 +45,23 @@ void main() {
     expect(await repo.invoicesTotal(todayOnly: true), 100.0);
   });
 
+  test('بند ٥ v1.3.4: الإجمالي صافي بعد المرتجعات', () async {
+    final now = DateTime.now().toIso8601String();
+    await db.insert('sales',
+        {'invoice_no': 'R1', 'status': 'completed', 'total': 100.0, 'created_at': now});
+    final saleId = (await db.query('sales', where: 'invoice_no = ?', whereArgs: ['R1'])).first['id'];
+    await db.insert('sales',
+        {'invoice_no': 'R2', 'status': 'completed', 'total': 50.0, 'created_at': now});
+    await db.insert('returns', {
+      'sale_id': saleId,
+      'invoice_no': 'R1',
+      'total': 30.0,
+      'created_at': now,
+    });
+    expect(await repo.invoicesTotal(todayOnly: true), 120.0,
+        reason: '100 − 30 + 50 = 120 — الهيدر كان بيقول 150 قبل المرتجع');
+  });
+
   test('الفلتر بالبحث بيمشي على الإجمالي كمان', () async {
     final now = DateTime.now().toIso8601String();
     await db.insert('sales', {'invoice_no': 'TT03-000001', 'status': 'completed', 'total': 50.0, 'created_at': now});

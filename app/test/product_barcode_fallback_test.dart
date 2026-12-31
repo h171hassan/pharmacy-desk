@@ -69,6 +69,22 @@ void main() {
     expect(product!.barcode, '622999');
   });
 
+  test('بند ٢ v1.3.4: صف محلي مالوش serverId بيتطابق مع السيرفر بالاسم', () async {
+    await db.update('products', {'server_id': null, 'barcode': ''},
+        where: 'id = ?', whereArgs: [1]);
+    final api = clientReturning({
+      'ok': true,
+      'rows': [
+        {'id': 77, 'name': 'باراسيتامول', 'barcode': '6220001112223'},
+      ],
+    });
+    final repo = ProductRepository(db: db, api: api);
+    final product = await repo.byId(1);
+    expect(product, isNotNull);
+    expect(product!.barcode, '6220001112223',
+        reason: 'المطابقة بالاسم هي اللي بتخلي الباركود يظهر في التفاصيل');
+  });
+
   test('الباركود المحلي الموجود مابيتغيرش', () async {
     await db.update('products', {'barcode': '111'}, where: 'id = ?', whereArgs: [1]);
     final api = clientReturning({

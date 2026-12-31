@@ -214,7 +214,9 @@ class ReturnRepository {
       'SELECT COALESCE(ROUND(SUM(t), 2), 0) AS t FROM ('
       // (بند ٥ v1.3.4) الإجمالي كان «قبل المرتجع»: الهيدر 34.80 ومجموع الصفوف
       // الصافي 24.00. بقى صافي بعد المرتجع = إجمالي الفاتورة ناقص مرتجعاتها.
-      ' SELECT MAX(s.total) - COALESCE((SELECT SUM(r.total) FROM returns r WHERE r.sale_id = s.id), 0) AS t'
+      ' SELECT MAX(s.total) - COALESCE((SELECT SUM(r.total) FROM returns r JOIN sales s2 ON s2.id = r.sale_id'
+      " WHERE COALESCE(NULLIF(TRIM(s2.client_uuid), ''), NULLIF(TRIM(s2.invoice_no), ''), 'id:' || s2.id)"
+      " = COALESCE(NULLIF(TRIM(s.client_uuid), ''), NULLIF(TRIM(s.invoice_no), ''), 'id:' || s.id)), 0) AS t"
       ' FROM sales s WHERE ${where.join(' AND ')}'
       " GROUP BY COALESCE(NULLIF(TRIM(s.client_uuid), ''), NULLIF(TRIM(s.invoice_no), ''), 'id:' || s.id)"
       ')',
