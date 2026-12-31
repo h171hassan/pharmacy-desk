@@ -226,7 +226,10 @@ void main() {
     expect(outbox.length, 1);
   });
 
-  test('المرتجع ممنوع قبل مزامنة الفاتورة', () async {
+  // (بند ٥ v1.3.6) المرتجع على فاتورة لسه ما اتزامنتش كان بيرمي StateError
+  // والواجهة تعرض «Bad state:». الصح: يتسجل محليًا ويفضل في الطابور لحد ما
+  // الفاتورة تتزامن، وبعدها يتنفذ لوحده.
+  test('المرتجع قبل مزامنة الفاتورة بيتسجل ويستنى المزامنة', () async {
     final repo = ProductRepository(db: db);
     final id = await repo.saveProduct(Product(name: 'x', priceStrip: 10));
     await repo.saveBatch(Batch(productId: id, batchNo: 'B', expiryDate: '2027-01-01', qtyStrips: 5));
@@ -235,12 +238,13 @@ void main() {
 
     final returns = ReturnRepository(db: db);
     final invoice = (await returns.invoices()).first;
-    expect(invoice.canReturn, isFalse);
     final plan = ReturnMath.plan({1: 1}, await returns.returnableLines(sale.saleId));
-    await expectLater(
-      returns.createReturn(invoice: invoice, plan: plan),
-      throwsA(isA<StateError>()),
-    );
+    final done = await returns.createReturn(invoice: invoice, plan: plan);
+    expect(done.queued, isTrue, reason: 'المرتجع مستني مزامنة الفاتورة');
+    final outbox = await db.query('outbox',
+        where: "entity = 'return' AND local_id = ?", whereArgs: [done.returnId]);
+    expect(outbox, isNotEmpty, reason: 'المرتجع لازم يبقى في الطابور');
+    expect(outbox.first['status'], 'pending');
   });
 
   test('السحب من السيرفر بيضيف أصناف جديدة ومش بيمسح تعديل محلي مستني', () async {
