@@ -135,7 +135,8 @@ class _InventoryScreenState extends State<InventoryScreen> with SingleTickerProv
         actions: [
           IconButton(
               tooltip: tr('تحديث'),
-              onPressed: _load,
+              // (بند ٦ v1.3.4) الأيقونة كانت بتقرا المحلي بس — لازم تسحب الأول.
+              onPressed: () => _load(sync: true),
               icon: const Icon(Icons.refresh_rounded))
         ],
       ),

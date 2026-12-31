@@ -344,18 +344,25 @@ class ProductRepository {
     // (بند ٦ v1.3.1) الباركود في القايمة بييجي من السيرفر، والتفاصيل بتقرا
     // المحلي — لو المحلي فاضي والسيرفر عنده رقم، بنجيب الرقم من السيرفر بدل
     // ما التفاصيل تقول «لسه ما اتولّدش».
-    if (local.barcode.trim().isNotEmpty || local.serverId == null) return local;
+    // (بند ٢ v1.3.4) الصف المحلي اللي مالوش serverId كان بيرجع على طول، فباركوده
+    // يفضل فاضي في التفاصيل. بنطابقه بالسيرفر بالاسم.
+    if (local.barcode.trim().isNotEmpty) return local;
     try {
       // الاختبار/الحقن: نستخدم نفس عميل الريبو لو موجود.
       final client = api ?? await ApiClient.fromSettings();
-      final res = await client.raw('GET', '/api/products/${local.serverId}');
+      final res = local.serverId != null
+          ? await client.raw('GET', '/api/products/${local.serverId}')
+          : await client.raw('GET', '/api/products?q=${Uri.encodeQueryComponent(local.name)}&limit=50');
       // (بند ٧ v1.3.2) المسار بيرجّع `rows` (قايمة) مش `product` واحد، فالقراءة
       // القديمة كانت بتاخد الرد كله وتلاقي باركود فاضي — التفاصيل تفضل «لسه ما
       // اتولّدش» رغم إن القايمة بتعرضه. بنقرا الشكلين.
       Map<String, dynamic> map = (res['product'] as Map?)?.cast<String, dynamic>() ?? const {};
       if (map.isEmpty) {
         for (final raw in ((res['rows'] as List?) ?? const []).whereType<Map>()) {
-          if ((raw['id'] as num?)?.toInt() == local.serverId) {
+          final sameId = local.serverId != null && (raw['id'] as num?)?.toInt() == local.serverId;
+          final sameName = local.serverId == null &&
+              (raw['name'] ?? '').toString().trim() == local.name.trim();
+          if (sameId || sameName) {
             map = Map<String, dynamic>.from(raw);
             break;
           }

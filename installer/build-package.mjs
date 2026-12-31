@@ -14,7 +14,18 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-const version = pkg.version || '0.0.0';
+
+// (بند ٧ v1.3.4) الإصدار في package.json كان بيفضل قديم، فالنسخة المحمولة تقول
+// 1.3.2 والتطبيق 1.3.4. المصدر الوحيد للحقيقة بقى app/pubspec.yaml.
+function appVersion() {
+  try {
+    const pub = readFileSync(join(ROOT, 'app', 'pubspec.yaml'), 'utf8');
+    const m = pub.match(/^version:\s*([^+\s]+)/m);
+    if (m && m[1]) return m[1];
+  } catch { /* مش موجود — نرجع لـpackage.json */ }
+  return pkg.version || '0.0.0';
+}
+const version = appVersion();
 
 const argOf = (name, fallback) => {
   const i = process.argv.indexOf(name);

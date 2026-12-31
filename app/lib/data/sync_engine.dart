@@ -83,7 +83,7 @@ class SyncEngine {
       }
 
       try {
-        final resolved = await _withServerIds(db, entity, payload);
+        final resolved = await _withServerIds(db, entity, payload, localId: localId);
         final response = entity == 'attendance_clock'
             ? await _pushAttendanceClock(db, resolved)
             : await _dispatch(entity, op, localId, resolved);
@@ -99,6 +99,27 @@ class SyncEngine {
           if (entity == 'sale_collect' && localId != null) {
             await _revertCollect(db, localId, payload);
           }
+        } else if (entity == 'return' && e.message.contains('فاتورة غير صالحة')) {
+          // (بند ٨أ v1.3.4) السيرفر لسه مش شايف الفاتورة (اتزامنت متأخر أو
+          // وصلت من جهاز تاني). ده مش رفض منطقي: بنسيب المرتجع في الطابور
+          // بدل ما نعلّمه «فشل» ونرجّع المخزون بالعكس. بعد 10 دورات بنستسلم
+          // عشان ما يفضلش معلّق للأبد.
+          final attempts = ((row['attempts'] as num?)?.toInt() ?? 0) + 1;
+          await db.update(
+            'outbox',
+            {
+              'attempts': attempts,
+              'last_error': e.message,
+              if (attempts >= 10) 'status': 'failed',
+            },
+            where: 'id = ?',
+            whereArgs: [id],
+          );
+          if (attempts >= 10 && localId != null) {
+            await _revertReturn(db, localId);
+          }
+          failed++;
+          break;
         } else if (e.isNetwork) {
           // شبكة قطعت — نوقف المحاولة دلوقتي وأي سطر بعده يستنى دوره.
           await db.update('outbox', {'last_error': e.message}, where: 'id = ?', whereArgs: [id]);
@@ -190,8 +211,9 @@ class SyncEngine {
   Future<Map<String, dynamic>> _withServerIds(
     Database db,
     String entity,
-    Map<String, dynamic> payload,
-  ) async {
+    Map<String, dynamic> payload, {
+    int? localId,
+  }) async {
     Future<int?> serverProductId(Object? localId) async {
       final id = (localId as num?)?.toInt();
       if (id == null) return null;
@@ -209,6 +231,39 @@ class SyncEngine {
       }
       out['product_id'] = serverProduct;
       out.remove('local_product_id');
+      return out;
+    }
+
+    if (entity == 'return') {
+      // (بند ٨أ v1.3.4) لو الفاتورة نفسها لسه في الطابور، السيرفر بيرد
+      // «فاتورة غير صالحة» والمرتجع يتعلم «فشل» والمخزون يرجع بالعكس.
+      // بنحوّل معرّف الفاتورة لمعرّف السيرفر، ولو لسه مش موجود نستنى دورة تانية.
+      final saleId = (out['sale_id'] as num?)?.toInt();
+      if (saleId == null || saleId <= 0) {
+        var localSale = (out['local_sale_id'] as num?)?.toInt();
+        if ((localSale == null || localSale <= 0) && localId != null) {
+          final retRows = await db.query('returns',
+              columns: ['sale_id'], where: 'id = ?', whereArgs: [localId], limit: 1);
+          if (retRows.isNotEmpty) {
+            localSale = (retRows.first['sale_id'] as num?)?.toInt();
+          }
+        }
+        int? serverSale;
+        if (localSale != null && localSale > 0) {
+          final saleRows = await db.query('sales',
+              columns: ['server_id'], where: 'id = ?', whereArgs: [localSale], limit: 1);
+          if (saleRows.isNotEmpty) {
+            serverSale = (saleRows.first['server_id'] as num?)?.toInt();
+          }
+        }
+        if (serverSale == null) {
+          throw ApiException(
+              tr('الفاتورة لسه ما اتزامنت — المرتجع هيتاح بعد المزامنة.'),
+              code: 'network');
+        }
+        out['sale_id'] = serverSale;
+      }
+      out.remove('local_sale_id');
       return out;
     }
 

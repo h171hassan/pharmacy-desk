@@ -23,6 +23,7 @@ class ServerIdentity {
   /// جداول كاش السيرفر اللي بتتمسح — كل واحد لوحده عشان جدول ناقص في قاعدة
   /// قديمة ما يلغيش المسح كله (ده اللي كان بيخلي المسح «متأخر/جزئي»).
   static const List<String> _serverTables = [
+    'expenses',
     'purchase_order_items',
     'purchase_orders',
     'sale_items',
@@ -84,6 +85,13 @@ class ServerIdentity {
         () => db.delete('return_items', where: 'return_id IN (SELECT id FROM returns WHERE server_id IS NOT NULL)'));
     await _try(db, 'delete returns', () => db.delete('returns', where: 'server_id IS NOT NULL'));
     await _try(db, 'delete batches', () => db.delete('batches', where: 'server_id IS NOT NULL'));
+
+    // (بند ١ v1.3.4) المصروفات: كانت بتفضل من السيرفر القديم — قايمة مليانة
+    // وإجمالي «مصروفات النهاردة» غلط على سيرفر جديد فاضي. المصروف ملك السيرفر
+    // اللي اتسجل عليه، فبيتمسح كله مع طابوره المعلّق.
+    await _try(db, 'delete expenses', () => db.delete('expenses'));
+    await _try(db, 'delete pending expense outbox',
+        () => db.delete('outbox', where: "entity = 'expense' AND status = 'pending'"));
 
     // ٢) الأصناف: اللي جاية من السيرفر ومش عليها تعديل معلّق في الطابور.
     // الصنف المحلي اللي لسه ما اترفعش (server_id NULL) بيتسيب.

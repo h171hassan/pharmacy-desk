@@ -418,8 +418,20 @@ class ShiftRepository {
           'user_name': (row['user_name'] ?? '').toString(),
           'created_at': (row['created_at'] ?? '').toString(),
         };
-        final existing =
+        // (بند ١ v1.3.4) المصروف الواحد كان بيظهر مرتين: صف محلي (اترفع ومسجل
+        // في الطابور) + صف سيرفر جديد بنفس المصروف. بنربط المحلي بالسيرفر عن
+        // طريق client_uuid قبل ما نضيف صف جديد.
+        final uuid = (row['client_uuid'] ?? '').toString().trim();
+        var existing =
             await db.query('expenses', columns: ['id'], where: 'server_id = ?', whereArgs: [serverId], limit: 1);
+        if (existing.isEmpty && uuid.isNotEmpty) {
+          final local = await db.query('expenses',
+              columns: ['id'],
+              where: 'server_id IS NULL AND amount = ? AND category = ? AND created_at = ?',
+              whereArgs: [values['amount'], values['category'], values['created_at']],
+              limit: 1);
+          if (local.isNotEmpty) existing = local;
+        }
         if (existing.isEmpty) {
           await db.insert('expenses', values);
         } else {

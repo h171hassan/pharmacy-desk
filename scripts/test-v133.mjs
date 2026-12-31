@@ -37,14 +37,14 @@ const call = async (cookie, method, path, payload) => {
 
 // ---------- بند ٢: الإصدار ----------
 const health = await call(null, 'GET', '/health');
-ok('الإصدار في /health = 1.3.3', String(health.body?.version || '') === '1.3.3', JSON.stringify(health.body).slice(0, 160));
+ok('الإصدار في /health = 1.3.4', String(health.body?.version || '') === '1.3.4', JSON.stringify(health.body).slice(0, 160));
 const upd = await call(null, 'GET', '/api/local/update');
-ok('الإصدار في /api/local/update = 1.3.3', String(upd.body?.current || upd.body?.version || '') === '1.3.3', JSON.stringify(upd.body).slice(0, 200));
+ok('الإصدار في /api/local/update = 1.3.4', String(upd.body?.current || upd.body?.version || '') === '1.3.4', JSON.stringify(upd.body).slice(0, 200));
 
 const owner = await login('owner@pharmadesk.local', 'admin123');
 ok('المالك بيدخل', owner.status === 200 && !!owner.cookie, `${owner.status}`);
 const diagOwner = await call(owner.cookie, 'GET', '/api/local/diagnostics');
-ok('التشخيص بيقول 1.3.3', String(diagOwner.body?.version || diagOwner.body?.info?.version || '') === '1.3.3', JSON.stringify(diagOwner.body || {}).slice(0, 160));
+ok('التشخيص بيقول 1.3.4', String(diagOwner.body?.version || diagOwner.body?.info?.version || '') === '1.3.4', JSON.stringify(diagOwner.body || {}).slice(0, 160));
 
 // ---------- بند ٣: المدير زي المالك ----------
 const stamp = Date.now();

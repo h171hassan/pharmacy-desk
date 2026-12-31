@@ -212,7 +212,10 @@ class ReturnRepository {
     // نفس رقم الفاتورة، وإلا الصف نفسه.
     final rows = await db.rawQuery(
       'SELECT COALESCE(ROUND(SUM(t), 2), 0) AS t FROM ('
-      ' SELECT MAX(s.total) AS t FROM sales s WHERE ${where.join(' AND ')}'
+      // (بند ٥ v1.3.4) الإجمالي كان «قبل المرتجع»: الهيدر 34.80 ومجموع الصفوف
+      // الصافي 24.00. بقى صافي بعد المرتجع = إجمالي الفاتورة ناقص مرتجعاتها.
+      ' SELECT MAX(s.total) - COALESCE((SELECT SUM(r.total) FROM returns r WHERE r.sale_id = s.id), 0) AS t'
+      ' FROM sales s WHERE ${where.join(' AND ')}'
       " GROUP BY COALESCE(NULLIF(TRIM(s.client_uuid), ''), NULLIF(TRIM(s.invoice_no), ''), 'id:' || s.id)"
       ')',
       args.isEmpty ? null : args,
@@ -388,6 +391,9 @@ class ReturnRepository {
         'local_id': newId,
         'payload': jsonEncode({
           'sale_id': invoice.serverId,
+          // (بند ٨أ v1.3.4) معرّف الفاتورة محليًا: لو الفاتورة لسه ما اتزامنتش
+          // وقت الإرسال، الـoutbox بيحوّله لمعرّف السيرفر بعد ما تتزامن.
+          'local_sale_id': invoice.id,
           // (بند ٣ v1.2.5) معرّف ثابت للمرتجع ده: بيتولد مرة واحدة وقت
           // الإنشاء وبيتبعت مع كل محاولة إرسال، فلو الشبكة قطعت والـoutbox
           // أعاد الإرسال السيرفر بيرجّع نفس المرتجع بدل ما ينفذ واحد تاني

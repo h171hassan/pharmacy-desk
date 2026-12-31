@@ -2494,25 +2494,28 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                 child: Text(_payError!,
                     style: TextStyle(fontSize: 11.5, color: PharmColors.dangerOf(context))),
               ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                InfoPill(
-                  text: payment.due > 0
-                      ? trf('متبقي {amount}', {'amount': bidiLtr(payment.due.toStringAsFixed(2))})
-                      : trf('الباقي {amount}', {'amount': bidiLtr(payment.change.toStringAsFixed(2))}),
-                  color: payment.due > 0 ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context),
-                ),
-                Spacer(),
-                // (بند ٨ v1.2.9) «10.0 شريط» بدل «10 شريط» — ده اللي حسن شافه.
-                Text(trf('{count} شريط', {'count': shortQty(widget.cart.stripsCount)}),
-                    style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
-              ],
-            ),
-            // (بند ٧ v1.3.3) شارة «الباقي» كانت بتتقص نصها تحت الفوتر الثابت.
+            // (بند ٧ v1.3.3) مسافة تحت المحتوى عشان آخر عنصر مايلزقش في الفوتر.
             const SizedBox(height: 8),
                   ],
                 ),
+              ),
+            ),
+            // (بند ٤ v1.3.4) الشارة بقت بره منطقة التمرير، فوق زر «تأكيد الدفع»
+            // مباشرة — باينة كاملة من أول فتح الشيت مهما كان طول المحتوى.
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 6),
+              child: Row(
+                children: [
+                  InfoPill(
+                    text: payment.due > 0
+                        ? trf('متبقي {amount}', {'amount': bidiLtr(payment.due.toStringAsFixed(2))})
+                        : trf('الباقي {amount}', {'amount': bidiLtr(payment.change.toStringAsFixed(2))}),
+                    color: payment.due > 0 ? PharmColors.dangerOf(context) : PharmColors.primaryOf(context),
+                  ),
+                  const Spacer(),
+                  Text(trf('{count} شريط', {'count': shortQty(widget.cart.stripsCount)}),
+                      style: TextStyle(color: PharmColors.mutedOf(context), fontSize: 12)),
+                ],
               ),
             ),
             Container(

@@ -324,7 +324,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
                     icon: const Icon(Icons.table_view_outlined, size: 18),
                     label: Text(tr('تصدير الأصناف CSV')),
                   ),
-                if (widget.role == 'owner')
+                // (بند ٣ v1.3.4) المدير بياخد نسخة JSON كاملة زي المالك.
+                if (_isOwner)
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _export('/api/export/backup.json'),
                     icon: const Icon(Icons.description_outlined, size: 18),
@@ -382,7 +383,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
           ]),
           // (v1.2.7 bnd 5) the backup card is owner-only: a manager saw the
           // card with "no saved backups" because the server hides the list.
-          if (widget.role == 'owner') ...[
+          // (بند ٣ v1.3.4) كارت النسخ الاحتياطي للمالك والمدير.
+          if (_isOwner) ...[
             const SizedBox(height: 12),
             _card(tr('نسخ احتياطي'), [
               Text(

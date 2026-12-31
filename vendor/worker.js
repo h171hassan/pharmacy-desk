@@ -2349,7 +2349,10 @@ async function checkout(env, user, b, held = false) {
   const earned = !held && b.customer_id ? Math.floor(total / 10) : 0;
   const extraCols = held ? "" : ",coupon_code,loyalty_points_earned,tax_amount,tax_rate,rounding_amount";
   const extraPh = held ? "" : ",?,?,?,?,?";
-  const extraVals = held ? [] : [b.coupon_code || "", earned, taxAmount, taxRate, roundingAmount];
+  // (بند ٨ب v1.3.4) الكوبون اللي اتجاهل مايتخزنش كوده على الفاتورة: كان بيتخزن
+  // كود غلط بخصم صفر، فيبان كأنه كوبون مطبّق في التقارير.
+  const storedCoupon = couponDisc > 0 ? (b.coupon_code || "") : "";
+  const extraVals = held ? [] : [storedCoupon, earned, taxAmount, taxRate, roundingAmount];
   const r = await run(
     env,
     `INSERT INTO sales(code,customer_id,cashier_id,shift_id,status,held_name,subtotal,discount,total,paid_cash,paid_card,paid_wallet,paid_credit,paid_insurance,insurance_company_id,branch_id,client_uuid,offer_discount,manual_discount,coupon_discount,loyalty_discount,discount_percent${extraCols}) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?${extraPh})`,
@@ -4758,7 +4761,7 @@ async function _handlerFetch(req, env) {
       if (!sh) return b.client_uuid ? json2({ ok: true, duplicate: true, expected_cash: 0, counted_cash: numIn(b.counted_cash, "\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0645\u0639\u062F\u0648\u062F\u0629", { min: 0, def: 0 }), difference: 0 }) : err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0648\u0631\u062F\u064A\u0629 \u0645\u0641\u062A\u0648\u062D\u0629");
       const s = await one(env, `SELECT COALESCE(SUM(paid_cash),0) cash FROM sales WHERE shift_id=? AND status IN('completed','partial_return')`, sh.id);
       const ret = await one(env, `SELECT COALESCE(SUM(r.total),0) t FROM returns r JOIN sales sa ON sa.id=r.sale_id WHERE sa.shift_id=?`, sh.id);
-      const ex = await one(env, `SELECT COALESCE(SUM(amount),0) t FROM expenses WHERE shift_id=? AND method='cash'`, sh.id);
+      const ex = await one(env, `SELECT ROUND(COALESCE(SUM(amount),0),2) t FROM expenses WHERE shift_id=? AND method='cash'`, sh.id);
       const cp = await one(env, `SELECT COALESCE(SUM(amount),0) t FROM customer_payments WHERE method='cash' AND created_at>=?`, sh.opened_at);
       const expected = sh.opening_cash + s.cash - ret.t - ex.t + cp.t, counted = numIn(b.counted_cash, "\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0645\u0639\u062F\u0648\u062F\u0629", { min: 0, def: 0 });
       await run(env, `UPDATE shifts SET closed_at=CURRENT_TIMESTAMP,expected_cash=?,counted_cash=?,difference=?,status='closed' WHERE id=?`, expected, counted, counted - expected, sh.id);
@@ -6673,11 +6676,12 @@ async function _handlerFetch(req, env) {
       return json2({ ok: true, rows: await all(rawEnv, `SELECT a.*,l.client_name,l.status license_status,t.name tenant_name FROM license_activations a LEFT JOIN licenses l ON l.license_uid=a.license_uid LEFT JOIN tenants t ON t.id=a.tenant_id ORDER BY a.last_seen_at DESC LIMIT 200`) });
     }
     if (path === "/api/backups" && req.method === "GET") {
-      if (user.role !== "owner") return err("\u0644\u0644\u0645\u0627\u0644\u0643 \u0641\u0642\u0637", 403);
+      // (بند ٣ v1.3.4) المدير بياخد نسخة احتياطية زي المالك.
+      if (!["owner", "manager"].includes(user.role)) return err("\u0644\u0644\u0645\u0627\u0644\u0643 \u0648\u0627\u0644\u0645\u062f\u064a\u0631 \u0641\u0642\u0637", 403);
       return json2({ ok: true, rows: await all(env, `SELECT id,label,kind,period,size,created_at FROM backups ORDER BY id DESC LIMIT 60`) });
     }
     if (path === "/api/backups" && req.method === "POST") {
-      if (user.role !== "owner") return err("\u0644\u0644\u0645\u0627\u0644\u0643 \u0641\u0642\u0637", 403);
+      if (!["owner", "manager"].includes(user.role)) return err("\u0644\u0644\u0645\u0627\u0644\u0643 \u0648\u0627\u0644\u0645\u062f\u064a\u0631 \u0641\u0642\u0637", 403);
       const bk = await makeBackup(env, user, b.kind === "daily" ? "daily" : "manual");
       await audit(env, user, "backup_create", "backup", bk.id, bk.period);
       return json2({ ok: true, ...bk });
@@ -6738,7 +6742,8 @@ async function _handlerFetch(req, env) {
       return new Response(csv, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=products.csv" } });
     }
     if (path === "/api/export/backup.json") {
-      if (user.role !== "owner") return err("\u0627\u0644\u0646\u0633\u062E \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A \u0644\u0644\u0645\u0627\u0644\u0643 \u0641\u0642\u0637", 403);
+      // (بند ٣ v1.3.4) نسخة JSON الكاملة للمالك والمدير.
+      if (!["owner", "manager"].includes(user.role)) return err("\u0627\u0644\u0646\u0633\u062e \u0627\u0644\u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0645\u0627\u0644\u0643 \u0648\u0627\u0644\u0645\u062f\u064a\u0631 \u0641\u0642\u0637", 403);
       const tables = ["branches", "users", "products", "batches", "customers", "suppliers", "insurance_companies", "sales", "sale_items", "purchase_orders", "po_items", "expenses", "online_orders", "offers", "coupons", "accounts", "journal_entries", "journal_lines", "payrolls", "attendance", "audit_log", "settings"];
       const out = { exported_at: (/* @__PURE__ */ new Date()).toISOString(), tables: {} };
       for (const t of tables) {

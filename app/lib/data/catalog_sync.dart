@@ -446,6 +446,11 @@ class CatalogSync {
           await db.update(
             'products',
             {
+              // (بند ٢ v1.3.4) الباركود كان بيتسيب فاضي في الصفوف اللي عليها
+              // تعديل معلّق، فتفاصيل الصنف في ويندوز تقول «لسه ما اتولّدش».
+              'barcode': product.barcode.trim().isEmpty
+                  ? ((existing.first['barcode'] ?? '').toString())
+                  : product.barcode,
               'price_box': product.priceBox,
               'price_strip': product.priceStrip,
               'price_unit': product.priceUnit,
