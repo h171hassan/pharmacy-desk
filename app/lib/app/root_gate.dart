@@ -20,6 +20,8 @@ import 'app_prefs.dart';
 import 'bidi.dart';
 import 'i18n.dart';
 import '../data/catalog_sync.dart';
+import '../data/forced_update.dart';
+import '../screens/forced_update_screen.dart';
 import '../data/local_db.dart';
 import '../data/local_license.dart';
 import '../data/login_guard.dart';
@@ -39,7 +41,7 @@ import '../screens/login_screen.dart';
 import '../widgets/common.dart';
 import 'theme.dart';
 
-enum _Stage { roleChoice, boot, bootError, setup, maintenanceSetup, connect, localLock, subLocked, login, home }
+enum _Stage { roleChoice, boot, bootError, setup, maintenanceSetup, connect, localLock, subLocked, login, home, forcedUpdate }
 
 /// بيتحكم في مسار التطبيق: فحص الترخيص ← التفعيل ← الدخول ← الرئيسية.
 class RootGate extends StatefulWidget {
@@ -73,6 +75,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   /// الجلسة انتهت فعلًا (مش أول تشغيل) — الشاشة بتقول كده للمستخدم.
   bool _sessionExpired = false;
   String _versionLabel = '—';
+  /// (v1.3.5) السيرفر قال إن نسختنا قديمة — الشاشة الإجبارية.
+  ServerVersionInfo? _forcedUpdate;
 
   @override
   void initState() {
@@ -132,6 +136,42 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     _rebuildApi();
     _ready = true;
     await _checkLicense();
+  }
+
+  /// بيرجّع `true` لو التطبيق اتقفل على شاشة التحديث الإجباري.
+  Future<bool> _checkForcedUpdate() async {
+    final info = await ForcedUpdate.check(_api);
+    if (info == null) {
+      // السيرفر مش راد (أوفلاين) — مفيش مقارنة، وبنكمل عادي.
+      if (_forcedUpdate != null) setState(() => _forcedUpdate = null);
+      return false;
+    }
+    final current = await _appVersionName();
+    final needs = ForcedUpdate.needsUpdate(current, info.minVersion);
+    if (!needs) {
+      // نسختنا تمام — بنطبّق شكل الإعدادات الجديد لو السيرفر أعلن واحد أعلى.
+      try {
+        final db = await LocalDb.instance();
+        await ForcedUpdate.applySettingsVersion(db, info);
+      } catch (_) {}
+      if (_forcedUpdate != null) setState(() => _forcedUpdate = null);
+      return false;
+    }
+    if (!mounted) return true;
+    setState(() {
+      _forcedUpdate = info;
+      _stage = _Stage.forcedUpdate;
+    });
+    return true;
+  }
+
+  /// اسم نسخة التطبيق المثبّت (بدون رقم البناء).
+  Future<String> _appVersionName() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (info.version.trim().isNotEmpty) return info.version.trim();
+    } catch (_) {}
+    return '';
   }
 
   void _rebuildApi() {
@@ -252,6 +292,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       _bootError = null;
       _offlineNote = null;
     });
+    // (v1.3.5) الوضع الإجباري: قبل أي شاشة تانية بنسأل السيرفر عن آخر نسخة.
+    // لو نسختنا أقدم، مفيش استخدام خالص لحد ما تتحدّث.
+    if (await _checkForcedUpdate()) return;
     // وضع الجهاز (رئيسي/فرعي) قبل أي حاجة — القرار بيتحفظ وميتسألش تاني.
     if (_settings.deviceRole.isEmpty) {
       if (!mounted) return;
@@ -783,6 +826,14 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
             await _settings.saveDeviceRole('main');
             await _checkLicense();
           },
+        );
+      case _Stage.forcedUpdate:
+        return ForcedUpdateScreen(
+          info: _forcedUpdate ?? const ServerVersionInfo(
+            currentVersion: '', latestVersion: '', minVersion: '', settingsVersion: 0),
+          currentVersion: _versionLabel,
+          baseUrl: _settings.serverUrl,
+          onRetry: _checkLicense,
         );
       case _Stage.boot:
         return const _BootScreen();

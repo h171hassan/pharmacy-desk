@@ -10,7 +10,7 @@ import { LicenseStore, deviceFingerprint, deviceCodeFromFingerprint } from './li
 import { setupState, runSetup } from './setup.mjs';
 import { makeBackup, listBackups } from './backup.mjs';
 import { startDiscovery, DISCOVERY_PORT } from './discovery.mjs';
-import { latestUpdate, listUpdates, updatesDir } from './updates.mjs';
+import { latestUpdate, listUpdates, localVersionInfo, updatesDir } from './updates.mjs';
 import { acquireLock } from './lock.mjs';
 import { installLogger, logDir, logFile, listLogs } from './log.mjs';
 import { ensureInvoiceSync, pullInvoices } from './invoice_pull.mjs';
@@ -91,7 +91,7 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.3.4';
+export const VERSION = '1.3.5';
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -496,7 +496,16 @@ export async function start(cfg = loadConfig()) {
         return json(out, out.ok ? 200 : 400);
       }
       if (url.pathname === '/api/local/update' && req.method === 'GET') {
-        return json(await latestUpdate({ dataDir: cfg.dataDir, cfg, current: VERSION }));
+        // (وضع إجباري v1.3.5) الأجهزة بتقرا ده عند الفتح: أحدث نسخة، أقل نسخة
+        // مسموحة، ورقم شكل الإعدادات اللي بيحدد مسح الكاش القديم.
+        let settingsVersionDb = 0;
+        try {
+          const row = await env.DB.prepare("SELECT value FROM settings WHERE tenant_id=1 AND key='settings_version'").first();
+          settingsVersionDb = Number(row?.value) || 0;
+        } catch {}
+        return json(await localVersionInfo({
+          dataDir: cfg.dataDir, cfg, current: VERSION, settingsVersionDb,
+        }));
       }
       if (url.pathname === '/api/local/update/file' && req.method === 'GET') {
         const all = listUpdates({ dataDir: cfg.dataDir, cfg });

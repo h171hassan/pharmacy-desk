@@ -48,3 +48,36 @@ export async function latestUpdate({ dataDir, cfg = {}, current }) {
       : null,
   };
 }
+
+
+/// إصدار «شكل الإعدادات والكاش» — بيزيد مع كل نسخة بتغيّر شكل الإعدادات
+/// أو معنى القيم المحفوظة. أي جهاز إصداره أقل بيمسح كاشه وضبطه القديم
+/// ويجيب الوضع الحالي من السيرفر.
+export const SETTINGS_VERSION = 2;
+
+const cmpVer = (a, b) => String(a || '').localeCompare(String(b || ''), undefined, { numeric: true });
+
+/// معلومات النسخة اللي الأجهزة بتقراها عند الفتح:
+/// - `latest_version`: أحدث نسخة لازم كل الأجهزة تكون عليها (السيرفر أو أحدث
+///   مثبّت اتحط في data/updates).
+/// - `min_version`: نفس القيمة — الوضع الإجباري: مفيش تشغيل بأقل من كده.
+/// - `settings_version`: رقم شكل الإعدادات (بيمسح الكاش القديم).
+/// - `download_url`: لينك التحديث (ملف على السيرفر لو موجود، وإلا صفحة الإصدار).
+export async function localVersionInfo({ dataDir, cfg = {}, current, settingsVersionDb = 0 }) {
+  const upd = await latestUpdate({ dataDir, cfg, current });
+  const fileVersion = upd.available ? String(upd.available.version || '') : '';
+  const latest = fileVersion && cmpVer(fileVersion, current) > 0 ? fileVersion : String(current || '');
+  const forced = Number(cfg.settingsVersion) || Math.max(SETTINGS_VERSION, Number(settingsVersionDb) || 0);
+  return {
+    ok: true,
+    current: String(current || ''),
+    latest_version: latest,
+    min_version: latest,
+    settings_version: forced,
+    download_url: upd.available
+      ? '/api/local/update/file'
+      : `https://github.com/h171hassan/pharmacy-desk/releases/tag/v${latest}`,
+    download_name: upd.available ? upd.available.name : '',
+    available: upd.available,
+  };
+}

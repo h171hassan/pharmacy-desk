@@ -9,7 +9,7 @@
 import { start } from '../src/server.mjs';
 import { loadConfig } from '../src/env.mjs';
 import { prepareTestEnv } from './_testenv.mjs';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 
 rmSync('/tmp/pd-test-v134', { recursive: true, force: true });
 prepareTestEnv('test-v134', 8797);
@@ -40,13 +40,12 @@ const call = async (cookie, method, path, payload) => {
 const twoDp = (v) => Math.abs(Number(v) * 100 - Math.round(Number(v) * 100)) < 1e-9;
 
 // ---------- بند ٧: الإصدار واحد في كل مكان ----------
-import { readFileSync } from 'node:fs';
 const pubVersion = (readFileSync(new URL('../app/pubspec.yaml', import.meta.url), 'utf8')
   .match(/^version:\s*([^+\s]+)/m) || [])[1];
 const rootVersion = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim();
 const pkgVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const health = await call(null, 'GET', '/health');
-ok('الإصدار في /health = 1.3.4', String(health.body?.version || '') === '1.3.4', JSON.stringify(health.body).slice(0, 160));
+ok(`الإصدار في /health = ${pubVersion}`, String(health.body?.version || '') === pubVersion, JSON.stringify(health.body).slice(0, 160));
 ok('إصدار الحزمة (VERSION) = إصدار التطبيق', rootVersion === pubVersion, `${rootVersion} != ${pubVersion}`);
 ok('إصدار package.json = إصدار التطبيق', pkgVersion === pubVersion, `${pkgVersion} != ${pubVersion}`);
 ok('إصدار السيرفر = إصدار التطبيق', String(health.body?.version || '') === pubVersion, `${health.body?.version} != ${pubVersion}`);

@@ -177,3 +177,20 @@
   المتوقعة تطلع `99.69999999999999`. الإصلاح:
   `SELECT ROUND(COALESCE(SUM(amount),0),2)`.
   الاختبار: `scripts/test-v134.mjs` (مصروف 0.1+0.2 = 0.3 بالظبط).
+
+## 33 — v1.3.5: وضع إجباري على آخر نسخة + إصدار شكل الإعدادات (مسح الكاش القديم)
+
+- **الوضع الإجباري:** `/api/local/update` بقى يرجّع `latest_version` و`min_version`
+  و`settings_version` و`download_url` (من `localVersionInfo` في `src/updates.mjs`).
+  لو حطيت مثبّت أحدث في `data/updates` الأجهزة كلها بتحوّل عليه ولينك التنزيل
+  يبقى ملف السيرفر نفسه؛ وإلا اللينك صفحة الإصدار على GitHub.
+  التطبيق بيقفل على شاشة إجبارية (مفيش تخطي) لما نسخته تقل عن `min_version`.
+  الاختبار: `scripts/test-v135.mjs` (١٣ فحص) + `app/test/forced_update_test.dart`.
+- **مسح الكاش والضبط القديم:** `SETTINGS_VERSION` في `src/updates.mjs` (بقى 2).
+  التطبيق بيخزّن آخر رقم شافه في `app_meta/settings_version_seen`، ولو السيرفر
+  أعلن رقم أعلى بيمسح مفاتيح الكاش والإعدادات في `app_meta` بس
+  (`settings_cache`, `invoice_settings`, `pricing_settings`, `branch_*_cache*`,
+  `pharmacy_code`, `barcode_prefix`) ويجيب الوضع الحالي من السيرفر.
+  **مابيلمسش** بيانات المستخدم (فواتير/مرتجعات/مصروفات/ورديات/عملاء/مخزون)
+  ولا ترقيم الفواتير (`invoice_seq_*`) ولا الترخيص ولا الجلسة.
+  الاختبار: `app/test/forced_update_test.dart` (المسح على قاعدة حقيقية).
