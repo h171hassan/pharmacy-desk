@@ -142,7 +142,20 @@ class _PosScreenState extends State<PosScreen> with WidgetsBindingObserver {
           // مفيش ترخيص مخزن.
         }
       }
-      if (settingsName.isNotEmpty) _settingsPharmacyName = settingsName;
+      if (settingsName.isEmpty) {
+        try {
+          final cached = await LocalDb.get('pharmacy_name_offline');
+          if (cached != null && cached.trim().isNotEmpty) settingsName = cached.trim();
+        } catch (_) {
+          // مفيش احتياطي محفوظ.
+        }
+      }
+      if (settingsName.isNotEmpty) {
+        _settingsPharmacyName = settingsName;
+        // (بند ٨ v1.3.6) اسم الصيدلية بيتحفظ على الجهاز كاحتياطي دائم — الإيصال
+        // الأوفلاين كان بيطبع «نظام الصيدلية» لو الكاش اتفضى والشبكة واقعة.
+        await LocalDb.set('pharmacy_name_offline', settingsName);
+      }
       final settingsPhone = (invoiceSettings['phone'] ?? '').toString().trim();
       if (settingsPhone.isNotEmpty) _settingsPhone = settingsPhone;
       var code = await PharmacyCode.current();
@@ -1745,6 +1758,11 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   String? _payError;
   final _coupon = TextEditingController();
   final _points = TextEditingController();
+
+  /// (بند ٨ v1.3.6) التحقق من الكوبون بيزوّد سطر (خصم/خطأ) فالمحتوى بيكبر
+  /// والهيدر وخانة «المدفوع» بيتزحزحوا لفوق ويبانوا مقصوصين. بنرجّع التمرير
+  /// لأول الشيت بعد أي تحقق.
+  final _sheetScroll = ScrollController();
   int? _customerId;
 
   /// تجاوز حد الائتمان بموافقة مدير — السيرفر هو اللي بيتحقق من الرقم السري،
@@ -1799,6 +1817,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     _paid.dispose();
     _coupon.dispose();
     _points.dispose();
+    _sheetScroll.dispose();
     super.dispose();
   }
 
@@ -2224,6 +2243,16 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
     return _round2((parts['cash'] ?? 0) + (parts['card'] ?? 0) + (parts['wallet'] ?? 0));
   }
 
+  /// بيرجّع التمرير لأول الشيت بعد ما المحتوى يتغيّر (تحقق كوبون/خطأ).
+  void _backToTop() {
+    if (!_sheetScroll.hasClients) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_sheetScroll.hasClients) return;
+      _sheetScroll.animateTo(0,
+          duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+    });
+  }
+
   /// كود الخصم بيتحقق من السيرفر (زي الموقع) وبيرجع قيمة الخصم.
   Future<void> _previewCoupon() async {
     final code = _coupon.text.trim();
@@ -2250,6 +2279,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         _checkingCoupon = false;
       });
       _syncPaidToTotal();
+      _backToTop();
     } catch (e) {
       if (!mounted) return;
       final text = e.toString().replaceFirst('Exception: ', '');
@@ -2258,6 +2288,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
         _couponError = text;
         _checkingCoupon = false;
       });
+      _backToTop();
     }
   }
 
@@ -2285,6 +2316,7 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           children: [
             Flexible(
               child: SingleChildScrollView(
+                controller: _sheetScroll,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

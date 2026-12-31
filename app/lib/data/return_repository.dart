@@ -90,8 +90,16 @@ class InvoiceRow {
 }
 
 class ReturnResult {
-  ReturnResult({required this.returnId, required this.total, required num strips, this.returnNo = ''})
-      : strips = strips.toDouble();
+  ReturnResult({
+    required this.returnId,
+    required this.total,
+    required num strips,
+    this.returnNo = '',
+    this.queued = false,
+  }) : strips = strips.toDouble();
+
+  /// (بند ٥ v1.3.6) المرتجع اتسجل محليًا ومستني مزامنة فاتورته.
+  final bool queued;
 
   final int returnId;
 
@@ -335,9 +343,9 @@ class ReturnRepository {
   }) async {
     final db = await _db;
     if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
-    if (invoice.serverId == null) {
-      throw StateError(tr('الفاتورة لسه ما اتزامنتش مع السيرفر — المرتجع هيتاح بعد المزامنة'));
-    }
+    // (بند ٥ v1.3.6) الفاتورة اللي لسه ما اتزامنتش ما بتمنعش المرتجع: بيتسجل
+    // محليًا ويفضل في الطابور لحد ما الفاتورة تتزامن، وبعدها يتنفذ لوحده.
+    // قبل كده كان بيرمي StateError فالواجهة تعرض «Bad state:» وتفشل.
 
     // معرّفات سطور الفاتورة على السيرفر — بتتحل قبل الترانزاكشن
     // (استعلام جوه ترانزاكشن مفتوح على نفس القاعدة بيعمل deadlock).
@@ -434,6 +442,8 @@ class ReturnRepository {
       total: plan.total,
       strips: plan.strips,
       returnNo: returnNo,
+      // الفاتورة نفسها لسه في الطابور → المرتجع هيستنى دوره.
+      queued: invoice.serverId == null,
     );
   }
 

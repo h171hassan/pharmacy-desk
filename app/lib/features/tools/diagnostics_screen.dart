@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../app/bidi.dart';
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/api_client.dart';
@@ -30,6 +31,8 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   String _savedPath = '';
   final List<({String label, String local, String server})> _rows = [];
   Map<String, Object?> _lastPull = const {};
+  /// إصدار السيرفر اللي قريناه من /api/local/update (فاضي لو مش راد).
+  String _serverVersion = '';
 
   @override
   void initState() {
@@ -61,6 +64,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           await _count("SELECT COUNT(*) FROM purchase_orders WHERE COALESCE(sync_status,'') = 'pending'");
 
       var srvProducts = -1, srvBatches = -1, srvStrips = -1, srvWithBatches = -1, srvPo = -1;
+      var serverVersion = '';
       String? serverError;
       try {
         final api = widget.api ?? await ApiClient.fromSettings();
@@ -83,6 +87,13 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
         srvStrips = strips.round();
         final po = await api.raw('GET', '/api/purchase-orders');
         srvPo = ((po['rows'] as List?) ?? const []).length;
+        // (بند ٨ v1.3.6) إصدار السيرفر لازم يبان في التشخيص — كان ناقص خالص.
+        try {
+          final ver = await api.raw('GET', '/api/local/update');
+          serverVersion = '${ver['current'] ?? ''}'.trim();
+        } catch (_) {
+          serverVersion = '';
+        }
       } catch (e) {
         serverError = '$e';
       }
@@ -92,7 +103,9 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
         ..add((label: tr('تشغيلات'), local: '$localBatches', server: '$srvBatches'))
         ..add((label: tr('إجمالي الشرائط'), local: '$localStrips', server: '$srvStrips'))
         ..add((label: tr('أصناف عندها تشغيلات'), local: '$localWithBatches', server: '$srvWithBatches'))
-        ..add((label: tr('أوامر شراء'), local: '$localPo', server: '$srvPo'))
+        // أوامر الشراء بتعيش على السيرفر — الجهاز مابيسحبهاش، فـ0 مش «مفيش»،
+        // كان بيبان كأنه فرق بين الجهاز والسيرفر.
+        ..add((label: tr('أوامر شراء (على السيرفر)'), local: '-', server: '$srvPo'))
         ..add((label: tr('أوامر شراء معلّقة'), local: '$localPoPending', server: '-'));
 
       // سحب فعلي دلوقتي: بيقول كام تشغيلة وصلت في المزامنة دي بالظبط.
@@ -126,6 +139,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           ..addAll(rows);
         _lastPull = pull;
         _error = serverError;
+        _serverVersion = serverVersion;
         _busy = false;
       });
     } catch (e) {
@@ -178,6 +192,16 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     }
   }
 
+  /// وقت مقروء: «2026-12-31 14:05» بدل ISO خام فيه T وثواني وكسور.
+  String _readableAt(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return '-';
+    final parsed = DateTime.tryParse(text);
+    if (parsed == null) return text;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${parsed.year}-${two(parsed.month)}-${two(parsed.day)} ${two(parsed.hour)}:${two(parsed.minute)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final muted = TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context));
@@ -223,11 +247,21 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           Text(tr('الجهاز'), style: muted),
           Text(tr('السيرفر'), style: muted),
           const SizedBox(height: 8),
+          // (بند ٨ v1.3.6) إصدار السيرفر — كان ناقص، فمش عارف هل السيرفر محدّث.
+          if (_serverVersion.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(trf('إصدار السيرفر: {v}', {'v': bidiLtr(_serverVersion)}),
+                  style: const TextStyle(fontSize: 12)),
+            ),
           if (_lastPull.isNotEmpty)
             Text(
               trf('آخر سحب: {at} · أصناف {p} · تشغيلات {b} · عملاء {c} · موردين {s}',
                   {
-                    'at': '${_lastPull['at'] ?? ''}',
+                    // (بند ٦ v1.3.6) وقت السحب كان بيطلع مقلوب/متقطّع في ويندوز
+                    // لأن ISO فيه أرقام و«T» و«:» جوه نص عربي — بنعزله LTR
+                    // ونحوّله لصيغة مقروءة.
+                    'at': bidiLtr(_readableAt('${_lastPull['at'] ?? ''}')),
                     'p': '${_lastPull['products'] ?? '-'}',
                     'b': '${_lastPull['batches'] ?? '-'}',
                     'c': '${_lastPull['customers'] ?? '-'}',

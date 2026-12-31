@@ -321,8 +321,12 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         return;
       }
     }
-    // المالك العام مالوش tenant slug — الترخيص المحفوظ لوحده كفاية.
-    final hasLocalActivation = _settings.licenseJson != null;
+    // (v1.3.6) النسخة المحلية بتحفظ الترخيص في LocalLicenseCache مش في
+    // licenseJson، فالتشغيل البارد أوفلاين كان بيعتبر الجهاز مش مفعّل ويروح
+    // لشاشة الاتصال. بقى أي واحد فيهم كفاية.
+    final offlineLicense = await LocalLicenseCache.read();
+    final hasLocalActivation =
+        _settings.licenseJson != null || (offlineLicense?.licensed ?? false);
     // جهاز مش مفعّل ومفيش صيدلية محددة: مفيش أي حاجة نسأل السيرفر عنها —
     // شاشة التفعيل على طول. (كان بيبعت /api/license/status من غير t=slug
     // ومن غير جلسة، فالسيرفر يرد 401 والتطبيق يقع على شاشة خطأ بدل التفعيل.)
@@ -455,7 +459,6 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       }
       if (e.isNetwork) {
         // النسخة المحلية: الجهاز يشتغل من غير السيرفر ٧ أيام كحد أقصى.
-        final offlineLicense = await LocalLicenseCache.read();
         final nowOffline = DateTime.now();
         // ساعة الجهاز رجعت لورا؟ ده تلاعب — بنقفل بدل ما نصدّق التاريخ.
         if (offlineLicense != null && offlineLicense.clockRolledBack(nowOffline)) {

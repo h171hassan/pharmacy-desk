@@ -62,9 +62,12 @@ for (const path of ['/api/stocktake/apply', '/api/checkout', '/api/purchase-orde
   ok(`كود الويندوز (${buildNumber}) مقبول على ${path}`, res.status !== 426 && res.json?.code !== 'update_required', `${res.status} ${JSON.stringify(res.json).slice(0, 120)}`);
 }
 
-// كود قديم جدًا (١) كان بيترفض قبل الإصلاح — لازم يبقى مقبول دلوقتي كمان.
-const legacy = await post('/api/checkout', 1);
-ok('كود قديم (1) مش بيترفض ببوابة التحديث', legacy.status !== 426, `${legacy.status} ${JSON.stringify(legacy.json).slice(0, 120)}`);
+// (v1.3.6) الوضع الإجباري بقى على السيرفر: كود أقدم من كود البناء المطلوب
+// بيترفض بـ426 «لازم تحديث التطبيق». ده العكس المقصود لتغيير v1.3.3 القديم
+// (اللي كان بيقول مفيش بوابة في النسخة المحلية).
+const legacy = await post('/api/checkout', Math.max(1, buildNumber - 1));
+ok('كود أقدم من الحد الأدنى بيترفض ببوابة التحديث', legacy.status === 426 && legacy.json?.code === 'update_required',
+  `${legacy.status} ${JSON.stringify(legacy.json).slice(0, 140)}`);
 
 server.close();
 console.log(`\n${pass} PASS / ${fail} FAIL`);

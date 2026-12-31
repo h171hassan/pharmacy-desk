@@ -91,7 +91,11 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.3.5';
+export const VERSION = '1.3.6';
+
+// كود بناء التطبيق المطلوب (versionCode في app/pubspec.yaml). لازم يفضل متساوي
+// معه — scripts/test-v136.mjs بيتأكد.
+export const MIN_APP_CODE = 29;
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -236,6 +240,9 @@ export async function start(cfg = loadConfig()) {
   ensureDatabase(cfg);
   migrateDatabase(cfg);
   const env = makeEnv(cfg);
+  // (v1.3.6) الوضع الإجباري: أقل كود تطبيق مسموح = كود بناء التطبيق المرفق
+  // بالمستودع (1.3.6+29). أي عميل أقدم بيترفض من السيرفر برسالة عربية.
+  env.MIN_APP_CODE = String(MIN_APP_CODE);
   // دليل الحسابات: من غيره الأرباح والخسائر بتطلع صفر رغم إن القيود موجودة.
   try {
     const accounts = await ensureAccounts(env.DB);
@@ -511,6 +518,10 @@ export async function start(cfg = loadConfig()) {
         const all = listUpdates({ dataDir: cfg.dataDir, cfg });
         if (!all.length) return json({ ok: false, error: 'مفيش نسخة جديدة على السيرفر' }, 404);
         const f = all[0];
+        // (بند ٨ v1.3.6) كان بيقدّم أي ملف موجود حتى لو أقدم من السيرفر،
+        // فالعميل ينزّل نسخة أقدم ويعلّق في لوب تحديث. لازم يكون أحدث فعلاً.
+        const newer = String(f.version || '').localeCompare(String(VERSION), undefined, { numeric: true }) > 0;
+        if (!newer) return json({ ok: false, error: 'مفيش نسخة أحدث من السيرفر على الجهاز' }, 404);
         res.writeHead(200, {
           'content-type': 'application/octet-stream',
           'content-disposition': `attachment; filename="${f.name}"`,

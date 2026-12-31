@@ -237,6 +237,30 @@ class PurchaseOrderRepository {
   }
 
   /// سطور أمر شراء من الكاش المحلي.
+  /// بنود أمر شراء من السيرفر (الجهاز مابيسحبش البنود، فالتفاصيل كانت
+  /// بتعرض الإجمالي بس). بترجّع فاضية لو مفيش سيرفر/صلاحية.
+  Future<List<PurchaseOrderLine>> serverLines(int serverId) async {
+    try {
+      final api = this.api ?? await ApiClient.fromSettings();
+      final res = await api.raw('GET', '/api/purchase-orders/$serverId');
+      final items = (res['items'] as List?) ?? const [];
+      return items.whereType<Map>().map((raw) {
+        final json = Map<String, dynamic>.from(raw);
+        return PurchaseOrderLine(
+          productId: _num(json['product_id']).toInt(),
+          productName: _str(json['product_name']),
+          qtyBoxes: _num(json['qty_boxes']),
+          bonusBoxes: _num(json['bonus_boxes']),
+          costBox: _num(json['cost_box']),
+          batchNo: _str(json['batch_no']),
+          expiryDate: _str(json['expiry_date']),
+        );
+      }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<List<PurchaseOrderLine>> lines(int orderId) async {
     final database = await _database();
     if (database == null) return const [];

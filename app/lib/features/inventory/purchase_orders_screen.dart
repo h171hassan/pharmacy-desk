@@ -190,7 +190,12 @@ class _PurchaseOrdersScreenState extends State<PurchaseOrdersScreen> {
   }
 
   Future<void> _openDetail(PurchaseOrderRow order) async {
-    final lines = await _repo.lines(order.id);
+    var lines = await _repo.lines(order.id);
+    // (بند ٨ v1.3.6) الأمر اللي جاي من السيرفر مالوش بنود على الجهاز، فكان
+    // الشيت يعرض الإجمالي بس. بنجيب البنود من السيرفر.
+    if (lines.isEmpty && order.serverId != null) {
+      lines = await _repo.serverLines(order.serverId!);
+    }
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,

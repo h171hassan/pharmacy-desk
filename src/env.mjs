@@ -21,6 +21,8 @@ export function loadConfig() {
     filesDbFile: cfg.filesDbFile || join(data, 'files.db'),
     publicDir: cfg.publicDir || join(ROOT, 'public'),
     tenantId: Number(cfg.tenantId || 1),
+    // (بند ٧ v1.3.6) كان بيقع من loadConfig فرفع الإصدار من الملف مش شغال.
+    settingsVersion: Number(cfg.settingsVersion || 0),
   };
 }
 

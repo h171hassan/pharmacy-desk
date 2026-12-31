@@ -705,10 +705,13 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(trf('تم المرتجع: {amount} ج.م ({qty} شريط)', {
-            'amount': done.total.toStringAsFixed(2),
-            'qty': done.stripsLabel,
-          })),
+          content: Text(done.queued
+              ? trf('المرتجع اتسجل: {amount} ج.م ({qty} شريط) ومستني مزامنة الفاتورة — هيتنفذ لوحده',
+                  {'amount': done.total.toStringAsFixed(2), 'qty': done.stripsLabel})
+              : trf('تم المرتجع: {amount} ج.م ({qty} شريط)', {
+                  'amount': done.total.toStringAsFixed(2),
+                  'qty': done.stripsLabel,
+                })),
         ),
       );
       await _showReturnDoc(row, done);
@@ -719,7 +722,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       // ورا الشيت، وبنعرضها ٦ ثواني عشان تتقرا.
       final msg = e is ApiException && e.message.trim().isNotEmpty
           ? e.message.trim()
-          : trf('تعذر تنفيذ المرتجع: {error}', {'error': '$e'});
+          : e is StateError && e.message.trim().isNotEmpty
+              ? e.message.trim()
+              : trf('تعذر تنفيذ المرتجع: {error}', {'error': '$e'});
       // (بند ٥ v1.2.5) SnackBar تحت حوار الفاتورة كان بيختفي ورا الحوار،
       // فالمستخدم يشوف «اترفض» من غير ما يعرف ليه. الرسالة بتتعرض في
       // AlertDialog مقروء لحد ما يدوس «تمام».

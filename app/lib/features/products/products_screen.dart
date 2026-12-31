@@ -130,6 +130,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         repository: widget.repository,
         productId: row.product.id!,
         role: widget.role,
+        knownBarcode: row.product.barcode,
       ),
     ));
     _load();

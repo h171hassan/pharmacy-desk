@@ -67,7 +67,11 @@ export async function localVersionInfo({ dataDir, cfg = {}, current, settingsVer
   const upd = await latestUpdate({ dataDir, cfg, current });
   const fileVersion = upd.available ? String(upd.available.version || '') : '';
   const latest = fileVersion && cmpVer(fileVersion, current) > 0 ? fileVersion : String(current || '');
-  const forced = Number(cfg.settingsVersion) || Math.max(SETTINGS_VERSION, Number(settingsVersionDb) || 0);
+  const forced = Math.max(
+    SETTINGS_VERSION,
+    Number(cfg.settingsVersion) || 0,
+    Number(settingsVersionDb) || 0,
+  );
   return {
     ok: true,
     current: String(current || ''),

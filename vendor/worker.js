@@ -1098,6 +1098,9 @@ __name(notify, "notify");
 // تعرض تعريف الرقم اللي بتعرضه، مش رقم من غير تعريف.
 var PROFIT_NOTE = "\u0631\u0628\u062D \u0627\u0644\u0628\u064A\u0639 = (\u0633\u0639\u0631 \u0627\u0644\u0628\u0646\u062F \u0628\u0639\u062F \u062E\u0635\u0645 \u0627\u0644\u0633\u0637\u0631 \u2212 \u0627\u0644\u062A\u0643\u0644\u0641\u0629) \u00D7 \u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0635\u0627\u0641\u064A\u0629 \u0628\u0639\u062F \u0627\u0644\u0645\u0631\u062A\u062C\u0639\u0627\u062A\u060C \u0644\u0644\u0641\u0648\u0627\u062A\u064A\u0631 \u0627\u0644\u0645\u0643\u062A\u0645\u0644\u0629 \u0648\u0627\u0644\u0645\u0631\u062A\u062C\u0639 \u0627\u0644\u062C\u0632\u0626\u064A \u2014 \u0646\u0641\u0633 \u0627\u0644\u0631\u0642\u0645 \u0641\u064A \u0643\u0644 \u0627\u0644\u0634\u0627\u0634\u0627\u062A.";
 var SETTINGS_DEFAULTS = {
+  // (بند ٧ v1.3.6) إصدار شكل الإعدادات — بيرفع من شاشة الإعدادات/الـAPI،
+  // والأجهزة بتقراه من /api/local/update فتمسح كاشها القديم وتجيب الجديد.
+  settings_version: "0",
   pharmacy_name: "",
   phone: "",
   address: "",
@@ -2416,7 +2419,9 @@ async function checkout(env, user, b, held = false) {
   if (!held) {
     if (pay.credit > 0) await run(env, `UPDATE customers SET balance=balance+? WHERE id=?`, pay.credit, b.customer_id);
     if (pay.insurance > 0) await run(env, `INSERT INTO claims(company_id,sale_id,amount,reference) VALUES(?,?,?,?)`, b.insurance_company_id, saleId, pay.insurance, c);
-    if (b.coupon_code && couponDisc > 0) await run(env, `UPDATE coupons SET used_count=used_count+1 WHERE upper(code)=upper(?)`, b.coupon_code);
+    // (بند ٨ v1.3.6) العمود ممكن يكون NULL — NULL+1 بيفضل NULL فالكوبون
+    // يبان «استخدام 0» بعد البيع.
+    if (b.coupon_code && couponDisc > 0) await run(env, `UPDATE coupons SET used_count=COALESCE(used_count,0)+1 WHERE upper(code)=upper(?)`, b.coupon_code);
     if (creditOverride) {
       const cAfter = await one(env, `SELECT balance FROM customers WHERE id=?`, creditOverride.customer.id).catch(() => null);
       await run(
@@ -2808,7 +2813,11 @@ async function appMeta(env) {
     windows_url = w ? "/download/windows" : "";
   } catch (e) {
   }
-  const val = { latest_code, latest_name, min_code: MIN_APP_CODE, notes, android_url, windows_url };
+  // (v1.3.6) النسخة المحلية بتحط الحد الأدنى في env.MIN_APP_CODE من إصدارها،
+  // فالعميل الأقدم من كده بيتقفل من السيرفر نفسه — مش من التطبيق بس.
+  const envMin = +(env && env.MIN_APP_CODE || 0) || 0;
+  const min_code = Math.max(MIN_APP_CODE || 0, envMin);
+  const val = { latest_code, latest_name, min_code, notes, android_url, windows_url };
   if (latest_code) _appMetaCache = { at: now, val };
   return val;
 }
@@ -2830,7 +2839,11 @@ var index_default = {
       }
     }
     const appCode = +(req.headers.get("x-app-code") || 0);
-    if (isApi && meta && appCode && appCode < meta.min_code && req.method !== "GET" && SENSITIVE_APP_PATH.test(u0.pathname)) {
+    // (v1.3.6) البوابة بقت على كل مسارات الـAPI (قراءة وكتابة) — العميل الأقدم
+    // من الحد الأدنى مابيشتغلش خالص. المستثنى: مسارات التحديث نفسها عشان
+    // العميل يعرف النسخة المطلوبة ويحمّل الملف.
+    const appGateExempt = /^\/api\/local\/(update|version)/.test(u0.pathname);
+    if (isApi && meta && appCode && appCode < meta.min_code && !appGateExempt) {
       try {
         console.log("update_required", u0.pathname, appCode, meta.min_code);
       } catch (e) {
@@ -4201,6 +4214,11 @@ async function _handlerFetch(req, env) {
         if (table === "expenses" && !(num(b.amount) > 0)) {
           return err("\u0645\u0628\u0644\u063a \u0627\u0644\u0645\u0635\u0631\u0648\u0641 \u0644\u0627\u0632\u0645 \u064a\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631", 400);
         }
+        if (table === "expenses") {
+          // (بند ٨ v1.3.6) مبلغ زي 1.005 كان بيتخزن زي ما هو فيطلع فروق
+          // كسور في التقارير — بيتقرب لقرشين وقت الكتابة.
+          b.amount = Math.round((num(b.amount) + Number.EPSILON) * 100) / 100;
+        }
         // (بند ٤ v1.2.7) نفس client_uuid = نفس المصروف: الإعادة بترجع الصف
         // المحفوظ بدل ما تنشئ مصروف وقيود مضاعفة.
         let expUuid = "";
@@ -4544,7 +4562,13 @@ async function _handlerFetch(req, env) {
         await run(env, `INSERT INTO stock_movements(product_id,batch_id,type,qty_strips,note,created_by,branch_id) VALUES(?,?,'return',?,?,?,?)`, si.product_id, si.batch_id, q, s.code, user.id, s.branch_id);
       }
       const left = await one(env, `SELECT SUM(qty_strips-returned_qty) q FROM sale_items WHERE sale_id=?`, s.id);
-      await run(env, `UPDATE sales SET status=? WHERE id=?`, left.q <= 0 ? "returned" : "partial_return", s.id);
+      const fullyReturned = left.q <= 0;
+      await run(env, `UPDATE sales SET status=? WHERE id=?`, fullyReturned ? "returned" : "partial_return", s.id);
+      // (بند ٨ v1.3.6) الفاتورة اللي بترجع بالكامل كوبونها مايفضلش «استخدام 1»:
+      // بنرجّع عدّاد الاستخدام مرة واحدة بس (وقت ما الحالة تتحول لمرتجع كامل).
+      if (fullyReturned && s.status !== "returned" && String(s.coupon_code || "").trim()) {
+        await run(env, `UPDATE coupons SET used_count=MAX(0,COALESCE(used_count,0)-1) WHERE upper(code)=upper(?)`, s.coupon_code).catch(() => null);
+      }
       let creditOffset = 0, cashRefund = r2c(total);
       if (s.customer_id && num(s.paid_credit) > 0) {
         const invRemain = r2c(num(s.paid_credit) - num(s.credit_paid) - num(s.credit_returned));
@@ -4671,6 +4695,16 @@ async function _handlerFetch(req, env) {
       for (const it of b.items || []) await run(env, `INSERT INTO po_items(po_id,product_id,qty_boxes,bonus_boxes,cost_box,batch_no,expiry_date) VALUES(?,?,?,?,?,?,?)`, r.meta.last_row_id, it.product_id, num(it.qty_boxes), num(it.bonus_boxes), num(it.cost_box), it.batch_no || "", it.expiry_date || "");
       await audit(env, user, "purchase_order_create", "purchase_orders", r.meta.last_row_id, total);
       return json2({ ok: true, id: r.meta.last_row_id, code: poCode, total });
+    }
+    // (بند ٨ v1.3.6) تفاصيل أمر الشراء كانت بتعرض الإجمالي بس لأن الأصناف
+    // مش بتنزل للجهاز. المسار ده بيرجّع بنود أمر واحد من السيرفر.
+    const pog = path.match(/^\/api\/purchase-orders\/(\d+)$/);
+    if (pog && req.method === "GET") {
+      if (!can(user, "pharmacist")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
+      const po = await one(env, `SELECT po.*,s.name supplier_name FROM purchase_orders po LEFT JOIN suppliers s ON s.id=po.supplier_id WHERE po.id=?`, pog[1]);
+      if (!po) return err("\u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F", 404);
+      const items = await all(env, `SELECT pi.*,p.name product_name,p.barcode FROM po_items pi LEFT JOIN products p ON p.id=pi.product_id WHERE pi.po_id=? ORDER BY pi.id`, po.id).catch(() => []);
+      return json2({ ok: true, order: po, items });
     }
     const pom = path.match(/^\/api\/purchase-orders\/(\d+)\/receive$/);
     if (pom && req.method === "POST") {
@@ -4970,7 +5004,8 @@ async function _handlerFetch(req, env) {
         users: await all(env, `SELECT id,name,email,role,active,(pin_hash<>'') has_pin FROM users ORDER BY id`),
         branches: await all(env, `SELECT * FROM branches ORDER BY id`),
         warehouses: await all(env, `SELECT w.*,br.name branch_name FROM warehouses w LEFT JOIN branches br ON br.id=w.branch_id ORDER BY w.id`).catch(() => []),
-        backups: user.role === "owner" ? await all(env, `SELECT id,label,kind,period,size,created_at FROM backups ORDER BY id DESC LIMIT 30`) : [],
+        // (بند ٣ v1.3.6) المدير بيشوف قايمة النسخ زي المالك (كانت فاضية عنده).
+        backups: ["owner", "manager"].includes(user.role) ? await all(env, `SELECT id,label,kind,period,size,created_at FROM backups ORDER BY id DESC LIMIT 30`) : [],
         audit: await all(env, `SELECT * FROM audit_log WHERE action='settings_update' ORDER BY id DESC LIMIT 50`)
       });
     }
@@ -5008,6 +5043,11 @@ async function _handlerFetch(req, env) {
         let val = String(v ?? "").slice(0, k === "pharmacy_logo" ? 2e5 : 2e3);
         if (SETTINGS_SECRET.has(k) && val === "\u2022\u2022\u2022\u2022") continue;
         if (k === "expiry_alert_days" && ![30, 60, 90].includes(+val)) return err("\u062A\u0646\u0628\u064A\u0647 \u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629 30 \u0623\u0648 60 \u0623\u0648 90 \u064A\u0648\u0645");
+        if (k === "settings_version") {
+          if (!Number.isInteger(+val) || +val < 1 || +val > 9999) {
+            return err("\u0625\u0635\u062f\u0627\u0631 \u0634\u0643\u0644 \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0644\u0627\u0632\u0645 \u0631\u0642\u0645 \u0635\u062d\u064a\u062d \u0645\u0646 1 \u0625\u0644\u0649 9999", 400);
+          }
+        }
         if (k === "next_invoice_number" && (+val < 1 || !Number.isInteger(+val))) return err("\u0631\u0642\u0645 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0627\u0644\u062A\u0627\u0644\u064A \u063A\u064A\u0631 \u0635\u062D\u064A\u062D");
         if (k === "install_owner_email") {
           if (user.role !== "owner") return err("\u0628\u0631\u064A\u062F \u0627\u0644\u0645\u0627\u0644\u0643 \u0627\u0644\u0639\u0627\u0645 \u064A\u062A\u063A\u064A\u0651\u0631 \u0645\u0646 \u062D\u0633\u0627\u0628 \u0627\u0644\u0645\u0627\u0644\u0643 \u0641\u0642\u0637", 403);
@@ -6691,7 +6731,8 @@ async function _handlerFetch(req, env) {
     }
     const bkm = path.match(/^\/api\/backups\/(\d+)\/download$/);
     if (bkm) {
-      if (user.role !== "owner") return err("\u0644\u0644\u0645\u0627\u0644\u0643 \u0641\u0642\u0637", 403);
+      // (بند ٣ v1.3.6) المدير بياخد نسخة معينة زي المالك — الكاشير لسه ممنوع.
+      if (!["owner", "manager"].includes(user.role)) return err("\u0644\u0644\u0645\u0627\u0644\u0643 \u0648\u0627\u0644\u0645\u062f\u064a\u0631 \u0641\u0642\u0637", 403);
       const bk = await one(env, `SELECT * FROM backups WHERE id=?`, bkm[1]);
       if (!bk) return err("\u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F", 404);
       await audit(env, user, "backup_download", "backup", bk.id, bk.period);
@@ -6699,7 +6740,8 @@ async function _handlerFetch(req, env) {
     }
     const brm = path.match(/^\/api\/backups\/(\d+)\/restore$/);
     if (brm && req.method === "POST") {
-      if (user.role !== "owner") return err("\u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0644\u0644\u0645\u0627\u0644\u0643 \u0641\u0642\u0637", 403);
+      // (بند ٣ v1.3.6) الاسترجاع للمدير زي المالك (قاعدة: المدير زي المالك في فرعه).
+      if (!["owner", "manager"].includes(user.role)) return err("\u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0644\u0644\u0645\u0627\u0644\u0643 \u0648\u0627\u0644\u0645\u062f\u064a\u0631 \u0641\u0642\u0637", 403);
       if (b.confirm !== "RESTORE") return err("\u0627\u0643\u062A\u0628 RESTORE \u0644\u0644\u062A\u0623\u0643\u064A\u062F \u2014 \u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u064A\u0633\u062A\u0628\u062F\u0644 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0635\u064A\u062F\u0644\u064A\u0629 \u0627\u0644\u062D\u0627\u0644\u064A\u0629");
       const bk = await one(env, `SELECT * FROM backups WHERE id=?`, brm[1]);
       if (!bk) return err("\u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F", 404);

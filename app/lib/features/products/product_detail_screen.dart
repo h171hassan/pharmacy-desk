@@ -22,6 +22,7 @@ class ProductDetailScreen extends StatefulWidget {
     required this.repository,
     required this.productId,
     this.role = '',
+    this.knownBarcode = '',
   });
 
   final ProductRepository repository;
@@ -29,6 +30,11 @@ class ProductDetailScreen extends StatefulWidget {
 
   /// دور المستخدم — حذف التشغيلة للمالك والمدير بس.
   final String role;
+
+  /// (بند ٤ v1.3.6) الباركود اللي القايمة عارضاه. القايمة بتقراه من رد
+  /// السيرفر والتفاصيل من القاعدة المحلية — لو المحلي لسه ما اترحّلش،
+  /// التفاصيل كانت تطلع فاضية في ويندوز. بنمرّر اللي القايمة شايفاه.
+  final String knownBarcode;
 
   @override
   State<ProductDetailScreen> createState() => _ProductDetailScreenState();
@@ -66,8 +72,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
     if (subs.isEmpty) subs = await widget.repository.substitutesFor(product);
     if (!mounted) return;
+    final withBarcode = product.barcode.trim().isEmpty && widget.knownBarcode.trim().isNotEmpty
+        ? product.copyWith(barcode: widget.knownBarcode.trim())
+        : product;
     setState(() {
-      _product = product;
+      _product = withBarcode;
       _batches = batches;
       _substitutes = subs;
       _loading = false;
@@ -193,7 +202,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ],
           ),
           const Divider(),
-          _row(tr('الباركود'), p.barcode.isEmpty ? tr('لسه ما اتولّدش — بيتولّد من السيرفر') : p.barcode, mono: true),
+          _row(tr('الباركود'), p.barcode.trim().isEmpty ? '-' : p.barcode.trim(), mono: true),
           if (p.activeIngredient.trim().isNotEmpty) _row(tr('المادة الفعالة'), p.activeIngredient),
           _row(tr('الشركة'), p.company.isEmpty ? '—' : p.company),
           _row(tr('سعر العلبة'), p.boxPrice > 0
