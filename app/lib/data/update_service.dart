@@ -74,6 +74,14 @@ class UpdateService {
     }
   }
 
+  /// (بند ١ v1.3.9) أندرويد بيرجّع versionCode مضروب في رقم المعمارية
+  /// (1031/2031/4031 لكود 31). بنبعت للسيرفر الكود النضيف دايمًا.
+  static int get headerCode {
+    final c = currentCode;
+    if (c >= 1000 && c % 1000 > 0) return c % 1000;
+    return c;
+  }
+
   /// رقم من نص فيه علامات: «1051» أو «+1051» أو «1.18.2+1051» أو «v1051».
   static int parseCode(String? raw) {
     if (raw == null) return 0;

@@ -91,11 +91,11 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.3.8';
+export const VERSION = '1.3.9';
 
 // كود بناء التطبيق المطلوب (versionCode في app/pubspec.yaml). لازم يفضل متساوي
 // معه — scripts/test-v136.mjs بيتأكد.
-export const MIN_APP_CODE = 31;
+export const MIN_APP_CODE = 32;
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -422,13 +422,18 @@ export async function start(cfg = loadConfig()) {
       // والصيانة/الإعداد (شاشات بتفتح من المتصفح عشان تصلّح جهاز).
       // (بند ٦ v1.3.8) البوابة على **كل** مسارات /api اللي السيرفر بيردها بنفسه
       // (كانت على /api/local بس، فـnotifications/stocktakes/alternatives بتعدي).
-      const localGateExempt = /^\/api\/local\/(update|license|maintenance|setup)/.test(url.pathname);
+      // (بند ١١ v1.3.9) /api/license/status كان مستثنى قبل v1.3.8 وبقى مقفول
+      // بالغلط — رجّعناه مستثنى: العميل القديم لازم يعرف إنه لازم يحدّث.
+      const localGateExempt = /^\/api\/local\/(update|license|maintenance|setup)/.test(url.pathname) || /^\/api\/license\/status$/.test(url.pathname);
       const localGateApplies = /^\/api\//.test(url.pathname) && !localGateExempt;
       if (localGateApplies) {
         const rawCode = String(req.headers['x-app-code'] || '').trim();
         const codeNum = /^\d+$/.test(rawCode) ? Number(rawCode) : 0;
-        // أكواد السحابة (1029/2029/4029) = عميل قديم.
-        const appCode = codeNum >= 1000 ? 0 : codeNum;
+        // (بند ١ v1.3.9) أندرويد بيبعت كود البناء مضروب في معمارية الجهاز
+        // (1031/2031/4031 لكود 31) لأن Flutter بيحسب versionCode لكل ABI.
+        // فبناخد باقي القسمة على 1000 بدل ما نرفضه كأنه عميل قديم.
+        // 1029/2029/4029 → 29 = أقدم من الحد الأدنى، فتفضل مرفوضة.
+        const appCode = codeNum >= 1000 ? codeNum % 1000 : codeNum;
         if (appCode < MIN_APP_CODE) {
           res.writeHead(426, { 'content-type': 'application/json; charset=utf-8' });
           return res.end(JSON.stringify({

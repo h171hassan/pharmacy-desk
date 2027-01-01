@@ -2104,6 +2104,7 @@ async function dashboard(env, branchId = null) {
   if (cached && cached.today) return cached;
   const _st = await getSettings(env).catch(() => SETTINGS_DEFAULTS);
   const _ed = [30, 60, 90].includes(+_st.expiry_alert_days) ? +_st.expiry_alert_days : 90;
+  let dashErr = null;
   const r = await one(env, `SELECT
   (SELECT COUNT(*) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) n,
   -- (بند ٥ v1.3.8) الإجمالي صافي المرتجعات الجزئية: مبيعات اليوم − مرتجعات اليوم.
@@ -2113,14 +2114,24 @@ async function dashboard(env, branchId = null) {
   (SELECT ROUND(COALESCE(SUM(paid_wallet),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) wallet,
   (SELECT ROUND(COALESCE(SUM(paid_credit),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) credit,
   (SELECT ROUND(COALESCE(SUM(paid_insurance),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) insurance,
-  (SELECT ROUND(COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at)=date('now') AND s.status IN('completed','partial_return'))+0,2) p,
+  (SELECT ROUND(COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0),2) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at)=date('now') AND s.status IN('completed','partial_return')) p,
   (SELECT COUNT(*) FROM batches WHERE qty_strips>0) batches,
   (SELECT COALESCE(SUM(qty_strips*cost_strip),0) FROM batches WHERE qty_strips>0) stock_value,
   (SELECT COUNT(*) FROM batches WHERE qty_strips>0 AND expiry_date<=date('now','+'||?||' days')) expiry,
   (SELECT COUNT(*) FROM products pp WHERE pp.active=1 AND COALESCE(NULLIF(pp.min_stock,''),0)>0 AND (COALESCE((SELECT SUM(b.qty_strips) FROM batches b WHERE b.product_id=pp.id),0)/MAX(1,COALESCE(NULLIF(pp.strips_per_box,0),1)))<=COALESCE(NULLIF(pp.min_stock,''),0)) low,
   (SELECT COUNT(*) FROM chronic_meds WHERE active=1 AND next_refill<=date('now','+7 days')) chronic,
-  (SELECT COUNT(*) FROM claims WHERE status='pending') claims`, _ed).catch(() => null);
-  if (!r) return { today: { n: 0, total: 0, cash: 0, card: 0, wallet: 0, credit: 0, insurance: 0 }, profit: 0, stock: { batches: 0, value: 0 }, alerts: { expiry: 0, low: 0, chronic: 0, claims: 0 }, week: [] };
+  (SELECT COUNT(*) FROM claims WHERE status='pending') claims`, _ed).catch((e) => {
+    dashErr = e;
+    return null;
+  });
+  // (بند ٢ v1.3.9) أي خطأ في استعلام اللوحة كان بيرجع أصفار صامتة والخطأ
+  // بيتبلع في `.catch`. بقى بيتسجل في اللوج + في الـaudit، والرد بيقول
+  // `degraded: true` بدل ما يوهم إن الأرقام صفر.
+  if (!r) {
+    await audit(env, { id: 0, role: 'system', name: 'dashboard' }, 'dashboard_query_failed', 'sales', 0, 'لوحة المؤشرات رجعت أصفار بسبب خطأ في الاستعلام').catch(() => {});
+    console.error('dashboard query failed: ' + String(dashErr && dashErr.message || 'no rows'));
+    return { today: { n: 0, total: 0, cash: 0, card: 0, wallet: 0, credit: 0, insurance: 0 }, profit: 0, stock: { batches: 0, value: 0 }, alerts: { expiry: 0, low: 0, chronic: 0, claims: 0 }, week: [], degraded: true, error: String(dashErr && dashErr.message || 'dashboard_query_failed') };
+  }
   // (بند ٥ v1.3.8) كل يوم في السلسلة صافي المرتجعات كمان.
   const week = await all(env, `SELECT d,ROUND(SUM(t),2) total,SUM(n) n FROM (SELECT date(created_at) d,total t,1 n FROM sales WHERE status IN('completed','partial_return') AND created_at>=date('now','-6 days') UNION ALL SELECT date(created_at) d,-r.total t,0 n FROM returns r WHERE r.created_at>=date('now','-6 days')) GROUP BY date(created_at) ORDER BY d`).catch(() => []);
   // (بند ١١) تعريف الربح الواحد: ربح البيع = (سعر البند بعد خصم السطر − التكلفة)
@@ -2846,7 +2857,9 @@ var index_default = {
     // (بند ٦ v1.3.8) أكواد السحابة بتيجي 1029/2029/4029 — أكبر من الحد الأدنى
     // فتعدّي وهي أقدم فعليًا. أي كود >= 1000 بيتعامل كعميل قديم.
     const appCodeNum = /^\d+$/.test(appCodeRaw) ? +appCodeRaw : 0;
-    const appCode = appCodeNum >= 1000 ? 0 : appCodeNum;
+    // (بند ١ v1.3.9) 1031/2031/4031 = كود 31 لمعماريات مختلفة (Flutter
+    // بيضرب versionCode في رقم الـABI). بناخد الباقي على 1000.
+    const appCode = appCodeNum >= 1000 ? appCodeNum % 1000 : appCodeNum;
     // (v1.3.6) البوابة بقت على كل مسارات الـAPI (قراءة وكتابة) — العميل الأقدم
     // من الحد الأدنى مابيشتغلش خالص. المستثنى: مسارات التحديث نفسها عشان
     // العميل يعرف النسخة المطلوبة ويحمّل الملف.

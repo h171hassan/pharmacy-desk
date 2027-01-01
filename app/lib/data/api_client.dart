@@ -140,7 +140,7 @@ class ApiClient {
     final headers = <String, String>{
       'accept': '*/*',
       'x-device-id': deviceId,
-      if (UpdateService.currentCode > 0) 'x-app-code': '${UpdateService.currentCode}',
+      if (UpdateService.headerCode > 0) 'x-app-code': '${UpdateService.headerCode}',
       if ((sessionCookie ?? '').isNotEmpty) 'cookie': 'pharm_session=$sessionCookie',
     };
     final uri = _uri(path);
@@ -191,8 +191,8 @@ class ApiClient {
       'accept': 'application/json',
       'x-device-id': deviceId,
       // رقم نسختنا — السيرفر بيقارنه بالـmin_code ويعلن التحديث في الهيدرز.
-      if (UpdateService.currentCode > 0)
-        'x-app-code': '${UpdateService.currentCode}',
+      if (UpdateService.headerCode > 0)
+        'x-app-code': '${UpdateService.headerCode}',
     };
     final cookie = sessionCookie;
     if (withSession && cookie != null && cookie.isNotEmpty) {
