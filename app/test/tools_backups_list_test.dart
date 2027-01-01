@@ -20,6 +20,12 @@ class _FakeRepo extends ToolsRepository {
 
 void main() {
   Future<void> pumpTools(WidgetTester tester, ToolsRepository repo) async {
+    // الشاشة طويلة (بحث + نسخ + باركود + مخازن) والـListView بيبني اللي في
+    // المدى بس — بنكبّر سطح الاختبار عشان كارت النسخ يتبني فعلًا.
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(home: ToolsScreen(repository: repo, role: 'owner')));
     await tester.pumpAndSettle();
   }
