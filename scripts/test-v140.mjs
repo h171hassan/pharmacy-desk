@@ -93,6 +93,30 @@ ok('المبلغ اتحدّث لـ12.5', Math.abs(Number(exRow.amount) - 12.5) <
 ok('التصنيف لسه «كهرباء»', String(exRow.category) === 'كهرباء', String(exRow.category));
 ok('طريقة الدفع لسه bank', String(exRow.method) === 'bank', String(exRow.method));
 
+// ---------- بند ٧: إجمالي التقرير صافي بعد مرتجع جزئي (بفرع وبكل الفروع) ----------
+// فاتورة 13.20، مرتجع جزئي 1.20 → التقرير لازم يقول 12.00 في الحالتين،
+// وحقل returns = 1.20. الرقم ده اللي شاشة أندرويد بتقراه (summary.total).
+const before7 = (await call(owner.cookie, 'GET', '/api/reports')).body?.summary || {};
+const t0_7 = Number(before7.total || 0);
+const ret0_7 = Number(before7.returns || 0);
+const p7 = await call(owner.cookie, 'POST', '/api/products', { name: 'صنف v140-7', barcode: 'V140R7', price_box: 120, price_strip: 12, strips_per_box: 10, units_per_strip: 10, active: 1 });
+const pid7 = p7.body?.id || p7.body?.row?.id;
+await call(owner.cookie, 'POST', '/api/batches', { product_id: pid7, batch_no: 'B140R7', expiry_date: '2029-12-31', qty_strips: 40, cost_strip: 6 });
+const s7 = await call(owner.cookie, 'POST', '/api/checkout', { items: [{ product_id: pid7, qty_strips: 11, unit_price: 1.2, unit: 'strip' }], paid_cash: 13.2, payment_method: 'cash', client_uuid: 'v140-r7-sale' });
+const s7full = await call(owner.cookie, 'GET', `/api/sales/${s7.body?.id}`);
+const s7item = (s7full.body?.sale?.items || s7full.body?.items || [])[0]?.id;
+const r7 = await call(owner.cookie, 'POST', '/api/return', { sale_id: s7.body?.id, items: [{ sale_item_id: s7item, qty_strips: 1 }], reason: 'v140-r7', client_uuid: 'v140-r7-ret' });
+ok('مرتجع جزئي ١.٢٠ اتعمل', r7.status === 200 && Math.abs(Number(r7.body?.total) - 1.2) < 0.011, `${r7.status} ${r7.body?.total}`);
+const rep7 = await call(owner.cookie, 'GET', '/api/reports');
+const t1_7 = Number(rep7.body?.summary?.total || 0);
+const ret1_7 = Number(rep7.body?.summary?.returns || 0);
+ok('الفرق في إجمالي التقرير = ١٢.٠٠ صافي (١٣.٢٠ − ١.٢٠) — كل الفروع',
+  Math.abs((t1_7 - t0_7) - 12) < 0.011, `${t1_7} - ${t0_7}`);
+ok('الفرق في حقل المرتجعات = ١.٢٠', Math.abs((ret1_7 - ret0_7) - 1.2) < 0.011, `${ret1_7} - ${ret0_7}`);
+const br7 = await call(owner.cookie, 'GET', '/api/reports?branch_id=1');
+const bt1_7 = Number(br7.body?.summary?.total || 0);
+ok('نفس الصافي على تقرير الفرع ١', Math.abs((bt1_7 - t0_7) - 12) < 0.011, `${bt1_7} - ${t0_7}`);
+
 console.log(fail === 0 ? '\nكله نجح' : `\nفشل ${fail}`);
 server.close();
 process.exit(fail === 0 ? 0 : 1);
