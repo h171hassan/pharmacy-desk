@@ -11,6 +11,62 @@ import 'net_status.dart';
 import 'sync_engine.dart';
 import 'sync_status.dart';
 
+/// (بند ٨ v1.4.0) قرار «رجوع الشبكة» بمعزل عن المؤقّتات والـHTTP — عشان
+/// يتختبر بالحرف: طول ما فيه شغل معلّق أو فاشل، بنسأل السيرفر بنفسه؛ أول ما
+/// يرد بنعمل flush **مرة واحدة**، ومش بنعيده غير بعد انقطاع جديد.
+class ReconnectFlusher {
+  ReconnectFlusher({
+    required this.pending,
+    required this.failed,
+    required this.reachable,
+    required this.onOffline,
+    required this.onOnline,
+    required this.flush,
+  });
+
+  /// عدد العمليات المعلّقة (pending) والفاشلة (failed) في الطابور.
+  final Future<int> Function() pending;
+  final Future<int> Function() failed;
+
+  /// هل السيرفر رد دلوقتي؟ (مش معتمدين على علامة داخلية).
+  final Future<bool> Function() reachable;
+  final void Function() onOffline;
+  final void Function() onOnline;
+  final Future<void> Function() flush;
+
+  bool flushed = false;
+
+  /// انقطاع جديد: بيسمح بـflush واحد تاني لما الشبكة ترجع.
+  void markDown() => flushed = false;
+
+  /// دورة فحص واحدة. بترجّع true لو حصل flush في الدورة دي.
+  Future<bool> tick() async {
+    int p;
+    int f;
+    try {
+      p = await pending();
+      f = await failed();
+    } catch (_) {
+      return false; // القاعدة لسه بتفتح
+    }
+    if (p == 0 && f == 0) {
+      // مفيش شغل مستني — أول ما يبقى فيه شغل نبدأ من جديد.
+      flushed = false;
+      return false;
+    }
+    if (!await reachable()) {
+      onOffline();
+      flushed = false;
+      return false;
+    }
+    onOnline();
+    if (flushed) return false; // flush واحد بس لكل رجوع
+    flushed = true;
+    await flush();
+    return true;
+  }
+}
+
 /// نتيجة آخر مزامنة تلقائية.
 class AutoSyncResult {
   const AutoSyncResult({required this.at, this.pushed = 0, this.failed = 0, this.pulled = 0, this.error});
@@ -45,6 +101,7 @@ class AutoSync {
   bool _netDown = false;
   bool _connFlushed = false;
   bool _connChecking = false;
+  ReconnectFlusher? _flusher;
   bool _running = false;
 
   /// مزامنة شغالة دلوقتي + طلب تاني مستني — عشان رجوع النت وسط مزامنة
@@ -95,6 +152,7 @@ class AutoSync {
     // بقى فيه كمان فحص اتصال دوري بيشوف السيرفر بنفسه ويعمل flush مرة واحدة.
     _netDown = !NetStatus.instance.online;
     _connFlushed = false;
+    _flusher = null;
     _netSub = NetStatus.instance.changes.listen((online) {
       if (!online) {
         _netDown = true;
@@ -129,6 +187,7 @@ class AutoSync {
     _connTimer = null;
     _connFlushed = false;
     _netDown = false;
+    _flusher = null;
   }
 
   /// النت رجع: أي عملية معلّقة — حتى اللي فشلت قبل كده — تترفع فورًا.
@@ -158,38 +217,26 @@ class AutoSync {
   Future<void> _connectionTick() async {
     final api = _api;
     if (api == null || _running || _reconnecting || _connChecking) return;
-    int pending = 0;
-    int failed = 0;
-    try {
-      pending = await LocalDb.pendingOutboxCount();
-      failed = (await LocalDb.outboxFailures()).length;
-    } catch (_) {
-      return; // القاعدة لسه بتفتح
-    }
-    if (pending == 0 && failed == 0) {
-      // مفيش شغل مستني — مفيش داعي نسأل، وأول ما يبقى فيه شغل نبدأ من جديد.
-      _connFlushed = false;
-      return;
-    }
     _connChecking = true;
-    var reachable = false;
     try {
-      await api.raw('GET', '/health');
-      reachable = true;
-    } catch (_) {
-      reachable = false;
+      await (_flusher ??= ReconnectFlusher(
+        pending: () => LocalDb.pendingOutboxCount(),
+        failed: () async => (await LocalDb.outboxFailures()).length,
+        reachable: () async {
+          try {
+            await api.raw('GET', '/health');
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
+        onOffline: () => NetStatus.instance.markOffline(),
+        onOnline: () => NetStatus.instance.markOnline(),
+        flush: _onReconnect,
+      )).tick();
     } finally {
       _connChecking = false;
     }
-    if (!reachable) {
-      NetStatus.instance.markOffline();
-      _connFlushed = false;
-      return;
-    }
-    NetStatus.instance.markOnline();
-    if (_connFlushed) return; // flush واحد بس لكل رجوع
-    _connFlushed = true;
-    await _onReconnect();
   }
 
   /// رفع الطابور لو فيه حاجة معلّقة بس.
