@@ -83,6 +83,9 @@ class InvoiceRow {
         return tr('ملغاة');
       case 'returned':
         return tr('مرتجعة');
+      // (بند ١٠ v1.4.0) الحالة كانت بتطلع بالإنجليزي الخام «partial_return».
+      case 'partial_return':
+        return tr('مرتجع جزئي');
       default:
         return status;
     }

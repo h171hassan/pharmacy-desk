@@ -630,6 +630,7 @@ export async function start(cfg = loadConfig()) {
           dataDir: cfg.dataDir,
           cfg,
           targets: cfg.backupTargets || [],
+          kind: 'manual',
         });
         return json(out, out.ok ? 200 : 500);
       }
@@ -813,7 +814,7 @@ export async function start(cfg = loadConfig()) {
       }
       if (url.pathname === '/api/local/maintenance/backup' && req.method === 'POST') {
         if (!(await requireMaintenance())) return;
-        const out = makeBackup({ db: env.DB, filesDb: env.FILES, dataDir: cfg.dataDir, cfg, targets: cfg.backupTargets || [] });
+        const out = makeBackup({ db: env.DB, filesDb: env.FILES, dataDir: cfg.dataDir, cfg, targets: cfg.backupTargets || [], kind: 'manual' });
         await logAction(env.DB, 'backup', { ok: Boolean(out.ok), ip: clientIp(), note: out.file || '' });
         return json(out, out.ok ? 200 : 500);
       }

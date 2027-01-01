@@ -45,6 +45,8 @@ class _ToolsScreenState extends State<ToolsScreen> {
   final _search = TextEditingController();
   Map<String, dynamic>? _results;
   List<Map<String, dynamic>> _backups = const [];
+  /// (بند ٦ v1.4.0) سبب فشل قراءة القايمة — كان بيتبلّع ويطلع «مفيش نسخ محفوظة».
+  String? _backupError;
   String? _searchError;
   bool _searching = false;
   bool _busy = false;
@@ -69,10 +71,17 @@ class _ToolsScreenState extends State<ToolsScreen> {
     try {
       final rows = await _repo.backups();
       if (!mounted) return;
-      setState(() => _backups = rows);
-    } catch (_) {
+      setState(() {
+        _backups = rows;
+        _backupError = null;
+      });
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _backups = const []);
+      // (بند ٦ v1.4.0) الخطأ بيظهر للمستخدم بدل قايمة فاضية كدابة.
+      setState(() {
+        _backups = const [];
+        _backupError = ToolsRepository.errorText(e);
+      });
     }
   }
 
@@ -423,7 +432,21 @@ class _ToolsScreenState extends State<ToolsScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              if (_backups.isEmpty)
+              if (_backupError != null) ...[
+                Text(
+                  trf('مش قادر أقرا قايمة النسخ: {error}', {'error': _backupError!}),
+                  style: TextStyle(fontSize: 12, color: PharmColors.dangerOf(context)),
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _busy ? null : _loadBackups,
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: Text(tr('حاول تاني')),
+                  ),
+                ),
+              ] else if (_backups.isEmpty)
                 Text(tr('مفيش نسخ محفوظة'),
                     style: TextStyle(fontSize: 12, color: PharmColors.mutedOf(context)))
               else
@@ -449,14 +472,25 @@ class _ToolsScreenState extends State<ToolsScreen> {
                             ],
                           ),
                         ),
-                        TextButton(
-                          onPressed: () => _download((b['id'] as num?)?.toInt() ?? 0),
-                          child: Text(tr('تنزيل')),
-                        ),
-                        TextButton(
-                          onPressed: () => _restore((b['id'] as num?)?.toInt() ?? 0),
-                          child: Text(tr('استرجاع')),
-                        ),
+                        // (بند ٦ v1.4.0) نسخ النسخة المحلية ملفات على جهاز
+                        // السيرفر — التنزيل والاسترجاع بيتمّوا هناك (نفس
+                        // اللي في لوحة الصيانة)، مش من مسار السحابة.
+                        if (b['local'] == true)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 6),
+                            child: Text(tr('على جهاز السيرفر'),
+                                style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
+                          )
+                        else ...[
+                          TextButton(
+                            onPressed: () => _download((b['id'] as num?)?.toInt() ?? 0),
+                            child: Text(tr('تنزيل')),
+                          ),
+                          TextButton(
+                            onPressed: () => _restore((b['id'] as num?)?.toInt() ?? 0),
+                            child: Text(tr('استرجاع')),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -468,7 +502,9 @@ class _ToolsScreenState extends State<ToolsScreen> {
   }
 
   String _kindLabel(String kind) => switch (kind) {
-        'daily' => tr('يومية تلقائية'),
+        // (بند ٦ v1.4.0) النسخة المحلية بترجّع auto/manual، والسحابية daily.
+        'auto' || 'daily' => tr('تلقائية'),
+        'manual' => tr('يدوية'),
         'monthly' => tr('شهرية قديمة'),
         _ => tr('يدوية'),
       };

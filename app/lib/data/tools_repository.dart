@@ -26,10 +26,48 @@ class ToolsRepository {
     return client.raw('GET', '/api/search?q=${Uri.encodeQueryComponent(query)}');
   }
 
-  /// `GET /api/backups` — نسخ السيرفر (يومية/يدوية).
+  /// نسخ السيرفر. (بند ٦ v1.4.0) النسخة المحلية بتحفظ نسخها على قرص جهاز
+  /// السيرفر (`/api/local/backups`)، والمسار السحابي `/api/backups` بيرجّع
+  /// جدول فاضي هناك — فالقايمة كانت بتقول «مفيش نسخ محفوظة» والنسخ اليومية
+  /// موجودة. بنجرّب المحلي الأول، ولو مش موجود نرجع للسحابي.
+  ///
+  /// الصفوف بترجع بشكل واحد للواجهة:
+  /// `{id, label, kind, size, created_at, local, name}`.
   Future<List<Map<String, dynamic>>> backups() async {
     final client = await _client();
+    final local = await _localBackups(client);
+    if (local != null) return local;
     return _rows(await client.raw('GET', '/api/backups'));
+  }
+
+  /// `GET /api/local/backups` — بترجّع `null` لو السيرفر مش نسخة محلية.
+  Future<List<Map<String, dynamic>>?> _localBackups(ApiClient client) async {
+    Map<String, dynamic> res;
+    try {
+      res = await client.raw('GET', '/api/local/backups');
+    } catch (_) {
+      return null; // مسار مش موجود (نسخة سحابية) — نرجع للسحابي
+    }
+    final rows = res['backups'];
+    if (rows is! List) return null;
+    final out = <Map<String, dynamic>>[];
+    var index = 0;
+    for (final raw in rows.whereType<Map>()) {
+      index++;
+      final name = (raw['name'] ?? raw['file'] ?? '').toString().split(RegExp(r'[/\\]')).last;
+      final files = raw['files'];
+      final filesBytes = files is Map ? ((files['bytes'] as num?)?.toInt() ?? 0) : 0;
+      out.add({
+        'id': index,
+        'label': name,
+        'name': name,
+        'kind': (raw['kind'] ?? 'auto').toString(),
+        'size': ((raw['bytes'] as num?)?.toInt() ?? 0) + filesBytes,
+        'created_at': (raw['at'] ?? '').toString(),
+        'local': true,
+      });
+    }
+    return out;
   }
 
   /// `POST /api/backups` — إنشاء نسخة يدوية، بيرجّع معرّفها.

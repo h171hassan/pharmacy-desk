@@ -38,7 +38,13 @@ class AutoSync {
   Timer? _periodic;
   Timer? _retry;
   Timer? _probe;
+  Timer? _connTimer;
   StreamSubscription<bool>? _netSub;
+
+  /// (بند ٨ v1.4.0) انقطاع مسجّل + flush اتعمل لآخر رجوع (مرة واحدة بالظبط).
+  bool _netDown = false;
+  bool _connFlushed = false;
+  bool _connChecking = false;
   bool _running = false;
 
   /// مزامنة شغالة دلوقتي + طلب تاني مستني — عشان رجوع النت وسط مزامنة
@@ -83,9 +89,24 @@ class AutoSync {
     _probe = Timer.periodic(probeEvery, (_) => _probeNetwork());
     _netSub?.cancel();
     // أول ما النت يرجع: رفع أي حاجة معلّقة فورًا (إجباري) ثم مزامنة كاملة.
+    // (بند ٨ v1.4.0) علامة NetStatus لوحدها مش كفاية على ويندوز: لو الانقطاع
+    // ما اتسجلش (الطلب فشل بعد مهلة والنظام لسه شايف الشبكة) العلامة تفضل
+    // «متصل» والـlistener ما بيتندّهش خالص — فالمعلّق يستنى تدخّل المستخدم.
+    // بقى فيه كمان فحص اتصال دوري بيشوف السيرفر بنفسه ويعمل flush مرة واحدة.
+    _netDown = !NetStatus.instance.online;
+    _connFlushed = false;
     _netSub = NetStatus.instance.changes.listen((online) {
-      if (online) unawaited(_onReconnect());
+      if (!online) {
+        _netDown = true;
+        _connFlushed = false;
+        return;
+      }
+      if (!_netDown) return;
+      _netDown = false;
+      unawaited(_onReconnect());
     });
+    _connTimer?.cancel();
+    _connTimer = Timer.periodic(probeEvery, (_) => _connectionTick());
     SyncStatus.instance.refresh();
     // فيه عمليات مستنية من آخر مرة؟ تترفع على طول من غير ما نستنى مؤقّت.
     unawaited(_pushIfPending());
@@ -104,16 +125,71 @@ class AutoSync {
     _probe = null;
     _netSub?.cancel();
     _netSub = null;
+    _connTimer?.cancel();
+    _connTimer = null;
+    _connFlushed = false;
+    _netDown = false;
   }
 
   /// النت رجع: أي عملية معلّقة — حتى اللي فشلت قبل كده — تترفع فورًا.
+  ///
+  /// (بند ٨ v1.4.0) بتتنفّذ مرة واحدة لكل رجوع: [_reconnecting] بيمنع
+  /// تشغيلها مرتين لو المستمع والفحص الدوري نادوها في نفس اللحظة، والنتيجة
+  /// واحدة بنفس الأرقام (مش مزامنتين ورا بعض).
+  bool _reconnecting = false;
   Future<void> _onReconnect() async {
+    if (_reconnecting) return;
+    _reconnecting = true;
     try {
-      await LocalDb.requeueFailed();
-    } catch (_) {
-      // مفيش طابور — بنكمل بالمزامنة العادية.
+      try {
+        await LocalDb.requeueFailed();
+      } catch (_) {
+        // مفيش طابور — بنكمل بالمزامنة العادية.
+      }
+      await syncNow();
+    } finally {
+      _reconnecting = false;
     }
-    await syncNow();
+  }
+
+  /// (بند ٨ v1.4.0) فحص اتصال حقيقي: طول ما فيه شغل معلّق أو فاشل، بنسأل
+  /// السيرفر بنفسه كل [probeEvery]. أول ما يرد — حتى لو NetStatus لسه شايفنا
+  /// متصلين — بنعمل flush واحد (إعادة جدولة الفاشل + مزامنة كاملة).
+  Future<void> _connectionTick() async {
+    final api = _api;
+    if (api == null || _running || _reconnecting || _connChecking) return;
+    int pending = 0;
+    int failed = 0;
+    try {
+      pending = await LocalDb.pendingOutboxCount();
+      failed = (await LocalDb.outboxFailures()).length;
+    } catch (_) {
+      return; // القاعدة لسه بتفتح
+    }
+    if (pending == 0 && failed == 0) {
+      // مفيش شغل مستني — مفيش داعي نسأل، وأول ما يبقى فيه شغل نبدأ من جديد.
+      _connFlushed = false;
+      return;
+    }
+    _connChecking = true;
+    var reachable = false;
+    try {
+      await api.raw('GET', '/health');
+      reachable = true;
+    } catch (_) {
+      reachable = false;
+    } finally {
+      _connChecking = false;
+    }
+    if (!reachable) {
+      NetStatus.instance.markOffline();
+      _connFlushed = false;
+      return;
+    }
+    NetStatus.instance.markOnline();
+    if (_connFlushed) return; // flush واحد بس لكل رجوع
+    _connFlushed = true;
+    await _onReconnect();
   }
 
   /// رفع الطابور لو فيه حاجة معلّقة بس.

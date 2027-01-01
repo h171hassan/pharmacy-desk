@@ -30,10 +30,14 @@ function copyDatabase(source, dest) {
   };
 }
 
-export function makeBackup({ db, filesDb, dataDir, cfg = {}, targets = [], keep = 14, at = new Date() }) {
+export function makeBackup({ db, filesDb, dataDir, cfg = {}, targets = [], keep = 14, at = new Date(), kind = 'auto' }) {
   const dir = backupDir(dataDir, cfg);
   mkdirSync(dir, { recursive: true });
-  const file = join(dir, `${PREFIX}${stamp(at)}.db`);
+  // (بند ٦ v1.4.0) نوع النسخة في اسم الملف: التلقائية زي ما كانت، واليدوية
+  // بلاحقة `_manual`. الاسم بيفضل بنفس الطابع الزمني الأول فترتيب القايمة
+  // (الأحدث الأول) ما بيتغيرش.
+  const suffix = kind === 'manual' ? '_manual' : '';
+  const file = join(dir, `${PREFIX}${stamp(at)}${suffix}.db`);
   const main = copyDatabase(db, file);
   // مرفقات وملفات الفواتير في قاعدة تانية — من غيرها النسخة ناقصة.
   let files = null;
@@ -129,6 +133,7 @@ export function listBackups({ dataDir, cfg = {} }) {
     .sort()
     .reverse()
     .map((f) => {
+      const kind = /_manual\.db$/.test(f) ? 'manual' : 'auto';
       const filesName = f.replace(/\.db$/, '.files.db');
       const filesPath = join(dir, filesName);
       // (بند ٧ v1.2.5) وقت النسخة: الحالة كانت بترجّع latest_at فاضي لأن
@@ -144,6 +149,8 @@ export function listBackups({ dataDir, cfg = {} }) {
       }
       return {
         file: join(dir, f),
+        name: f,
+        kind,
         at,
         bytes: statSync(join(dir, f)).size,
         files: existsSync(filesPath) ? { file: filesPath, bytes: statSync(filesPath).size } : null,
