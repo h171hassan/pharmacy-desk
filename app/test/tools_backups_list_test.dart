@@ -52,8 +52,9 @@ void main() {
         },
       ]),
     );
-    expect(find.textContaining('تلقائية'), findsOneWidget);
-    expect(find.textContaining('يدوية'), findsOneWidget);
+    // النوع جنب الحجم والوقت في سطر كل نسخة (كارت الشرح فوق فيه «تلقائية» كمان).
+    expect(find.textContaining('تلقائية · '), findsOneWidget);
+    expect(find.textContaining('يدوية · '), findsOneWidget);
     expect(find.text('مفيش نسخ محفوظة'), findsNothing);
     // نسخ النسخة المحلية ملفات على جهاز السيرفر — مفيش تنزيل من السحابة.
     expect(find.text('على جهاز السيرفر'), findsNWidgets(2));
