@@ -372,7 +372,9 @@ class ProductRepository {
         }
       }
       final barcode = (map['barcode'] ?? '').toString().trim();
-      if (barcode.isEmpty) return local;
+      // الباركود المحلي الموجود بيكسب دايمًا (المستخدم عدّله بنفسه)،
+      // والسيرفر بيملا الفاضي بس.
+      if (barcode.isEmpty || local.barcode.trim().isNotEmpty) return local;
       await db.update('products', {'barcode': barcode}, where: 'id = ?', whereArgs: [id]);
       return local.copyWith(barcode: barcode);
     } catch (_) {

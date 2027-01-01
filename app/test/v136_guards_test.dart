@@ -10,8 +10,10 @@ void main() {
     final gate = read('lib/app/root_gate.dart');
     expect(gate, contains('LocalLicenseCache.read()'),
         reason: 'التفعيل المحلي لازم يتقري من الكاش مش من licenseJson بس');
-    expect(gate, contains('offlineLicense?.licensed'),
-        reason: 'الترخيص المحلي الصالح لازم يعدّي من شاشة الاتصال أوفلاين');
+    // (v1.3.7) القرار بقى في StartupRouter.hasOfflineActivation — أي حالة
+    // ترخيص محفوظة (حتى تجربة) كفاية.
+    expect(gate, contains('StartupRouter.hasOfflineActivation'),
+        reason: 'الترخيص المحلي المحفوظ لازم يعدّي من شاشة الاتصال أوفلاين');
   });
 
   test('P2-4: تفاصيل الصنف بتاخد الباركود اللي القايمة عارضاه', () {

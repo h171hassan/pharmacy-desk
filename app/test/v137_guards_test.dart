@@ -43,8 +43,10 @@ void main() {
 
   test('بند ٦: تفاصيل الصنف بتجيب الباركود من السيرفر', () {
     final repo = read('lib/data/product_repository.dart');
-    expect(repo, contains('local.barcode.trim().isNotEmpty && local.serverId == null'),
-        reason: 'الصنف المتزامن بيتسأل عنه السيرفر دايمًا');
+    expect(repo, contains('local.serverId == null'),
+        reason: 'الصنف المتزامن بيتسأل عنه السيرفر');
+    expect(repo, contains("barcode.isEmpty || local.barcode.trim().isNotEmpty"),
+        reason: 'الباركود المحلي الموجود بيكسب، والسيرفر بيملا الفاضي بس');
   });
 
   test('بند ٩: خانة المدفوع بتظهر كاملة بعد التحقق من الكوبون', () {
