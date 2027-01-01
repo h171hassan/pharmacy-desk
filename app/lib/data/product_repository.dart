@@ -356,12 +356,12 @@ class ProductRepository {
       // (بند ٧ v1.3.2) المسار بيرجّع `rows` (قايمة) مش `product` واحد، فالقراءة
       // القديمة كانت بتاخد الرد كله وتلاقي باركود فاضي — التفاصيل تفضل «لسه ما
       // اتولّدش» رغم إن القايمة بتعرضه. بنقرا الشكلين.
-      Map<String, dynamic> pick(Map<String, dynamic> res) {
+      Map<String, dynamic> pick(Map<String, dynamic> res, {bool byName = false}) {
         final one = (res['product'] as Map?)?.cast<String, dynamic>() ?? const {};
         if (one.isNotEmpty) return one;
         for (final raw in ((res['rows'] as List?) ?? const []).whereType<Map>()) {
           final sameId = local.serverId != null && (raw['id'] as num?)?.toInt() == local.serverId;
-          final sameName = local.serverId == null &&
+          final sameName = (byName || local.serverId == null) &&
               (raw['name'] ?? '').toString().trim() == local.name.trim();
           if (sameId || sameName) return Map<String, dynamic>.from(raw);
         }
@@ -376,8 +376,10 @@ class ProductRepository {
       // معرّفه على السيرفر مش مطابق (أو السيرفر رجّع صفحة من غير الصنف) كان
       // بيرجع فاضي والتفاصيل تقول «-» رغم إن القايمة والتعديل بيوروا الباركود.
       if (map.isEmpty && local.name.trim().isNotEmpty) {
-        map = pick(await client.raw('GET',
-            '/api/products?q=${Uri.encodeQueryComponent(local.name.trim())}&all=1'));
+        map = pick(
+            await client.raw('GET',
+                '/api/products?q=${Uri.encodeQueryComponent(local.name.trim())}&all=1'),
+            byName: true);
       }
       final barcode = (map['barcode'] ?? '').toString().trim();
       // الباركود المحلي الموجود بيكسب دايمًا (المستخدم عدّله بنفسه)،
