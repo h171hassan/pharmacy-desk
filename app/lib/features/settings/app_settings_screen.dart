@@ -15,6 +15,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 
 import '../../app/root_gate.dart';
+import '../../data/storage.dart';
+import 'server_address_screen.dart';
 import '../../widgets/common.dart';
 import 'my_account_screen.dart';
 import '../../app/i18n.dart';
@@ -48,6 +50,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
 
   /// عدد العمليات اللي لسه ما اتزامنتش — داخلة في النسخة لأنها في القاعدة.
   int _pendingOps = 0;
+  /// (بند ٤ v1.4.0) عنوان السيرفر الحالي — بيتعرض في كارت «السيرفر».
+  String _serverUrl = '';
+  String _prevServerUrl = '';
   List<BackupInfo> _list = const [];
   bool _busy = false;
   String? _notice;
@@ -57,6 +62,16 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   void initState() {
     super.initState();
     _loadBackups();
+    _loadServer();
+  }
+
+  Future<void> _loadServer() async {
+    final s = await AppSettings.load();
+    if (!mounted) return;
+    setState(() {
+      _serverUrl = s.serverUrl.trim();
+      _prevServerUrl = s.prevServerUrl.trim();
+    });
   }
 
   Future<BackupService> _service() async {
@@ -351,6 +366,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               _accountCard(context),
+              _serverCard(context),
               _card(
                 title: t('الوضع', 'Appearance'),
                 children: [
@@ -453,6 +469,43 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       ),
     );
   }
+
+  /// (بند ٤ v1.4.0) مسار واضح لتغيير عنوان السيرفر من جوه التطبيق وهو
+  /// مسجّل دخول — مش من شاشة الاتصال بس.
+  Widget _serverCard(BuildContext context) => _card(
+    title: t('السيرفر', 'Server'),
+    children: [
+      Text(
+        _serverUrl.isEmpty ? t('مش متظبط', 'Not set') : _serverUrl,
+        style: TextStyle(fontSize: 12.5, color: PharmColors.mutedOf(context)),
+        textDirection: TextDirection.ltr,
+      ),
+      if (_prevServerUrl.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            t('السيرفر الأول: $_prevServerUrl', 'Previous server: $_prevServerUrl'),
+            style: TextStyle(fontSize: 11.5, color: PharmColors.mutedOf(context)),
+            textDirection: TextDirection.ltr,
+          ),
+        ),
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          key: const ValueKey('open-server-address'),
+          onPressed: () async {
+            await Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => const ServerAddressScreen(),
+            ));
+            await _loadServer();
+          },
+          icon: const Icon(Icons.dns_rounded, size: 18),
+          label: Text(t('عنوان السيرفر', 'Server address')),
+        ),
+      ),
+    ],
+  );
 
   Widget _accountCard(BuildContext context) => _card(
     title: t('حسابي', 'My account'),

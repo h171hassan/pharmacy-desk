@@ -138,6 +138,32 @@ class UpdateService {
     latest.value = info;
   }
 
+  /// (بند ١٠ v1.4.0) النسخة المحلية بتعلن التحديث في `/api/local/update`
+  /// (ملف على السيرفر) مش في هيدرز، فكارت «النسخة» كان بيقول «مفيش إعلان
+  /// تحديث» والملف موجود. بيرجّع الإعلان ويحطه في [latest].
+  static Future<UpdateInfo?> refreshLocal({ApiClient? client}) async {
+    try {
+      final api = client ?? await ApiClient.fromSettings();
+      final res = await api.raw('GET', '/api/local/update');
+      final latestText = (res['latest_version'] ?? '').toString().trim();
+      final current = (res['current'] ?? '').toString().trim();
+      final available = res['available'];
+      final hasFile = available is Map;
+      if (latestText.isEmpty) return null;
+      // مفيش ملف أحدث ولا نسخة مختلفة → مفيش إعلان فعلًا.
+      if (!hasFile && (current.isEmpty || latestText == current)) return null;
+      final info = UpdateInfo(
+        version: latestText,
+        url: (res['download_url'] ?? '').toString(),
+        notes: (res['download_name'] ?? '').toString(),
+      );
+      latest.value = info;
+      return info;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// نفس الحاجة من جسم bootstrap: `app: {latest_code, latest_name, min_code}`.
   static void captureBootstrap(Map<String, dynamic> res) {
     final app = res['app'];

@@ -656,6 +656,11 @@ class HomeScreen extends StatelessWidget {
 
   Widget _licenseCard(BuildContext context) {
     final lic = license;
+    // (بند ١٠ v1.4.0) أوفلاين (السيرفر مش راد): بنعرض آخر حالة ترخيص محفوظة
+    // على الجهاز بدل شرطات فاضية.
+    final cached = lic == null && settings.licenseJson != null
+        ? LicenseStatus.fromJson(settings.licenseJson)
+        : null;
     return PharmCard(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -688,12 +693,19 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
           const Divider(),
+          // (بند ١٠ v1.4.0) أوفلاين: الكارت كان بيوري شرطات واسم عام رغم إن
+          // اسم الصيدلية موجود في الجلسة/الجهاز. بناخده من الجلسة الأول،
+          // والخطة والانتهاء من آخر حالة ترخيص محفوظة على الجهاز.
           _row(
             tr('الصيدلية'),
-            lic?.clientName.isNotEmpty == true ? lic!.clientName : '—',
+            (lic ?? cached)?.clientName.trim().isNotEmpty == true
+                ? (lic ?? cached)!.clientName
+                : (user.pharmacyName.trim().isNotEmpty
+                    ? user.pharmacyName
+                    : tr('صيدلية على هذا الجهاز')),
           ),
-          _row(tr('الخطة'), lic?.planLabel ?? '—'),
-          _row(tr('الانتهاء'), lic?.expiryLabel ?? '—'),
+          _row(tr('الخطة'), lic?.planLabel ?? cached?.planLabel ?? '—'),
+          _row(tr('الانتهاء'), lic?.expiryLabel ?? cached?.expiryLabel ?? '—'),
           _row(
             tr('اسم الجهاز'),
             settings.deviceDisplayName,

@@ -353,29 +353,44 @@ class ProductRepository {
     try {
       // الاختبار/الحقن: نستخدم نفس عميل الريبو لو موجود.
       final client = api ?? await ApiClient.fromSettings();
-      final res = local.serverId != null
-          ? await client.raw('GET', '/api/products/${local.serverId}')
-          : await client.raw('GET', '/api/products?q=${Uri.encodeQueryComponent(local.name)}&limit=50');
       // (بند ٧ v1.3.2) المسار بيرجّع `rows` (قايمة) مش `product` واحد، فالقراءة
       // القديمة كانت بتاخد الرد كله وتلاقي باركود فاضي — التفاصيل تفضل «لسه ما
       // اتولّدش» رغم إن القايمة بتعرضه. بنقرا الشكلين.
-      Map<String, dynamic> map = (res['product'] as Map?)?.cast<String, dynamic>() ?? const {};
-      if (map.isEmpty) {
+      Map<String, dynamic> pick(Map<String, dynamic> res) {
+        final one = (res['product'] as Map?)?.cast<String, dynamic>() ?? const {};
+        if (one.isNotEmpty) return one;
         for (final raw in ((res['rows'] as List?) ?? const []).whereType<Map>()) {
           final sameId = local.serverId != null && (raw['id'] as num?)?.toInt() == local.serverId;
           final sameName = local.serverId == null &&
               (raw['name'] ?? '').toString().trim() == local.name.trim();
-          if (sameId || sameName) {
-            map = Map<String, dynamic>.from(raw);
-            break;
-          }
+          if (sameId || sameName) return Map<String, dynamic>.from(raw);
         }
+        return const {};
+      }
+
+      Map<String, dynamic> map = const {};
+      if (local.serverId != null) {
+        map = pick(await client.raw('GET', '/api/products/${local.serverId}'));
+      }
+      // (بند ٣ v1.4.0) محاولة تانية: بحث بالاسم بكل الأصناف. الصف المحلي اللي
+      // معرّفه على السيرفر مش مطابق (أو السيرفر رجّع صفحة من غير الصنف) كان
+      // بيرجع فاضي والتفاصيل تقول «-» رغم إن القايمة والتعديل بيوروا الباركود.
+      if (map.isEmpty && local.name.trim().isNotEmpty) {
+        map = pick(await client.raw('GET',
+            '/api/products?q=${Uri.encodeQueryComponent(local.name.trim())}&all=1'));
       }
       final barcode = (map['barcode'] ?? '').toString().trim();
       // الباركود المحلي الموجود بيكسب دايمًا (المستخدم عدّله بنفسه)،
       // والسيرفر بيملا الفاضي بس.
       if (barcode.isEmpty || local.barcode.trim().isNotEmpty) return local;
-      await db.update('products', {'barcode': barcode}, where: 'id = ?', whereArgs: [id]);
+      // (بند ٣ v1.4.0) الكتابة المحلية لو فشلت (قاعدة قديمة/عمود ناقص) مش
+      // معناها إن الباركود مش موجود — كان الـcatch بيرجّع الصف المحلي الفاضي
+      // فالتفاصيل تقول «-». الرقم اللي راجع من السيرفر بيوصل للشاشة مهما حصل.
+      try {
+        await db.update('products', {'barcode': barcode}, where: 'id = ?', whereArgs: [id]);
+      } catch (_) {
+        // الكاش المحلي هيتصلح مع أول مزامنة ناجحة.
+      }
       return local.copyWith(barcode: barcode);
     } catch (_) {
       return local;

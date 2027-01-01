@@ -66,10 +66,16 @@ class AppSettings {
     this.telegramLinkPending = false,
     this.lastActivationAttempt = '',
     this.deviceRole = '',
+    this.prevServerUrl = '',
   });
 
   String installId;
   String serverUrl;
+
+  /// (بند ٤ v1.4.0) آخر عنوان سيرفر كان الجهاز عليه — زرار «الرجوع للسيرفر
+  /// الأول» في إعدادات السيرفر بيفتحه من غير ما المستخدم يفتكر العنوان.
+  String prevServerUrl;
+
   String tenantSlug;
   String deviceName;
 
@@ -130,6 +136,7 @@ class AppSettings {
 
   static const _kInstallId = 'pharm_install_id';
   static const _kServerUrl = 'pharm_server_url';
+  static const _kPrevServerUrl = 'pharm_prev_server_url';
 
   /// هل العنوان ده بيشاور على الجهاز نفسه (loopback)؟
   static bool _isLoopbackUrl(String url) {
@@ -198,6 +205,7 @@ class AppSettings {
     return AppSettings(
       installId: installId,
       serverUrl: serverUrl,
+      prevServerUrl: p.getString(_kPrevServerUrl) ?? '',
       tenantSlug: p.getString(_kTenant) ?? '',
       deviceName: deviceName,
       deviceRole: p.getString(_kDeviceRole) ?? '',
@@ -233,7 +241,14 @@ class AppSettings {
   Future<void> saveServer({String? url, String? tenant, String? device}) async {
     final p = await SharedPreferences.getInstance();
     if (url != null) {
-      serverUrl = url.trim();
+      final next = url.trim();
+      // (بند ٤ v1.4.0) العنوان القديم بيتحفظ قبل التبديل عشان الرجوع له
+      // يكون بزرار واحد وبياناته ترجع من السيرفر نفسه.
+      if (serverUrl.trim().isNotEmpty && next.isNotEmpty && next != serverUrl.trim()) {
+        prevServerUrl = serverUrl.trim();
+        await p.setString(_kPrevServerUrl, prevServerUrl);
+      }
+      serverUrl = next;
       await p.setString(_kServerUrl, serverUrl);
     }
     if (tenant != null) {

@@ -379,7 +379,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           if (!row.synced)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(tr('الفاتورة لسه ما اتزامنتش — المرتجع هيتاح بعد المزامنة.'),
+              // (بند ١٠ v1.4.0) النص القديم كان متناقض: المرتجع بيتسجل فعلًا
+              // على الجهاز وبيترفع لوحده مع المزامنة، مش «هيتاح بعدها».
+              child: Text(tr('الفاتورة لسه ما اتزامنتش — المرتجع بيتسجل على الجهاز وبيترفع لوحده مع المزامنة.'),
                   style: TextStyle(color: PharmColors.warnOf(context), fontSize: 11.5)),
             ),
         ],

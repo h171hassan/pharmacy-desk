@@ -59,6 +59,53 @@ void main() {
     expect(row['barcode'], '6221234567890');
   });
 
+  // (بند ٣ v1.4.0) الكتابة المحلية لو فشلت (عمود ناقص في قاعدة قديمة زي
+  // اللي بيحصل على ويندوز) الباركود اللي راجع من السيرفر لازم يوصل للشاشة.
+  test('لو حفظ الباركود محليًا فشل، التفاصيل لسه بتعرض باركود السيرفر', () async {
+    await db.execute(
+        "CREATE TRIGGER block_barcode BEFORE UPDATE OF barcode ON products BEGIN SELECT RAISE(ABORT, 'blocked'); END;");
+    final api = clientReturning({
+      'ok': true,
+      'rows': [
+        {'id': 42, 'name': 'باراسيتامول', 'barcode': '6221234567890'},
+      ],
+    });
+    final repo = ProductRepository(db: db, api: api);
+    final product = await repo.byId(1);
+    expect(product, isNotNull);
+    expect(product!.barcode, '6221234567890');
+    // والقاعدة المحلية زي ما هي — مفيش انفجار ولا صف بلا باركود في العرض.
+    final row = (await db.query('products', where: 'id = ?', whereArgs: [1])).first;
+    expect(row['barcode'], '');
+  });
+
+  test('بند ٣ v1.4.0: معرّف السيرفر مش مطابق → بحث بالاسم بيجيب الباركود', () async {
+    // الرد بالمعرّف فاضي (الصنف مش في صفحة السيرفر) — البحث بالاسم بيلاقيه.
+    var calls = 0;
+    final api = ApiClient(
+      baseUrl: 'https://example.test',
+      deviceId: 'dev-1',
+      tenantSlug: 'main',
+      httpClient: MockClient((req) async {
+        calls++;
+        final body = req.url.path.endsWith('/42')
+            ? {'ok': true, 'rows': []}
+            : {
+                'ok': true,
+                'rows': [
+                  {'id': 99, 'name': 'باراسيتامول', 'barcode': '6227778889990'},
+                ],
+              };
+        return http.Response(jsonEncode(body), 200,
+            headers: {'content-type': 'application/json; charset=utf-8'});
+      }),
+    )..sessionCookie = 'x';
+    final repo = ProductRepository(db: db, api: api);
+    final product = await repo.byId(1);
+    expect(product!.barcode, '6227778889990');
+    expect(calls, greaterThanOrEqualTo(2));
+  });
+
   test('لو السيرفر رجّع product واحد بنفس الشكل برضه بيشتغل', () async {
     final api = clientReturning({
       'ok': true,

@@ -436,7 +436,10 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   Future<List<String>> _versionLines() async {
     await UpdateService.ensureCurrentCode(force: true);
     final current = await UpdateService.currentLabel();
-    final latest = UpdateService.latest.value;
+    // (بند ١٠ v1.4.0) لو مفيش إعلان من الهيدرز، بنسأل مسار النسخة المحلية
+    // قبل ما نقول «مفيش إعلان تحديث».
+    var latest = UpdateService.latest.value;
+    latest ??= await UpdateService.refreshLocal();
     final latestLabel = latest == null
         ? tr('مفيش إعلان تحديث من السيرفر')
         : '${latest.label} (${latest.build ?? 0})';
