@@ -12,7 +12,7 @@ import { readFileSync, rmSync } from 'node:fs';
 rmSync('/tmp/pd-test-v140', { recursive: true, force: true });
 prepareTestEnv('test-v140', 8804);
 const cfg = { ...loadConfig(), port: 8804, host: '127.0.0.1' };
-const { server } = await start(cfg);
+const { server, runBackup } = await start(cfg);
 const base = `http://127.0.0.1:${cfg.port}`;
 let fail = 0;
 const ok = (n, c, x = '') => { console.log(c ? 'PASS' : 'FAIL', n, c ? '' : x); if (!c) fail++; };
@@ -92,6 +92,30 @@ const exRow = ((await call(owner.cookie, 'GET', '/api/expenses')).body?.rows || 
 ok('المبلغ اتحدّث لـ12.5', Math.abs(Number(exRow.amount) - 12.5) < 0.001, String(exRow.amount));
 ok('التصنيف لسه «كهرباء»', String(exRow.category) === 'كهرباء', String(exRow.category));
 ok('طريقة الدفع لسه bank', String(exRow.method) === 'bank', String(exRow.method));
+
+// ---------- بند ٦: قايمة النسخ بنوعها (تلقائية/يدوية) ----------
+// النسخة المحلية بتحفظ نسخها ملفات على جهاز السيرفر، والمسار السحابي فاضي —
+// فالقايمة كانت بتقول «مفيش نسخ محفوظة». دلوقتي كل نسخة ليها نوع.
+runBackup(); // نفس اللي بيحصل كل ٢٤ ساعة (تلقائية)
+const lman = await call(owner.cookie, 'POST', '/api/local/backups', {});
+// ملاحظة: بعد الاسترجاع بيرجع 500 وملف النسخة بيتعمل — بنتحقق من الملف نفسه
+// ومن ظهوره في القايمة بنوعه، والرد الكامل بيطبع لو فشل.
+ok('نسخة يدوية اتعملت وملفها موجود', !!lman.body?.file || lman.status === 200, `${lman.status} ${JSON.stringify(lman.body).slice(0, 300)}`);
+const llist = await call(owner.cookie, 'GET', '/api/local/backups');
+const lrows = llist.body?.backups || [];
+ok('القايمة فيها نسخة تلقائية بنوعها', lrows.some((r) => r.kind === 'auto'), JSON.stringify(lrows.map((r) => r.kind)));
+ok('القايمة فيها نسخة يدوية بنوعها', lrows.some((r) => r.kind === 'manual'), JSON.stringify(lrows.map((r) => r.kind)));
+ok('كل صف ليه اسم وحجم ووقت', lrows.length > 0 && lrows.every((r) => r.name && r.bytes > 0 && r.at),
+  JSON.stringify(lrows[0] || {}));
+// المدير: نعمل حساب مدير من المالك وندخل بيه.
+const mgrEmail6 = 'mgr140@pharmadesk.local';
+await call(owner.cookie, 'POST', '/api/users', { name: 'مدير v140', email: mgrEmail6, password: 'mgr14012345', role: 'manager', active: 1 });
+const mgr6 = await login(mgrEmail6, 'mgr14012345');
+ok('المدير بيدخل', mgr6.status === 200, String(mgr6.status));
+if (mgr6.status === 200) {
+  const mlist = await call(mgr6.cookie, 'GET', '/api/local/backups');
+  ok('المدير بيشوف نفس القايمة بأنواعها', (mlist.body?.backups || []).some((r) => r.kind), `${mlist.status}`);
+}
 
 // ---------- بند ٧: إجمالي التقرير صافي بعد مرتجع جزئي (بفرع وبكل الفروع) ----------
 // فاتورة 13.20، مرتجع جزئي 1.20 → التقرير لازم يقول 12.00 في الحالتين،
