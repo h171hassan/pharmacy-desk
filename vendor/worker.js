@@ -1664,7 +1664,10 @@ async function ensureBarcodes(env) {
   return rows.length;
 }
 __name(ensureBarcodes, "ensureBarcodes");
-var BACKUP_TABLES = ["branches", "users", "products", "batches", "customers", "suppliers", "insurance_companies", "sales", "sale_items", "returns", "return_items", "purchase_orders", "po_items", "expenses", "online_orders", "online_order_items", "offers", "coupons", "accounts", "journal_entries", "journal_lines", "payrolls", "attendance", "absences", "salary_items", "controlled_register", "stock_movements", "settings", "warehouses", "credit_overrides"];
+// (بند ٣ v1.4.0) القائمة كانت ٣٠ جدول بس، فجداول زي stocktakes و shifts
+// و claims ماكانتش بتتدخل النسخة ولا بتتمسح في الاسترجاع — فبيانات بعد
+// النسخة كانت بتفضل. بقت كل جداول المستأجر ما عدا backups نفسها.
+var BACKUP_TABLES = Array.from(TENANT_TABLES).filter((t) => t !== "backups");
 async function makeBackup(env, user, kind = "manual") {
   const period = todayStr();
   const out = { exported_at: (/* @__PURE__ */ new Date()).toISOString(), kind, period, tenant_id: env.tenant_id || 1, tables: {} };
@@ -4316,7 +4319,19 @@ async function _handlerFetch(req, env) {
         if (!(await one(env, `SELECT id FROM ${table} WHERE id=?`, id).catch(() => null))) {
           return err("\u0627\u0644\u0639\u0646\u0635\u0631 \u0645\u0634 \u0645\u0648\u062C\u0648\u062F", 404);
         }
-        await run(env, `UPDATE ${table} SET ${cfg.fields.map((f) => f + "=?").join(",")} WHERE id=?`, ...vals, id);
+        // (بند ٨ v1.4.0) تعديل جزئي (مبلغ بس) كان بيبعت حقول ناقصة فتتكتب
+        // NULL وتمسح التصنيف وطريقة الدفع. بنحدّث الحقول اللي اتبعتت بس.
+        if (table === "expenses" && b && typeof b === "object") {
+          const sets = [], svals = [];
+          for (const f of cfg.fields) {
+            if (!(f in b)) continue;
+            sets.push(f + "=?");
+            svals.push(vals[cfg.fields.indexOf(f)]);
+          }
+          if (sets.length) await run(env, `UPDATE expenses SET ${sets.join(",")} WHERE id=?`, ...svals, id);
+        } else {
+          await run(env, `UPDATE ${table} SET ${cfg.fields.map((f) => f + "=?").join(",")} WHERE id=?`, ...vals, id);
+        }
         // (بند ٤ v1.3.8) تعديل المصروف كان بيحدّث الجدول بس ويسيب قيد
         // 5020 بالمبلغ القديم. بنشيل القيد القديم ونرحّل الجديد بنفس المرجع.
         if (table === "expenses") {
@@ -4549,6 +4564,13 @@ async function _handlerFetch(req, env) {
           const code = "RT-" + String(dup.id).padStart(6, "0");
           return json2({ ok: true, id: dup.id, sale_id: dup.sale_id, total: num(dup.total), refund_method: dup.refund_method, code, return_no: code, sale_code: dup.code || "", duplicate: true });
         }
+      }
+      // (بند ٨ v1.4.0) التطبيق بيبعت أحيانًا مرجع الفاتورة اللي عنده
+      // (sale_client_uuid) مش رقمها، لأن الفاتورة اتولدت أوفلاين. بنحلّه.
+      const saleRef = String(b.sale_client_uuid || "").trim();
+      if (!b.sale_id && saleRef) {
+        const byUuid = await one(env, `SELECT id FROM sales WHERE client_uuid=?`, saleRef).catch(() => null);
+        if (byUuid) b.sale_id = byUuid.id;
       }
       const s = await one(env, `SELECT * FROM sales WHERE id=?`, b.sale_id);
       // (بند ٨أ v1.3.4) كود ثابت للفاتورة اللي السيرفر لسه مش شايفها: التطبيق
@@ -4856,9 +4878,9 @@ async function _handlerFetch(req, env) {
       const cp = await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(amount),2),0),2) t FROM customer_payments WHERE method='cash' AND created_at>=?`, sh.opened_at);
       const expected = sh.opening_cash + s.cash - ret.t - ex.t + cp.t, counted = r2c(numIn(b.counted_cash, "\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0645\u0639\u062F\u0648\u062F\u0629", { min: 0, def: 0 }));
       await run(env, `UPDATE shifts SET closed_at=CURRENT_TIMESTAMP,expected_cash=?,counted_cash=?,difference=?,status='closed' WHERE id=?`, expected, counted, counted - expected, sh.id);
-      await journalShift(env, user, { id: sh.id, difference: counted - expected, branch_id: sh.branch_id });
+      await journalShift(env, user, { id: sh.id, difference: r2c(counted - expected), branch_id: sh.branch_id });
       await audit(env, user, "shift_close", "shifts", sh.id, "expected " + expected + " counted " + counted + " diff " + (counted - expected));
-      return json2({ ok: true, expected_cash: expected, counted_cash: counted, difference: counted - expected, cash_sales: s.cash, returns: ret.t, expenses: ex.t });
+      return json2({ ok: true, expected_cash: r2c(expected), counted_cash: r2c(counted), difference: r2c(counted - expected), cash_sales: r2c(s.cash), returns: r2c(ret.t), expenses: r2c(ex.t) });
     }
     if (path === "/api/shifts") return json2({ ok: true, rows: await all(env, `SELECT sh.*,u.name user_name FROM shifts sh JOIN users u ON u.id=sh.user_id ${user.role === "cashier" ? "WHERE sh.user_id=?" : ""} ORDER BY sh.id DESC LIMIT 100`, ...user.role === "cashier" ? [user.id] : []) });
     if (path === "/api/reports") {
@@ -4908,7 +4930,8 @@ async function _handlerFetch(req, env) {
           return { rows, total: r2c(rows.reduce((x, y) => x + num(y.amount), 0)) };
         })(),
         expenses: __hideProfit ? null : await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(amount),2),0),2) t FROM expenses WHERE date(created_at) BETWEEN ? AND ?${eb}`, from, to, ...sbp),
-        top: (await all(env, `SELECT p.name,SUM(si.qty_strips-si.returned_qty) qty,SUM(COALESCE(NULLIF(si.price_after,0),si.unit_price)*(si.qty_strips-si.returned_qty)) revenue,SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)) profit FROM sale_items si JOIN products p ON p.id=si.product_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY p.id ORDER BY revenue DESC LIMIT 50`, from, to, ...sbp)).map((r) => __hideProfit ? Object.assign({}, r, { profit: null }) : r),
+        // (بند ٨ v1.4.0) كسور عشرية طويلة في تقرير الأصناف — بنقرّب كل رقم.
+        top: (await all(env, `SELECT p.name,ROUND(SUM(si.qty_strips-si.returned_qty),2) qty,ROUND(SUM(COALESCE(NULLIF(si.price_after,0),si.unit_price)*(si.qty_strips-si.returned_qty)),2) revenue,ROUND(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),2) profit FROM sale_items si JOIN products p ON p.id=si.product_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY p.id ORDER BY revenue DESC LIMIT 50`, from, to, ...sbp)).map((r) => __hideProfit ? Object.assign({}, r, { profit: null }) : r),
         byBatch: (await all(env, `SELECT p.name,b.batch_no,b.expiry_date,SUM(si.qty_strips-si.returned_qty) qty,SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)) profit FROM sale_items si JOIN products p ON p.id=si.product_id LEFT JOIN batches b ON b.id=si.batch_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY si.batch_id ORDER BY profit DESC LIMIT 50`, from, to, ...sbp)).map((r) => __hideProfit ? Object.assign({}, r, { profit: null }) : r),
         dead: await all(env, `SELECT p.name,COALESCE((SELECT SUM(qty_strips) FROM batches WHERE product_id=p.id${brId ? " AND COALESCE(branch_id,1)=?" : ""}),0) stock,(SELECT MAX(s.created_at) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE si.product_id=p.id${sb}) last_sale FROM products p WHERE p.active=1 AND stock>0 AND (last_sale IS NULL OR last_sale<date('now','-90 days')) ORDER BY stock DESC`, ...sbp, ...sbp),
         expiry: await all(env, `SELECT b.*,p.name product_name FROM batches b JOIN products p ON p.id=b.product_id WHERE b.qty_strips>0${bb} ORDER BY b.expiry_date LIMIT 100`, ...sbp),
@@ -6826,7 +6849,8 @@ async function _handlerFetch(req, env) {
       // NULL — فإدخال المستخدمين كان بيفشل والاسترجاع بيسيب النظام بلا
       // مستخدمين (محدش يقدر يدخل). بنحفظ الهاشات الحالية ونرجّعها بالإيميل.
       const keepHashes = await all(env, `SELECT email,password_hash,pin_hash FROM users`).catch(() => []);
-      const order = ["branches", "warehouses", "users", "products", "batches", "customers", "suppliers", "insurance_companies", "sales", "sale_items", "returns", "return_items", "purchase_orders", "po_items", "expenses", "online_orders", "online_order_items", "offers", "coupons", "accounts", "journal_entries", "journal_lines", "payrolls", "attendance", "absences", "salary_items", "controlled_register", "stock_movements", "settings", "credit_overrides"];
+      // (بند ٣ v1.4.0) نفس مجموعة النسخة بالحرف، فمفيش جدول بيفضل ورا.
+      const order = BACKUP_TABLES;
       let restored = 0;
       for (const t of order) {
         // (بند ٧ v1.3.7) الجدول اللي مش في النسخة كان بيتخطّى بالكامل، فالصفوف
