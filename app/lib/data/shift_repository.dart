@@ -369,7 +369,9 @@ class ShiftRepository {
     if (error != null) throw StateError(error);
     // (بند ١٠ v1.3.7) المبلغ كان بيتخزن زي ما اتكتب (1.005) فيبان 1.00 في
     // الواجهة لحد ما يجي رد السيرفر المقرّب. بنقربه لقرشين قبل الحفظ.
-    final amount = (expense.amount * 100).roundToDouble() / 100;
+    // (بند ٢ v1.3.8) 1.005 في الفلوت = 1.00499999… فـround() العادي بيطلّع
+    // 1.00. بنزوّد إبسيلون صغير عشان التقريب يبقى نص-لأعلى زي المتوقع.
+    final amount = ((expense.amount + 1e-9) * 100).roundToDouble() / 100;
     final rounded = amount == expense.amount ? expense : expense.copyWith(amount: amount);
 
     final now = DateTime.now().toIso8601String();

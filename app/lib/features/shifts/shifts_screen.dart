@@ -405,7 +405,7 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, double.tryParse(controller.text.trim()) ?? 0),
+            onPressed: () => Navigator.pop(ctx, _round2(double.tryParse(controller.text.trim()) ?? 0)),
             child: Text(tr('فتح')),
           ),
         ],
@@ -448,7 +448,8 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, double.tryParse(controller.text.trim()) ?? 0),
+            // (بند ٢ v1.3.8) العدّ بيتقرّب لمنزلتين قبل الإرسال (100.005 → 100.01).
+            onPressed: () => Navigator.pop(ctx, _round2(double.tryParse(controller.text.trim()) ?? 0)),
             child: Text(tr('إغلاق')),
           ),
         ],
@@ -470,6 +471,9 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
       setState(() => _error = '$e');
     }
   }
+
+  /// تقريب لقرشين نص-لأعلى (نفس منطق السيرفر).
+  static double _round2(double v) => ((v + 1e-9) * 100).roundToDouble() / 100;
 
   Future<void> _addExpense() async {
     final category = TextEditingController();

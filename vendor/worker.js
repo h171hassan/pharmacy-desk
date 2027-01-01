@@ -2106,13 +2106,14 @@ async function dashboard(env, branchId = null) {
   const _ed = [30, 60, 90].includes(+_st.expiry_alert_days) ? +_st.expiry_alert_days : 90;
   const r = await one(env, `SELECT
   (SELECT COUNT(*) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) n,
-  (SELECT ROUND(COALESCE(ROUND(SUM(total),2),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) total,
+  -- (بند ٥ v1.3.8) الإجمالي صافي المرتجعات الجزئية: مبيعات اليوم − مرتجعات اليوم.
+  (SELECT ROUND(COALESCE((SELECT SUM(total) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')),0)-COALESCE((SELECT SUM(r.total) FROM returns r WHERE date(r.created_at)=date('now')),0),2)) total,
   (SELECT ROUND(COALESCE(SUM(paid_cash),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) cash,
   (SELECT ROUND(COALESCE(SUM(paid_card),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) card,
   (SELECT ROUND(COALESCE(SUM(paid_wallet),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) wallet,
   (SELECT ROUND(COALESCE(SUM(paid_credit),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) credit,
   (SELECT ROUND(COALESCE(SUM(paid_insurance),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) insurance,
-  (SELECT COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at)=date('now') AND s.status IN('completed','partial_return')) p,
+  (SELECT ROUND(COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at)=date('now') AND s.status IN('completed','partial_return'))+0,2) p,
   (SELECT COUNT(*) FROM batches WHERE qty_strips>0) batches,
   (SELECT COALESCE(SUM(qty_strips*cost_strip),0) FROM batches WHERE qty_strips>0) stock_value,
   (SELECT COUNT(*) FROM batches WHERE qty_strips>0 AND expiry_date<=date('now','+'||?||' days')) expiry,
@@ -2120,7 +2121,8 @@ async function dashboard(env, branchId = null) {
   (SELECT COUNT(*) FROM chronic_meds WHERE active=1 AND next_refill<=date('now','+7 days')) chronic,
   (SELECT COUNT(*) FROM claims WHERE status='pending') claims`, _ed).catch(() => null);
   if (!r) return { today: { n: 0, total: 0, cash: 0, card: 0, wallet: 0, credit: 0, insurance: 0 }, profit: 0, stock: { batches: 0, value: 0 }, alerts: { expiry: 0, low: 0, chronic: 0, claims: 0 }, week: [] };
-  const week = await all(env, `SELECT date(created_at) d,ROUND(SUM(total),2) total,COUNT(*) n FROM sales WHERE status IN('completed','partial_return') AND created_at>=date('now','-6 days') GROUP BY date(created_at) ORDER BY d`).catch(() => []);
+  // (بند ٥ v1.3.8) كل يوم في السلسلة صافي المرتجعات كمان.
+  const week = await all(env, `SELECT d,ROUND(SUM(t),2) total,SUM(n) n FROM (SELECT date(created_at) d,total t,1 n FROM sales WHERE status IN('completed','partial_return') AND created_at>=date('now','-6 days') UNION ALL SELECT date(created_at) d,-r.total t,0 n FROM returns r WHERE r.created_at>=date('now','-6 days')) GROUP BY date(created_at) ORDER BY d`).catch(() => []);
   // (بند ١١) تعريف الربح الواحد: ربح البيع = (سعر البند بعد خصم السطر − التكلفة)
   // × الكمية الصافية بعد المرتجعات، للفواتير المكتملة/المرتجع الجزئي. نفس
   // التعبير بالحرف مستخدم في تقرير الأرباح وفي تفاصيل الأصناف، فالأرقام بتتطابق.
@@ -2841,7 +2843,10 @@ var index_default = {
     // (v1.3.7) هيدر غايب أو مش رقم = عميل قديم. قبل كده كان بيفوت على طول،
     // فأي عميل من غير الهيدر (1.3.4 وأقدم) كان بيشتغل عادي على سيرفر محدّث.
     const appCodeRaw = String(req.headers.get("x-app-code") || "").trim();
-    const appCode = /^\d+$/.test(appCodeRaw) ? +appCodeRaw : 0;
+    // (بند ٦ v1.3.8) أكواد السحابة بتيجي 1029/2029/4029 — أكبر من الحد الأدنى
+    // فتعدّي وهي أقدم فعليًا. أي كود >= 1000 بيتعامل كعميل قديم.
+    const appCodeNum = /^\d+$/.test(appCodeRaw) ? +appCodeRaw : 0;
+    const appCode = appCodeNum >= 1000 ? 0 : appCodeNum;
     // (v1.3.6) البوابة بقت على كل مسارات الـAPI (قراءة وكتابة) — العميل الأقدم
     // من الحد الأدنى مابيشتغلش خالص. المستثنى: مسارات التحديث نفسها عشان
     // العميل يعرف النسخة المطلوبة ويحمّل الملف.
@@ -4299,6 +4304,21 @@ async function _handlerFetch(req, env) {
           return err("\u0627\u0644\u0639\u0646\u0635\u0631 \u0645\u0634 \u0645\u0648\u062C\u0648\u062F", 404);
         }
         await run(env, `UPDATE ${table} SET ${cfg.fields.map((f) => f + "=?").join(",")} WHERE id=?`, ...vals, id);
+        // (بند ٤ v1.3.8) تعديل المصروف كان بيحدّث الجدول بس ويسيب قيد
+        // 5020 بالمبلغ القديم. بنشيل القيد القديم ونرحّل الجديد بنفس المرجع.
+        if (table === "expenses") {
+          try {
+            const oldE = await one(env, `SELECT id FROM journal_entries WHERE source='expense' AND ref=?`, String(id));
+            if (oldE) {
+              await run(env, `DELETE FROM journal_lines WHERE entry_id=?`, oldE.id);
+              await run(env, `DELETE FROM journal_entries WHERE id=?`, oldE.id);
+            }
+            const exRow = await one(env, `SELECT * FROM expenses WHERE id=?`, id);
+            if (exRow) await journalExpense(env, user, exRow);
+          } catch (e) {
+            await audit(env, user, "journal_failed", "journal_entries", 0, ("expense update " + String(id) + " — " + String(e?.message || e)).slice(0, 300)).catch(() => {});
+          }
+        }
         let newRv = null;
         if (table === "products") {
           await run(env, `UPDATE products SET row_version=COALESCE(row_version,1)+1 WHERE id=?`, id).catch(() => {
@@ -4687,6 +4707,12 @@ async function _handlerFetch(req, env) {
       let total = 0, bonus = 0;
       // حد أقصى للكمية والتكلفة: ٩٩٩,٩٩٩,٩٩٩ علبة كانت بتتقبل وتطلع إجمالي فلكي.
       for (const it of b.items || []) {
+        // (بند ١١ v1.3.8) كان البند اللي جاي بـqty_strips بس بيترفض ٤٠٠
+        // «عدد العلب مطلوبة». بنحوّل الشرائط لعلب بنسبة الصنف.
+        const prdRow = await one(env, `SELECT id,COALESCE(NULLIF(strips_per_box,0),1) spb FROM products WHERE id=?`, Number(it.product_id)).catch(() => null);
+        const spb = prdRow && +prdRow.spb > 0 ? +prdRow.spb : 1;
+        if ((it.qty_boxes === undefined || it.qty_boxes === null || it.qty_boxes === "") && it.qty_strips !== undefined && it.qty_strips !== null && it.qty_strips !== "") it.qty_boxes = Number(it.qty_strips) / spb;
+        if ((it.cost_box === undefined || it.cost_box === null || it.cost_box === "") && it.cost_strip !== undefined && it.cost_strip !== null && it.cost_strip !== "") it.cost_box = Number(it.cost_strip) * spb;
         const qb = numIn(it.qty_boxes, "\u0639\u062F\u062F \u0627\u0644\u0639\u0644\u0628", { min: 1e-4, max: 1e6 }), cb = numIn(it.cost_box, "\u0633\u0639\u0631 \u0627\u0644\u0639\u0644\u0628\u0629", { min: 0, max: 1e7 }), bb = numIn(it.bonus_boxes, "\u0639\u0644\u0628 \u0627\u0644\u0628\u0648\u0646\u0635", { min: 0, max: 1e6, def: 0 });
         const prdPo = await one(env, `SELECT id FROM products WHERE id=?`, Number(it.product_id));
         if (!prdPo) return err("\u0627\u0644\u0635\u0646\u0641 \u0641\u064a \u0637\u0644\u0628 \u0627\u0644\u0634\u0631\u0627 \u0645\u0634 \u0645\u0648\u062c\u0648\u062f", 400);
@@ -4815,7 +4841,7 @@ async function _handlerFetch(req, env) {
       const ret = await one(env, `SELECT COALESCE(SUM(r.total),0) t FROM returns r JOIN sales sa ON sa.id=r.sale_id WHERE sa.shift_id=?`, sh.id);
       const ex = await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(amount),2),0),2) t FROM expenses WHERE shift_id=? AND method='cash'`, sh.id);
       const cp = await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(amount),2),0),2) t FROM customer_payments WHERE method='cash' AND created_at>=?`, sh.opened_at);
-      const expected = sh.opening_cash + s.cash - ret.t - ex.t + cp.t, counted = numIn(b.counted_cash, "\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0645\u0639\u062F\u0648\u062F\u0629", { min: 0, def: 0 });
+      const expected = sh.opening_cash + s.cash - ret.t - ex.t + cp.t, counted = r2c(numIn(b.counted_cash, "\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0645\u0639\u062F\u0648\u062F\u0629", { min: 0, def: 0 }));
       await run(env, `UPDATE shifts SET closed_at=CURRENT_TIMESTAMP,expected_cash=?,counted_cash=?,difference=?,status='closed' WHERE id=?`, expected, counted, counted - expected, sh.id);
       await journalShift(env, user, { id: sh.id, difference: counted - expected, branch_id: sh.branch_id });
       await audit(env, user, "shift_close", "shifts", sh.id, "expected " + expected + " counted " + counted + " diff " + (counted - expected));
@@ -4837,8 +4863,18 @@ async function _handlerFetch(req, env) {
       return json2({
         ok: true,
         branch_id: brId,
-        summary: await one(env, `SELECT COUNT(*) n,ROUND(COALESCE(ROUND(SUM(total),2),0),2) total,ROUND(COALESCE(SUM(subtotal),0),2) subtotal,ROUND(COALESCE(SUM(discount),0),2) discount,ROUND(COALESCE(SUM(tax_amount),0),2) tax,ROUND(COALESCE(SUM(rounding_amount),0),2) rounding,ROUND(COALESCE(SUM(offer_discount),0),2) offers,ROUND(COALESCE(SUM(paid_cash),0),2) cash,ROUND(COALESCE(SUM(paid_card),0),2) card,ROUND(COALESCE(SUM(paid_wallet),0),2) wallet,ROUND(COALESCE(SUM(paid_credit),0),2) credit,ROUND(COALESCE(SUM(paid_insurance),0),2) insurance FROM sales s WHERE s.status IN('completed','partial_return') AND date(s.created_at) BETWEEN ? AND ?${sb}`, from, to, ...sbp),
-        profit: __hideProfit ? null : await one(env, `SELECT COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) p,COALESCE(SUM(si.cost_strip*(si.qty_strips-si.returned_qty)),0) cogs FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb}`, from, to, ...sbp),
+        // (بند ٥ v1.3.8) إجمالي التقرير صافي المرتجعات الجزئية: بنرجّع المرتجعات
+        // في حقل لوحده وبنخصمها من الإجمالي، عشان الرقم يطابق اللوحة والكشف.
+        summary: await (async () => {
+          const sm = await one(env, `SELECT COUNT(*) n,ROUND(COALESCE(ROUND(SUM(total),2),0),2) total,ROUND(COALESCE(SUM(subtotal),0),2) subtotal,ROUND(COALESCE(SUM(discount),0),2) discount,ROUND(COALESCE(SUM(tax_amount),0),2) tax,ROUND(COALESCE(SUM(rounding_amount),0),2) rounding,ROUND(COALESCE(SUM(offer_discount),0),2) offers,ROUND(COALESCE(SUM(paid_cash),0),2) cash,ROUND(COALESCE(SUM(paid_card),0),2) card,ROUND(COALESCE(SUM(paid_wallet),0),2) wallet,ROUND(COALESCE(SUM(paid_credit),0),2) credit,ROUND(COALESCE(SUM(paid_insurance),0),2) insurance FROM sales s WHERE s.status IN('completed','partial_return') AND date(s.created_at) BETWEEN ? AND ?${sb}`, from, to, ...sbp);
+          const rt = await one(env, `SELECT ROUND(COALESCE(SUM(r.total),0),2) t FROM returns r JOIN sales s ON s.id=r.sale_id WHERE date(r.created_at) BETWEEN ? AND ?${sb}`, from, to, ...sbp).catch(() => ({ t: 0 }));
+          if (sm) {
+            sm.returns = r2c(num(rt && rt.t));
+            sm.total = r2c(num(sm.total) - num(rt && rt.t));
+          }
+          return sm;
+        })(),
+        profit: __hideProfit ? null : await one(env, `SELECT ROUND(COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0),2) p,COALESCE(SUM(si.cost_strip*(si.qty_strips-si.returned_qty)),0) cogs FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb}`, from, to, ...sbp),
         profit_note: PROFIT_NOTE,
         profit_basis: "sales_after_line_discounts",
         profit_hidden: __hideProfit,
@@ -6777,7 +6813,7 @@ async function _handlerFetch(req, env) {
       // NULL — فإدخال المستخدمين كان بيفشل والاسترجاع بيسيب النظام بلا
       // مستخدمين (محدش يقدر يدخل). بنحفظ الهاشات الحالية ونرجّعها بالإيميل.
       const keepHashes = await all(env, `SELECT email,password_hash,pin_hash FROM users`).catch(() => []);
-      const order = ["branches", "warehouses", "users", "products", "batches", "customers", "suppliers", "insurance_companies", "sales", "sale_items", "returns", "return_items", "purchase_orders", "po_items", "expenses", "online_orders", "online_order_items", "offers", "coupons", "accounts", "journal_entries", "journal_lines", "payrolls", "attendance", "absences", "salary_items", "controlled_register", "stock_movements", "settings"];
+      const order = ["branches", "warehouses", "users", "products", "batches", "customers", "suppliers", "insurance_companies", "sales", "sale_items", "returns", "return_items", "purchase_orders", "po_items", "expenses", "online_orders", "online_order_items", "offers", "coupons", "accounts", "journal_entries", "journal_lines", "payrolls", "attendance", "absences", "salary_items", "controlled_register", "stock_movements", "settings", "credit_overrides"];
       let restored = 0;
       for (const t of order) {
         // (بند ٧ v1.3.7) الجدول اللي مش في النسخة كان بيتخطّى بالكامل، فالصفوف
