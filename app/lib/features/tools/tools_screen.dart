@@ -149,15 +149,37 @@ class _ToolsScreenState extends State<ToolsScreen> {
     }
   }
 
+  /// (بند ٥ v1.3.7) تنزيل نسخة معينة كان بيعرض سطر فيه الرابط ويختفي —
+  /// المستخدم يشوفه كأنه «مفيش حاجة حصلت». بقى بينزّل الملف نفسه بنفس
+  /// الجلسة، ويعرض مكانه وزرار مشاركة، ولو التنزيل فشل بيقول السبب.
   Future<void> _download(int id) async {
-    final client = widget.api ?? await ApiClient.fromSettings();
-    final url = _repo.downloadUrl(client, id);
-    if (widget.openUrl != null) {
-      await widget.openUrl!(url);
-      return;
+    setState(() => _busy = true);
+    try {
+      final runner = widget.exportFile ??
+          (String path) => ExportService(api: widget.api).download(path);
+      final saved = await runner('/api/backups/$id/download');
+      if (!mounted) return;
+      setState(() {
+        _lastExport = saved.path;
+        _lastExportName = saved.name;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('${tr('تم حفظ النسخة')} — ${saved.name}'),
+        duration: const Duration(seconds: 6),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      final client = widget.api ?? await ApiClient.fromSettings();
+      final url = _repo.downloadUrl(client, id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(trf('تعذر تنزيل النسخة: {error} — الرابط: {url}',
+            {'error': ToolsRepository.errorText(e), 'url': url})),
+        duration: const Duration(seconds: 8),
+      ));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(trf('رابط النسخة: {url}', {'url': url}))));
   }
 
   Future<void> _restore(int id) async {

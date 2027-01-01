@@ -107,12 +107,18 @@ class UpdateService {
 
   /// يقرا هيدرز أي رد: X-App-Latest-Code / X-App-Latest-Name / X-App-Min-Code.
   static void captureHeaders(Map<String, String> headers, {String? os}) {
-    final code = int.tryParse((headers['x-app-latest-code'] ?? '').trim());
-    if (code == null || code <= 0) return;
+    var code = int.tryParse((headers['x-app-latest-code'] ?? '').trim()) ?? 0;
+    final minCode0 = int.tryParse((headers['x-app-min-code'] ?? '').trim()) ?? 0;
+    // (بند ١٢ v1.3.7) النسخة المحلية مابتنشرش `latest_code` (صفر) بس بتعلن
+    // حد أدنى — كان معناها «مفيش إعلان تحديث» رغم إن في حد أدنى مطبّق.
+    if (code <= 0 && minCode0 > 0 && currentCode > 0 && minCode0 > currentCode) {
+      code = minCode0;
+    }
+    if (code <= 0) return;
     // نسختنا هي الأحدث → مفيش شريط، ومفيش حاجة مخزنة تفضل ظاهرة.
     if (!shouldAnnounce(code, currentCode)) return;
     final name = (headers['x-app-latest-name'] ?? '').trim();
-    final minCode = int.tryParse((headers['x-app-min-code'] ?? '').trim()) ?? 0;
+    final minCode = minCode0;
     final info = UpdateInfo(
       version: name.isEmpty ? '$code' : name,
       build: code,
@@ -128,10 +134,12 @@ class UpdateService {
   static void captureBootstrap(Map<String, dynamic> res) {
     final app = res['app'];
     if (app is! Map) return;
-    final code = int.tryParse('${app['latest_code'] ?? ''}') ?? 0;
+    final minCode = int.tryParse('${app['min_code'] ?? ''}') ?? 0;
+    var code = int.tryParse('${app['latest_code'] ?? ''}') ?? 0;
+    // (بند ١٢ v1.3.7) نفس السبب: حد أدنى معلن من غير latest_code.
+    if (code <= 0 && minCode > 0 && currentCode > 0 && minCode > currentCode) code = minCode;
     if (code <= 0) return;
     if (!shouldAnnounce(code, currentCode)) return;
-    final minCode = int.tryParse('${app['min_code'] ?? ''}') ?? 0;
     latest.value = UpdateInfo(
       version: '${app['latest_name'] ?? code}',
       build: code,

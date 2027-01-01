@@ -242,6 +242,31 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     if (normalized.isEmpty) {
       throw ApiException(tr('عنوان السيرفر غير صحيح. اكتبه زي 192.168.1.10:8787'), code: 'bad_server_url');
     }
+    // (بند ٤ v1.3.7) تبديل السيرفر كان بيعلّق بصمت: العنوان بيتحفظ والكاش
+    // القديم بيتشال من غير ما المستخدم يعرف. بقى فيه تأكيد صريح الأول.
+    final current = _settings.serverUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (current.isNotEmpty && current != normalized && mounted) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: Text(tr('تبديل السيرفر')),
+            content: Text(trf(
+              'هتتوصل بسيرفر تاني ({url}). هوية الجهاز والكاش اللي جاي من السيرفر القديم هيتشالوا، والبيانات اللي لسه ما اتزامنتش بتفضل على الجهاز. متأكد؟',
+              {'url': bidiLtr(normalized)},
+            )),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr('إلغاء'))),
+              FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(tr('تبديل'))),
+            ],
+          ),
+        ),
+      );
+      if (go != true) {
+        throw ApiException(tr('التبديل اتلغى — الجهاز لسه على السيرفر الحالي.'), code: 'switch_cancelled');
+      }
+    }
     // **ممنوع نحفظ عنوان مش متأكدين إنه بيرد**: العنوان الغلط المحفوظ كان
     // بيقفل التطبيق على كل فتح لحد ما المستخدم يمسح بياناته (بند ٧).
     // الفحص بمهلة ٥ ثواني صلبة، وبعد النجاح بس بنحفظ.
@@ -325,8 +350,12 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     // licenseJson، فالتشغيل البارد أوفلاين كان بيعتبر الجهاز مش مفعّل ويروح
     // لشاشة الاتصال. بقى أي واحد فيهم كفاية.
     final offlineLicense = await LocalLicenseCache.read();
-    final hasLocalActivation =
-        _settings.licenseJson != null || (offlineLicense?.licensed ?? false);
+    // (بند ١/١١ v1.3.7) أي حالة ترخيص محفوظة (حتى تجربة) = الجهاز اتظبط قبل
+    // كده، فالتشغيل البارد أوفلاين بيفتح وضع أوفلاين مش شاشة الاتصال.
+    final hasLocalActivation = StartupRouter.hasOfflineActivation(
+      hasLicenseJson: _settings.licenseJson != null,
+      hasCachedLicense: offlineLicense != null,
+    );
     // جهاز مش مفعّل ومفيش صيدلية محددة: مفيش أي حاجة نسأل السيرفر عنها —
     // شاشة التفعيل على طول. (كان بيبعت /api/license/status من غير t=slug
     // ومن غير جلسة، فالسيرفر يرد 401 والتطبيق يقع على شاشة خطأ بدل التفعيل.)

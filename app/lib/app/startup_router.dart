@@ -36,6 +36,16 @@ class StartupRouter {
     return hasSession ? StartupScreen.home : StartupScreen.login;
   }
 
+  /// (v1.3.7) هل الجهاز اتظبط واتحقق منه قبل كده؟
+  ///
+  /// النسخة المحلية بتحفظ الترخيص في LocalLicenseCache، والجهاز اللي على
+  /// تجربة `licensed` فيه false — فكان بيتعامل كأنه «مش مفعّل» ويروح شاشة
+  /// الاتصال عند أي تشغيل بارد أوفلاين. أي حالة ترخيص محفوظة كفاية.
+  static bool hasOfflineActivation({
+    required bool hasLicenseJson,
+    required bool hasCachedLicense,
+  }) => hasLicenseJson || hasCachedLicense;
+
   /// لما السيرفر يفشل (401 محتاج رابط الصيدلية، 404، أو أي خطأ): جهاز لسه
   /// متفعلش مالوش شاشة غير التفعيل. شاشة الخطأ للجهاز المفعّل بس.
   static StartupScreen decideOnError({required bool hasLocalActivation}) =>

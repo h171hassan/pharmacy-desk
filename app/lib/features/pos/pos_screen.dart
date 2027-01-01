@@ -1763,6 +1763,10 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
   /// والهيدر وخانة «المدفوع» بيتزحزحوا لفوق ويبانوا مقصوصين. بنرجّع التمرير
   /// لأول الشيت بعد أي تحقق.
   final _sheetScroll = ScrollController();
+
+  /// (بند ٩ v1.3.7) خانة «المدفوع» كانت بتتقص وقيمتها تختفي بعد التحقق من
+  /// الكوبون — بنعمل لها مفتاح عشان نضمن ظهورها كاملة بعده.
+  final _paidFieldKey = GlobalKey();
   int? _customerId;
 
   /// تجاوز حد الائتمان بموافقة مدير — السيرفر هو اللي بيتحقق من الرقم السري،
@@ -2245,9 +2249,16 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
 
   /// بيرجّع التمرير لأول الشيت بعد ما المحتوى يتغيّر (تحقق كوبون/خطأ).
   void _backToTop() {
-    if (!_sheetScroll.hasClients) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_sheetScroll.hasClients) return;
+      if (!mounted) return;
+      // الأول: نضمن إن خانة «المدفوع» وقيمتها ظاهرة كاملة.
+      final ctx = _paidFieldKey.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(ctx,
+            alignment: 0.5, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+        return;
+      }
+      if (!_sheetScroll.hasClients) return;
       _sheetScroll.animateTo(0,
           duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
     });
@@ -2511,7 +2522,8 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
             else ...[
               FieldLabel(tr('المدفوع')),
               TextField(
-                key: const ValueKey('pay-paid'),
+                // (بند ٩ v1.3.7) مفتاح للتمرير ليه بعد التحقق من الكوبون.
+                key: _paidFieldKey,
                 controller: _paid,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],

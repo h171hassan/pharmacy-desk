@@ -91,11 +91,11 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.3.6';
+export const VERSION = '1.3.7';
 
 // كود بناء التطبيق المطلوب (versionCode في app/pubspec.yaml). لازم يفضل متساوي
 // معه — scripts/test-v136.mjs بيتأكد.
-export const MIN_APP_CODE = 29;
+export const MIN_APP_CODE = 30;
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -270,6 +270,9 @@ export async function start(cfg = loadConfig()) {
         headers: {
           cookie: String(req.headers.cookie || ''),
           'x-device-id': String(req.headers['x-device-id'] || ''),
+          // (v1.3.7) النداء الداخلي ده مش عميل — لازم يعدّي بوابة الحد الأدنى
+          // وإلا الدخول ينجح والجلسة تفضل مرفوضة (401 على كل حاجة).
+          'x-app-code': String(MIN_APP_CODE),
         },
       }), env, ctx);
       ok = r.ok;
@@ -295,6 +298,9 @@ export async function start(cfg = loadConfig()) {
         headers: {
           cookie: String(req.headers.cookie || ''),
           'x-device-id': String(req.headers['x-device-id'] || ''),
+          // (v1.3.7) النداء الداخلي ده مش عميل — لازم يعدّي بوابة الحد الأدنى
+          // وإلا الدخول ينجح والجلسة تفضل مرفوضة (401 على كل حاجة).
+          'x-app-code': String(MIN_APP_CODE),
         },
       }), env, ctx);
       if (r.ok) me = await r.json().catch(() => null);
@@ -316,6 +322,9 @@ export async function start(cfg = loadConfig()) {
         headers: {
           cookie: String(req.headers.cookie || ''),
           'x-device-id': String(req.headers['x-device-id'] || ''),
+          // (v1.3.7) النداء الداخلي ده مش عميل — لازم يعدّي بوابة الحد الأدنى
+          // وإلا الدخول ينجح والجلسة تفضل مرفوضة (401 على كل حاجة).
+          'x-app-code': String(MIN_APP_CODE),
         },
       }), env, ctx);
       if (r.ok) me = await r.json().catch(() => null);
@@ -345,6 +354,9 @@ export async function start(cfg = loadConfig()) {
         headers: {
           cookie: String(req.headers.cookie || ''),
           'x-device-id': String(req.headers['x-device-id'] || ''),
+          // (v1.3.7) النداء الداخلي ده مش عميل — لازم يعدّي بوابة الحد الأدنى
+          // وإلا الدخول ينجح والجلسة تفضل مرفوضة (401 على كل حاجة).
+          'x-app-code': String(MIN_APP_CODE),
         },
       }), env, ctx);
       if (r.ok) me = await r.json().catch(() => null);
@@ -404,6 +416,25 @@ export async function start(cfg = loadConfig()) {
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+      // (بند ٣/٨ v1.3.7) المسارات المحلية (سحب/تشخيص/نسخ/أجهزة) كانت بترد على
+      // أي عميل قديم لأنها مش بتعدّي على الوركر. بنفرض نفس بوابة الحد الأدنى
+      // هنا: هيدر غايب أو مش رقم = عميل قديم. المستثنى: التحديث والترخيص
+      // والصيانة/الإعداد (شاشات بتفتح من المتصفح عشان تصلّح جهاز).
+      const localGateExempt = /^\/api\/local\/(update|license|maintenance|setup)/.test(url.pathname);
+      const localGateApplies = /^\/api\/local\//.test(url.pathname) && !localGateExempt;
+      if (localGateApplies) {
+        const rawCode = String(req.headers['x-app-code'] || '').trim();
+        const appCode = /^\d+$/.test(rawCode) ? Number(rawCode) : 0;
+        if (appCode < MIN_APP_CODE) {
+          res.writeHead(426, { 'content-type': 'application/json; charset=utf-8' });
+          return res.end(JSON.stringify({
+            ok: false,
+            code: 'update_required',
+            error: `لازم تحديث التطبيق — النسخة الحالية ${appCode || 'غير معروفة'} والمطلوب ${MIN_APP_CODE}`,
+            min_code: MIN_APP_CODE,
+          }));
+        }
+      }
       if (url.pathname === '/health') {
         // الحد الأدنى: من غير اسم صيدلية ولا أي بيانات. الاكتشاف بيتم بـUDP
         // وبيرد باسم الصيدلية على الشبكة المحلية بس.

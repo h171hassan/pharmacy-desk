@@ -5,9 +5,13 @@ import 'app/app_prefs.dart';
 import 'app/i18n.dart';
 import 'app/root_gate.dart';
 import 'app/theme.dart';
+import 'data/update_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // (بند ٨ v1.3.7) كود بناء التطبيق لازم يكون معروف قبل أي طلب — السيرفر
+  // بقى يرفض أي طلب من غير هيدر x-app-code صحيح.
+  await UpdateService.ensureCurrentCode();
   final prefs = await AppPrefs.load();
   runApp(PharmacyApp(prefs: prefs));
 }

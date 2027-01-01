@@ -92,6 +92,17 @@ class Expense {
   final String note;
   final String createdAt;
 
+  /// نسخة بمبلغ مقرّب (بند ١٠ v1.3.7).
+  Expense copyWith({double? amount}) => Expense(
+        id: id,
+        serverId: serverId,
+        category: category,
+        amount: amount ?? this.amount,
+        method: method,
+        note: note,
+        createdAt: createdAt,
+      );
+
   String get methodLabel {
     switch (method) {
       case 'cash':
@@ -356,6 +367,10 @@ class ShiftRepository {
     if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
     final error = CashMath.validateExpense(expense.amount);
     if (error != null) throw StateError(error);
+    // (بند ١٠ v1.3.7) المبلغ كان بيتخزن زي ما اتكتب (1.005) فيبان 1.00 في
+    // الواجهة لحد ما يجي رد السيرفر المقرّب. بنقربه لقرشين قبل الحفظ.
+    final amount = (expense.amount * 100).roundToDouble() / 100;
+    final rounded = amount == expense.amount ? expense : expense.copyWith(amount: amount);
 
     final now = DateTime.now().toIso8601String();
     // (بند ٤ v1.2.7) معرّف فريد للمصروف: الإعادة (شبكة قطعت) ماينفعش تعمل
@@ -363,7 +378,7 @@ class ShiftRepository {
     final clientUuid = 'exp-${DateTime.now().microsecondsSinceEpoch}';
     return db.transaction((txn) async {
       final id = await txn.insert('expenses', {
-        ...expense.toDb(),
+        ...rounded.toDb(),
         'user_name': userName,
         'created_at': now,
       });
@@ -374,7 +389,7 @@ class ShiftRepository {
         'payload': jsonEncode({
           'client_uuid': clientUuid,
           'category': expense.category,
-          'amount': expense.amount,
+          'amount': rounded.amount,
           'method': expense.method,
           'note': expense.note,
         }),

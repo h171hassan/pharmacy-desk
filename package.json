@@ -1,6 +1,6 @@
 {
   "name": "pharmadesk-server",
-  "version": "1.3.6",
+  "version": "1.3.7",
   "private": true,
   "type": "module",
   "description": "PharmaDesk local server: runs the pharmacy worker bundle on Node with a D1 compatibility layer over SQLite.",

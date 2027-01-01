@@ -391,6 +391,9 @@ class ReturnRepository {
           // السيرفر بيطابق السطر بالصنف جوه نفس الفاتورة بدل ما يرد 400.
           'sale_item_id': serverItemIds[line.productId],
           'product_id': line.productId,
+          // (بند ٢ v1.3.7) المعرّف ده محلي — الـoutbox بيحوّله لمعرّف السيرفر
+          // وقت الإرسال (لو الفاتورة اتزامنت بعد تسجيل المرتجع).
+          'local_product_id': line.productId,
           'qty_strips': line.qtyStrips,
         });
       }

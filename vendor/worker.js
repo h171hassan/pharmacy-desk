@@ -1280,7 +1280,7 @@ var roundTo = /* @__PURE__ */ __name((v, step) => step > 0 ? Math.round(v / step
 async function dailyReportText(env, st) {
   st = st || await getSettings(env);
   const days = [30, 60, 90].includes(+st.expiry_alert_days) ? +st.expiry_alert_days : 90;
-  const rows = await all(env, `SELECT COALESCE(branch_id,1) branch_id,COUNT(*) n,COALESCE(SUM(total),0) total FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now') GROUP BY COALESCE(branch_id,1)`).catch(() => []);
+  const rows = await all(env, `SELECT COALESCE(branch_id,1) branch_id,COUNT(*) n,ROUND(COALESCE(ROUND(SUM(total),2),0),2) total FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now') GROUP BY COALESCE(branch_id,1)`).catch(() => []);
   const counts = await all(env, `SELECT br.id,(SELECT COUNT(*) FROM products p WHERE p.active=1 AND COALESCE(NULLIF(p.min_stock,''),0)>0 AND (COALESCE((SELECT SUM(b.qty_strips) FROM batches b WHERE b.product_id=p.id AND b.branch_id=br.id AND b.expiry_date>=date('now')),0)/MAX(1,COALESCE(NULLIF(p.strips_per_box,0),1)))<=COALESCE(NULLIF(p.min_stock,''),0)) low,(SELECT COUNT(*) FROM batches b WHERE b.branch_id=br.id AND b.qty_strips>0 AND b.expiry_date<=date('now','+'||?||' days')) exp FROM branches br WHERE br.active=1`, days).catch(() => []);
   const branches = await branchScope(env, st);
   const byId = Object.fromEntries(rows.map((r) => [String(r.branch_id), r]));
@@ -2106,12 +2106,12 @@ async function dashboard(env, branchId = null) {
   const _ed = [30, 60, 90].includes(+_st.expiry_alert_days) ? +_st.expiry_alert_days : 90;
   const r = await one(env, `SELECT
   (SELECT COUNT(*) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) n,
-  (SELECT COALESCE(SUM(total),0) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) total,
-  (SELECT COALESCE(SUM(paid_cash),0) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) cash,
-  (SELECT COALESCE(SUM(paid_card),0) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) card,
-  (SELECT COALESCE(SUM(paid_wallet),0) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) wallet,
-  (SELECT COALESCE(SUM(paid_credit),0) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) credit,
-  (SELECT COALESCE(SUM(paid_insurance),0) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) insurance,
+  (SELECT ROUND(COALESCE(ROUND(SUM(total),2),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) total,
+  (SELECT ROUND(COALESCE(SUM(paid_cash),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) cash,
+  (SELECT ROUND(COALESCE(SUM(paid_card),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) card,
+  (SELECT ROUND(COALESCE(SUM(paid_wallet),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) wallet,
+  (SELECT ROUND(COALESCE(SUM(paid_credit),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) credit,
+  (SELECT ROUND(COALESCE(SUM(paid_insurance),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) insurance,
   (SELECT COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at)=date('now') AND s.status IN('completed','partial_return')) p,
   (SELECT COUNT(*) FROM batches WHERE qty_strips>0) batches,
   (SELECT COALESCE(SUM(qty_strips*cost_strip),0) FROM batches WHERE qty_strips>0) stock_value,
@@ -2120,7 +2120,7 @@ async function dashboard(env, branchId = null) {
   (SELECT COUNT(*) FROM chronic_meds WHERE active=1 AND next_refill<=date('now','+7 days')) chronic,
   (SELECT COUNT(*) FROM claims WHERE status='pending') claims`, _ed).catch(() => null);
   if (!r) return { today: { n: 0, total: 0, cash: 0, card: 0, wallet: 0, credit: 0, insurance: 0 }, profit: 0, stock: { batches: 0, value: 0 }, alerts: { expiry: 0, low: 0, chronic: 0, claims: 0 }, week: [] };
-  const week = await all(env, `SELECT date(created_at) d,SUM(total) total,COUNT(*) n FROM sales WHERE status IN('completed','partial_return') AND created_at>=date('now','-6 days') GROUP BY date(created_at) ORDER BY d`).catch(() => []);
+  const week = await all(env, `SELECT date(created_at) d,ROUND(SUM(total),2) total,COUNT(*) n FROM sales WHERE status IN('completed','partial_return') AND created_at>=date('now','-6 days') GROUP BY date(created_at) ORDER BY d`).catch(() => []);
   // (بند ١١) تعريف الربح الواحد: ربح البيع = (سعر البند بعد خصم السطر − التكلفة)
   // × الكمية الصافية بعد المرتجعات، للفواتير المكتملة/المرتجع الجزئي. نفس
   // التعبير بالحرف مستخدم في تقرير الأرباح وفي تفاصيل الأصناف، فالأرقام بتتطابق.
@@ -2838,12 +2838,18 @@ var index_default = {
       } catch (e) {
       }
     }
-    const appCode = +(req.headers.get("x-app-code") || 0);
+    // (v1.3.7) هيدر غايب أو مش رقم = عميل قديم. قبل كده كان بيفوت على طول،
+    // فأي عميل من غير الهيدر (1.3.4 وأقدم) كان بيشتغل عادي على سيرفر محدّث.
+    const appCodeRaw = String(req.headers.get("x-app-code") || "").trim();
+    const appCode = /^\d+$/.test(appCodeRaw) ? +appCodeRaw : 0;
     // (v1.3.6) البوابة بقت على كل مسارات الـAPI (قراءة وكتابة) — العميل الأقدم
     // من الحد الأدنى مابيشتغلش خالص. المستثنى: مسارات التحديث نفسها عشان
     // العميل يعرف النسخة المطلوبة ويحمّل الملف.
-    const appGateExempt = /^\/api\/local\/(update|version)/.test(u0.pathname);
-    if (isApi && meta && appCode && appCode < meta.min_code && !appGateExempt) {
+    // مستثنى: التحديث نفسه + الترخيص + الصيانة/الإعداد (شاشات بتفتح من
+    // المتصفح من غير هيدر تطبيق، ومحتاجة تشتغل عشان تصلّح جهاز).
+    const appGateExempt = /^\/api\/local\/(update|version|license|maintenance|setup)/.test(u0.pathname);
+    const appBlocked = meta && +(meta.min_code || 0) > 0 && !appGateExempt && appCode < +meta.min_code;
+    if (isApi && appBlocked) {
       try {
         console.log("update_required", u0.pathname, appCode, meta.min_code);
       } catch (e) {
@@ -4200,6 +4206,10 @@ async function _handlerFetch(req, env) {
         if (hasNum("qty_strips") && num(b.qty_strips) < 0) return err("\u0627\u0644\u0643\u0645\u064a\u0629 \u0645\u0627 \u062a\u0646\u0641\u0639\u0634 \u062a\u0643\u0648\u0646 \u0633\u0627\u0644\u0628\u0629", 400);
         if (hasNum("cost_strip") && (num(b.cost_strip) < 0 || num(b.cost_strip) > 1e7)) return err("\u0627\u0644\u062a\u0643\u0644\u0641\u0629 \u0631\u0642\u0645 \u063a\u064a\u0631 \u0645\u0646\u0637\u0642\u064a \u2014 \u0631\u0627\u062c\u0639\u0647\u0627", 400);
       }
+      // (بند ١٠ v1.3.7) أي كتابة على expenses (إنشاء أو تعديل) بتتقرب لقرشين.
+      if (table === "expenses" && b.amount !== void 0 && b.amount !== null && b.amount !== "") {
+        b.amount = Math.round((num(b.amount) + Number.EPSILON) * 100) / 100;
+      }
       const vals = cfg.fields.map((f) => (b[f] === "" || b[f] == null) && ["supplier_id", "branch_id"].includes(f) ? f === "branch_id" ? user.branch_id || 1 : null : b[f] ?? "");
       if (req.method === "POST") {
         // حقول إجبارية: صف فاضي مش صنف/مورد/عميل.
@@ -4230,7 +4240,12 @@ async function _handlerFetch(req, env) {
           }
         }
         if (cfg.fields.includes("active") && (b.active === void 0 || b.active === null || String(b.active).trim() === "")) b.active = 1;
-        const vals2 = cfg.fields.map((f) => (b[f] === "" || b[f] == null) && ["supplier_id", "branch_id"].includes(f) ? f === "branch_id" ? user.branch_id || 1 : null : b[f] ?? "");
+        // (بند ١٠ v1.3.7) تعديل مصروف (PUT) كان بيحفظ 1.005 زي ما هو —
+      // بنقرب زي الإنشاء بالظبط.
+      if (table === "expenses" && b.amount !== void 0 && b.amount !== null && b.amount !== "") {
+        b.amount = Math.round((num(b.amount) + Number.EPSILON) * 100) / 100;
+      }
+      const vals2 = cfg.fields.map((f) => (b[f] === "" || b[f] == null) && ["supplier_id", "branch_id"].includes(f) ? f === "branch_id" ? user.branch_id || 1 : null : b[f] ?? "");
         const r = await run(env, `INSERT INTO ${table}(${cfg.fields.join(",")}) VALUES(${cfg.fields.map(() => "?").join(",")})`, ...vals2);
         if (table === "products" && !String(b.barcode || "").trim()) await run(env, `UPDATE products SET barcode=? WHERE id=?`, await genBarcode(env, r.meta.last_row_id), r.meta.last_row_id);
         if (table === "expenses") {
@@ -4796,10 +4811,10 @@ async function _handlerFetch(req, env) {
       user = await offlineCashier(env, user, b);
       const sh = await one(env, `SELECT * FROM shifts WHERE user_id=? AND status='open' ORDER BY id DESC`, user.id);
       if (!sh) return b.client_uuid ? json2({ ok: true, duplicate: true, expected_cash: 0, counted_cash: numIn(b.counted_cash, "\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0645\u0639\u062F\u0648\u062F\u0629", { min: 0, def: 0 }), difference: 0 }) : err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0648\u0631\u062F\u064A\u0629 \u0645\u0641\u062A\u0648\u062D\u0629");
-      const s = await one(env, `SELECT COALESCE(SUM(paid_cash),0) cash FROM sales WHERE shift_id=? AND status IN('completed','partial_return')`, sh.id);
+      const s = await one(env, `SELECT ROUND(COALESCE(SUM(paid_cash),0),2) cash FROM sales WHERE shift_id=? AND status IN('completed','partial_return')`, sh.id);
       const ret = await one(env, `SELECT COALESCE(SUM(r.total),0) t FROM returns r JOIN sales sa ON sa.id=r.sale_id WHERE sa.shift_id=?`, sh.id);
-      const ex = await one(env, `SELECT ROUND(COALESCE(SUM(amount),0),2) t FROM expenses WHERE shift_id=? AND method='cash'`, sh.id);
-      const cp = await one(env, `SELECT COALESCE(SUM(amount),0) t FROM customer_payments WHERE method='cash' AND created_at>=?`, sh.opened_at);
+      const ex = await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(amount),2),0),2) t FROM expenses WHERE shift_id=? AND method='cash'`, sh.id);
+      const cp = await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(amount),2),0),2) t FROM customer_payments WHERE method='cash' AND created_at>=?`, sh.opened_at);
       const expected = sh.opening_cash + s.cash - ret.t - ex.t + cp.t, counted = numIn(b.counted_cash, "\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0645\u0639\u062F\u0648\u062F\u0629", { min: 0, def: 0 });
       await run(env, `UPDATE shifts SET closed_at=CURRENT_TIMESTAMP,expected_cash=?,counted_cash=?,difference=?,status='closed' WHERE id=?`, expected, counted, counted - expected, sh.id);
       await journalShift(env, user, { id: sh.id, difference: counted - expected, branch_id: sh.branch_id });
@@ -4822,7 +4837,7 @@ async function _handlerFetch(req, env) {
       return json2({
         ok: true,
         branch_id: brId,
-        summary: await one(env, `SELECT COUNT(*) n,COALESCE(SUM(total),0) total,COALESCE(SUM(subtotal),0) subtotal,COALESCE(SUM(discount),0) discount,COALESCE(SUM(tax_amount),0) tax,COALESCE(SUM(rounding_amount),0) rounding,COALESCE(SUM(offer_discount),0) offers,COALESCE(SUM(paid_cash),0) cash,COALESCE(SUM(paid_card),0) card,COALESCE(SUM(paid_wallet),0) wallet,COALESCE(SUM(paid_credit),0) credit,COALESCE(SUM(paid_insurance),0) insurance FROM sales s WHERE s.status IN('completed','partial_return') AND date(s.created_at) BETWEEN ? AND ?${sb}`, from, to, ...sbp),
+        summary: await one(env, `SELECT COUNT(*) n,ROUND(COALESCE(ROUND(SUM(total),2),0),2) total,ROUND(COALESCE(SUM(subtotal),0),2) subtotal,ROUND(COALESCE(SUM(discount),0),2) discount,ROUND(COALESCE(SUM(tax_amount),0),2) tax,ROUND(COALESCE(SUM(rounding_amount),0),2) rounding,ROUND(COALESCE(SUM(offer_discount),0),2) offers,ROUND(COALESCE(SUM(paid_cash),0),2) cash,ROUND(COALESCE(SUM(paid_card),0),2) card,ROUND(COALESCE(SUM(paid_wallet),0),2) wallet,ROUND(COALESCE(SUM(paid_credit),0),2) credit,ROUND(COALESCE(SUM(paid_insurance),0),2) insurance FROM sales s WHERE s.status IN('completed','partial_return') AND date(s.created_at) BETWEEN ? AND ?${sb}`, from, to, ...sbp),
         profit: __hideProfit ? null : await one(env, `SELECT COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0) p,COALESCE(SUM(si.cost_strip*(si.qty_strips-si.returned_qty)),0) cogs FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb}`, from, to, ...sbp),
         profit_note: PROFIT_NOTE,
         profit_basis: "sales_after_line_discounts",
@@ -4843,7 +4858,7 @@ async function _handlerFetch(req, env) {
           const rows = await all(env, `SELECT a.code,a.name,ROUND(COALESCE(SUM(l.debit-l.credit),0),2) amount FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id JOIN accounts a ON a.code=l.account_code WHERE a.type='expense' AND e.entry_date BETWEEN ? AND ?${jb} GROUP BY a.code ORDER BY a.code`, from, to, ...jp).catch(() => []);
           return { rows, total: r2c(rows.reduce((x, y) => x + num(y.amount), 0)) };
         })(),
-        expenses: __hideProfit ? null : await one(env, `SELECT COALESCE(SUM(amount),0) t FROM expenses WHERE date(created_at) BETWEEN ? AND ?${eb}`, from, to, ...sbp),
+        expenses: __hideProfit ? null : await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(amount),2),0),2) t FROM expenses WHERE date(created_at) BETWEEN ? AND ?${eb}`, from, to, ...sbp),
         top: (await all(env, `SELECT p.name,SUM(si.qty_strips-si.returned_qty) qty,SUM(COALESCE(NULLIF(si.price_after,0),si.unit_price)*(si.qty_strips-si.returned_qty)) revenue,SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)) profit FROM sale_items si JOIN products p ON p.id=si.product_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY p.id ORDER BY revenue DESC LIMIT 50`, from, to, ...sbp)).map((r) => __hideProfit ? Object.assign({}, r, { profit: null }) : r),
         byBatch: (await all(env, `SELECT p.name,b.batch_no,b.expiry_date,SUM(si.qty_strips-si.returned_qty) qty,SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)) profit FROM sale_items si JOIN products p ON p.id=si.product_id LEFT JOIN batches b ON b.id=si.batch_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY si.batch_id ORDER BY profit DESC LIMIT 50`, from, to, ...sbp)).map((r) => __hideProfit ? Object.assign({}, r, { profit: null }) : r),
         dead: await all(env, `SELECT p.name,COALESCE((SELECT SUM(qty_strips) FROM batches WHERE product_id=p.id${brId ? " AND COALESCE(branch_id,1)=?" : ""}),0) stock,(SELECT MAX(s.created_at) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE si.product_id=p.id${sb}) last_sale FROM products p WHERE p.active=1 AND stock>0 AND (last_sale IS NULL OR last_sale<date('now','-90 days')) ORDER BY stock DESC`, ...sbp, ...sbp),
@@ -5389,10 +5404,10 @@ async function _handlerFetch(req, env) {
     (SELECT COALESCE(SUM(qty_strips*cost_strip),0) FROM batches WHERE branch_id=br.id AND qty_strips>0) stock_value,
     (SELECT COALESCE(SUM(qty_strips),0) FROM batches WHERE branch_id=br.id AND qty_strips>0) stock_qty,
     (SELECT COUNT(*) FROM batches WHERE branch_id=br.id AND qty_strips>0 AND expiry_date<=date('now','+${expDays} days')) expiry_alerts,
-    (SELECT COALESCE(SUM(total),0) FROM sales WHERE branch_id=br.id AND date(created_at)=date('now') AND status IN('completed','partial_return')) sales_today,
-    (SELECT COALESCE(SUM(total),0) FROM sales WHERE branch_id=br.id AND created_at>=date('now','-${days - 1} days') AND status IN('completed','partial_return')) sales_period,
+    (SELECT ROUND(COALESCE(ROUND(SUM(total),2),0),2) FROM sales WHERE branch_id=br.id AND date(created_at)=date('now') AND status IN('completed','partial_return')) sales_today,
+    (SELECT ROUND(COALESCE(ROUND(SUM(total),2),0),2) FROM sales WHERE branch_id=br.id AND created_at>=date('now','-${days - 1} days') AND status IN('completed','partial_return')) sales_period,
     (SELECT COUNT(*) FROM sales WHERE branch_id=br.id AND created_at>=date('now','-${days - 1} days') AND status IN('completed','partial_return')) invoices_period,
-    (SELECT COALESCE(SUM(amount),0) FROM expenses WHERE COALESCE(branch_id,1)=br.id AND created_at>=date('now','-${days - 1} days')) expenses_period,
+    (SELECT ROUND(COALESCE(ROUND(SUM(amount),2),0),2) FROM expenses WHERE COALESCE(branch_id,1)=br.id AND created_at>=date('now','-${days - 1} days')) expenses_period,
     (SELECT COUNT(*) FROM shifts WHERE branch_id=br.id AND status='open') open_shifts,
     (SELECT COUNT(*) FROM online_orders WHERE branch_id=br.id AND status IN('new','confirmed','preparing','out_for_delivery')) open_orders
     FROM branches br LEFT JOIN users u ON u.id=br.manager_id ORDER BY br.id`);
@@ -5858,7 +5873,7 @@ async function _handlerFetch(req, env) {
       return json2({
         ok: true,
         period,
-        employees: await all(env, `SELECT u.id,u.name,u.role,u.job_title,u.salary,u.commission_percent,u.branch_id,br.name branch_name,(SELECT COALESCE(SUM(total),0) FROM sales WHERE cashier_id=u.id AND strftime('%Y-%m',created_at)=? AND status IN('completed','partial_return')) sales_month FROM users u LEFT JOIN branches br ON br.id=u.branch_id WHERE u.active=1 ORDER BY u.id`, period),
+        employees: await all(env, `SELECT u.id,u.name,u.role,u.job_title,u.salary,u.commission_percent,u.branch_id,br.name branch_name,(SELECT ROUND(COALESCE(ROUND(SUM(total),2),0),2) FROM sales WHERE cashier_id=u.id AND strftime('%Y-%m',created_at)=? AND status IN('completed','partial_return')) sales_month FROM users u LEFT JOIN branches br ON br.id=u.branch_id WHERE u.active=1 ORDER BY u.id`, period),
         attendance: await all(env, `SELECT a.*,u.name user_name,br.name branch_name FROM attendance a JOIN users u ON u.id=a.user_id LEFT JOIN branches br ON br.id=a.branch_id ORDER BY a.work_date DESC,a.id DESC LIMIT 200`),
         payrolls: await all(env, `SELECT p.*,u.name user_name FROM payrolls p JOIN users u ON u.id=p.user_id WHERE p.period=? ORDER BY p.id`, period),
         absences: await all(env, `SELECT a.*,u.name user_name FROM absences a JOIN users u ON u.id=a.user_id WHERE substr(a.from_date,1,7)=? OR substr(a.to_date,1,7)=? ORDER BY a.from_date DESC`, period, period).catch(() => [])
@@ -6051,7 +6066,7 @@ async function _handlerFetch(req, env) {
       const emps = await all(env, `SELECT * FROM users WHERE active=1`);
       const stPay = await getSettings(env);
       for (const e of emps) {
-        const sales = await one(env, `SELECT COALESCE(SUM(total),0) t FROM sales WHERE cashier_id=? AND strftime('%Y-%m',created_at)=? AND status IN('completed','partial_return')`, e.id, period);
+        const sales = await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(total),2),0),2) t FROM sales WHERE cashier_id=? AND strftime('%Y-%m',created_at)=? AND status IN('completed','partial_return')`, e.id, period);
         const commission = Math.round(sales.t * num(e.commission_percent)) / 100;
         const abs = await absenceDeductionFor(env, e.id, period, stPay);
         const it = await recalcPayrollItems(env, e.id, period);
@@ -6067,7 +6082,7 @@ async function _handlerFetch(req, env) {
       if (!p) return err("\u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F", 404);
       if (!can(user, "manager") && p.user_id !== user.id) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
       const st = await getSettings(env);
-      const sales = await one(env, `SELECT COALESCE(SUM(total),0) t,COUNT(*) n FROM sales WHERE cashier_id=? AND strftime('%Y-%m',created_at)=? AND status IN('completed','partial_return')`, p.user_id, p.period).catch(() => ({ t: 0, n: 0 }));
+      const sales = await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(total),2),0),2) t,COUNT(*) n FROM sales WHERE cashier_id=? AND strftime('%Y-%m',created_at)=? AND status IN('completed','partial_return')`, p.user_id, p.period).catch(() => ({ t: 0, n: 0 }));
       const absInfo = await absenceDeductionFor(env, p.user_id, p.period, st).catch(() => ({ days: 0, amount: 0, per_day: 0 }));
       const items = await all(env, `SELECT id,kind,label,amount,note,created_at FROM salary_items WHERE user_id=? AND period=? ORDER BY id`, p.user_id, p.period).catch(() => []);
       return json2({ ok: true, slip: { id: p.id, period: p.period, employee: { id: p.user_id, name: p.user_name, job_title: p.job_title || "", email: p.email || "" }, branch: { id: p.branch_id || p.ubranch || null, name: p.branch_name || "" }, base_salary: p.base_salary, commission_percent: num(p.commission_percent), commission: p.commission, bonus: p.bonus, deductions: p.deductions, absence_deduction: num(p.absence_deduction), absence_days: absInfo.days, absence_deduction_per_day: absInfo.per_day, items, net: p.net, status: p.status, paid_at: p.paid_at, created_at: p.created_at, sales_total: sales.t, sales_count: sales.n, pharmacy: { name: st.pharmacy_name || "", phone: st.phone || "", address: st.address || "", logo: st.pharmacy_logo || "" } } });
@@ -6753,12 +6768,22 @@ async function _handlerFetch(req, env) {
       }
       if (data.tenant_id && +data.tenant_id !== +(env.tenant_id || 1)) return err("\u0627\u0644\u0646\u0633\u062E\u0629 \u062A\u062E\u0635 \u0635\u064A\u062F\u0644\u064A\u0629 \u0623\u062E\u0631\u0649", 403);
       await makeBackup(env, user, "manual");
+      // (بند ٧ v1.3.7) الحذف بالترتيب كان بيفشل على جداول ليها مفاتيح أجنبية
+      // (products قبل sale_items) و`catch` كان بيبلع الفشل — فالصفوف الجديدة
+      // تفضل. بنوقف فحص المفاتيح الأجنبية طول الاسترجاع.
+      try { await run(env, 'PRAGMA foreign_keys=OFF'); } catch {}
       const keepSecrets = (await all(env, `SELECT key,value FROM settings`).catch(() => [])).filter((r) => SETTINGS_SECRET.has(r.key) && r.value);
+      // (بند ٧ v1.3.7) النسخة بتشيل password_hash وpin_hash، والجدول بيرفض
+      // NULL — فإدخال المستخدمين كان بيفشل والاسترجاع بيسيب النظام بلا
+      // مستخدمين (محدش يقدر يدخل). بنحفظ الهاشات الحالية ونرجّعها بالإيميل.
+      const keepHashes = await all(env, `SELECT email,password_hash,pin_hash FROM users`).catch(() => []);
       const order = ["branches", "warehouses", "users", "products", "batches", "customers", "suppliers", "insurance_companies", "sales", "sale_items", "returns", "return_items", "purchase_orders", "po_items", "expenses", "online_orders", "online_order_items", "offers", "coupons", "accounts", "journal_entries", "journal_lines", "payrolls", "attendance", "absences", "salary_items", "controlled_register", "stock_movements", "settings"];
       let restored = 0;
       for (const t of order) {
-        const rows = data.tables?.[t];
-        if (!Array.isArray(rows)) continue;
+        // (بند ٧ v1.3.7) الجدول اللي مش في النسخة كان بيتخطّى بالكامل، فالصفوف
+        // اللي اتعملت بعد النسخة بتفضل — الاسترجاع ما كانش بيرجّع للحالة
+        // المطلوبة. النسخة اللي مفيهاش الجدول معناها إنه كان فاضي وقتها.
+        const rows = Array.isArray(data.tables?.[t]) ? data.tables[t] : [];
         try {
           await run(env, `DELETE FROM ${t}`);
         } catch {
@@ -6766,9 +6791,11 @@ async function _handlerFetch(req, env) {
         }
         for (const row of rows) {
           const cols = Object.keys(row).filter((c) => c !== "tenant_id" && c !== "password_hash" && c !== "pin_hash");
+          if (t === "users") { cols.push("password_hash", "pin_hash"); }
           if (!cols.length) continue;
           try {
-            await run(env, `INSERT OR REPLACE INTO ${t}(${cols.join(",")}) VALUES(${cols.map(() => "?").join(",")})`, ...cols.map((c) => row[c]));
+            await run(env, `INSERT OR REPLACE INTO ${t}(${cols.join(",")}) VALUES(${cols.map(() => "?").join(",")})`,
+              ...cols.map((c) => (c === "password_hash" || c === "pin_hash") ? "" : row[c]));
             restored++;
           } catch {
           }
@@ -6776,6 +6803,17 @@ async function _handlerFetch(req, env) {
       }
       for (const r of keepSecrets) await saveSetting(env, r.key, r.value).catch(() => {
       });
+      // الهاشات: نفس الإيميل = نفس الباسورد القديم؛ مستخدم جديد من النسخة
+      // بياخد هاش فاضي ('' مش NULL) ويلزمه المالك يظبطله باسورد.
+      for (const h of keepHashes) {
+        const email = String(h.email || '').trim().toLowerCase();
+        if (!email) continue;
+        await run(env, `UPDATE users SET password_hash=COALESCE(NULLIF(password_hash,''),?), pin_hash=COALESCE(NULLIF(pin_hash,''),?) WHERE lower(email)=?`,
+          String(h.password_hash || ''), String(h.pin_hash || ''), email).catch(() => {});
+      }
+      await run(env, `UPDATE users SET password_hash='' WHERE password_hash IS NULL`).catch(() => {});
+      await run(env, `UPDATE users SET pin_hash='' WHERE pin_hash IS NULL`).catch(() => {});
+      try { await run(env, 'PRAGMA foreign_keys=ON'); } catch {}
       await audit(env, user, "backup_restore", "backup", bk.id, bk.period + " rows=" + restored);
       return json2({ ok: true, restored, note: "\u062A\u0645 \u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639. \u0643\u0644\u0645\u0627\u062A \u0627\u0644\u0645\u0631\u0648\u0631 \u0648\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0644\u0627 \u062A\u064F\u0633\u062A\u0639\u0627\u062F \u0645\u0646 \u0627\u0644\u0646\u0633\u062E\u0629 (\u0645\u062D\u0630\u0648\u0641\u0629 \u0645\u0646\u0647\u0627 \u0623\u0635\u0644\u064B\u0627) \u2014 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u0628\u0643\u0644\u0645\u0627\u062A\u0647\u0627 \u0643\u0645\u0627 \u0647\u064A \u0625\u0646 \u0648\u064F\u062C\u062F\u062A" });
     }

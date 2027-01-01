@@ -264,6 +264,23 @@ class SyncEngine {
         out['sale_id'] = serverSale;
       }
       out.remove('local_sale_id');
+      // (بند ٢ v1.3.7) المرتجع اللي اتسجل قبل مزامنة الفاتورة شايل معرّفات
+      // أصناف **محلية**. لو اتبعتت زي ما هي، السيرفر يرد «الصنف مش في
+      // الفاتورة دي». بنحوّلها لمعرّفات السيرفر هنا.
+      final rawItems = (out['items'] as List?) ?? const [];
+      final translated = <Map<String, dynamic>>[];
+      for (final raw in rawItems) {
+        if (raw is! Map) continue;
+        final item = Map<String, dynamic>.from(raw.cast<String, dynamic>());
+        final localProduct = (item['local_product_id'] ?? item['product_id'] as num?)?.toInt();
+        if (localProduct != null && localProduct > 0) {
+          final serverProduct = await serverProductId(localProduct);
+          if (serverProduct != null) item['product_id'] = serverProduct;
+        }
+        item.remove('local_product_id');
+        translated.add(item);
+      }
+      if (translated.isNotEmpty) out['items'] = translated;
       return out;
     }
 
