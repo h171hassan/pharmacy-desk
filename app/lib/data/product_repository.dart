@@ -444,7 +444,7 @@ class ProductRepository {
   Future<({String barcode, String error})> resolveBarcode(Product local) async {
     final own = local.barcode.trim();
     if (own.isNotEmpty) return (barcode: own, error: '');
-    String? found;
+    var found = '';
     try {
       final db = await _db;
       if (db != null) {
@@ -457,7 +457,7 @@ class ProductRepository {
           limit: 1,
         );
         if (rows.isNotEmpty) found = (rows.first['barcode'] ?? '').toString().trim();
-        if ((found ?? '').isEmpty && local.id != null) {
+        if (found.isEmpty && local.id != null) {
           // نفس الصف ممكن يكون اتحدّث من السحب من غير ما نقراه هنا.
           final again = await db.query('products',
               columns: ['barcode'], where: 'id = ?', whereArgs: [local.id], limit: 1);
@@ -465,7 +465,7 @@ class ProductRepository {
         }
       }
     } catch (_) {}
-    if ((found ?? '').isEmpty) {
+    if (found.isEmpty) {
       final res = await serverBarcode(local);
       found = res.barcode;
       if (found.trim().isEmpty) return (barcode: '', error: res.error);
