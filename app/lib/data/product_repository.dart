@@ -9,6 +9,7 @@ import 'product_models.dart';
 import 'stock_math.dart';
 
 import 'auto_sync.dart';
+import '../app/i18n.dart';
 
 /// صف جاهز للعرض: صنف + رصيده وحالته.
 class ProductRow {
