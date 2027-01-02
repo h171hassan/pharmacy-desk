@@ -174,7 +174,9 @@ class UpdateService {
       final current = (res['current'] ?? '').toString().trim();
       final v = latest.isNotEmpty ? latest : current;
       if (v.isEmpty) return '';
-      return latest.isNotEmpty && current.isNotEmpty && latest != current ? '$latest (السيرفر) — عندك $current' : v;
+      return latest.isNotEmpty && current.isNotEmpty && latest != current
+          ? trf('{latest} (السيرفر) — عندك {current}', {'latest': latest, 'current': current})
+          : v;
     } catch (_) {
       return '';
     }

@@ -56,8 +56,9 @@ void main() {
     expect(find.textContaining('تلقائية · '), findsOneWidget);
     expect(find.textContaining('يدوية · '), findsOneWidget);
     expect(find.text('مفيش نسخ محفوظة'), findsNothing);
-    // نسخ النسخة المحلية ملفات على جهاز السيرفر — مفيش تنزيل من السحابة.
-    expect(find.text('على جهاز السيرفر'), findsNWidgets(2));
+    // (v1.4.1) كل صف محلي بقى ليه تنزيل واسترجاع من نفس الشاشة.
+    expect(find.text('تنزيل'), findsNWidgets(2));
+    expect(find.text('استرجاع'), findsNWidgets(2));
   });
 
   testWidgets('لو القراءة فشلت بيظهر الخطأ وزرار «حاول تاني» مش قايمة فاضية', (tester) async {

@@ -60,7 +60,7 @@ void main() {
   test('الفلتر بيفصل المتوفر عن الناقص', () async {
     final repo = ProductRepository(db: db);
     final a = await repo.saveProduct(Product(name: 'متوفر'));
-    await repo.saveBatch(Batch(productId: a, batchNo: 'B', expiryDate: '2027-01-01', qtyStrips: 5));
+    await repo.saveBatch(Batch(productId: a, batchNo: 'B', expiryDate: '2031-01-01', qtyStrips: 5));
     await repo.saveProduct(Product(name: 'ناقص'));
 
     final available = await repo.list(filter: ProductFilter.available);
@@ -72,7 +72,7 @@ void main() {
   test('البيع بيخصم من التشغيلات بترتيب FEFO ويسجل في outbox', () async {
     final repo = ProductRepository(db: db);
     final id = await repo.saveProduct(Product(name: 'دواء', priceStrip: 10, unitsPerBox: 10));
-    await repo.saveBatch(Batch(productId: id, batchNo: 'OLD', expiryDate: '2027-01-01', qtyStrips: 5));
+    await repo.saveBatch(Batch(productId: id, batchNo: 'OLD', expiryDate: '2027-06-01', qtyStrips: 5));
     await repo.saveBatch(Batch(productId: id, batchNo: 'NEW', expiryDate: '2028-01-01', qtyStrips: 10));
 
     final cart = const Cart().add(CartLine(productId: 1, name: 'دواء', unitPrice: 10, qty: 8));
@@ -103,7 +103,7 @@ void main() {
   test('الفاتورة سطر واحد للصنف الواحد لو اتقسم على تشغيلتين', () async {
     final repo = ProductRepository(db: db);
     final id = await repo.saveProduct(Product(name: 'أموكسيسيل', priceStrip: 78, unitsPerBox: 12));
-    await repo.saveBatch(Batch(productId: id, batchNo: 'A', expiryDate: '2027-01-01', qtyStrips: 8));
+    await repo.saveBatch(Batch(productId: id, batchNo: 'A', expiryDate: '2031-01-01', qtyStrips: 8));
     await repo.saveBatch(Batch(productId: id, batchNo: 'B', expiryDate: '2028-01-01', qtyStrips: 10));
 
     final cart = const Cart().add(CartLine(productId: 1, name: 'أموكسيسيل', unitPrice: 78, qty: 12));
@@ -182,7 +182,7 @@ void main() {
   test('البيع بيفشل بالكامل لو المخزون ناقص', () async {
     final repo = ProductRepository(db: db);
     final id = await repo.saveProduct(Product(name: 'قليل', priceStrip: 10));
-    await repo.saveBatch(Batch(productId: id, batchNo: 'B', expiryDate: '2027-01-01', qtyStrips: 2));
+    await repo.saveBatch(Batch(productId: id, batchNo: 'B', expiryDate: '2031-01-01', qtyStrips: 2));
 
     final cart = const Cart().add(CartLine(productId: 1, name: 'قليل', unitPrice: 10, qty: 5));
     await expectLater(
@@ -197,7 +197,7 @@ void main() {
   test('المرتجع بيرجّع الكمية للتشغيلة ويسجل في الطابور', () async {
     final repo = ProductRepository(db: db);
     final id = await repo.saveProduct(Product(name: 'مرتجع', priceStrip: 10));
-    await repo.saveBatch(Batch(productId: id, batchNo: 'B', expiryDate: '2027-01-01', qtyStrips: 10));
+    await repo.saveBatch(Batch(productId: id, batchNo: 'B', expiryDate: '2031-01-01', qtyStrips: 10));
 
     final cart = const Cart().add(CartLine(productId: 1, name: 'مرتجع', unitPrice: 10, qty: 4));
     final sale = await SaleRepository(db: db).createSale(cart, paymentMethod: 'cash', paid: 40);
@@ -232,7 +232,7 @@ void main() {
   test('المرتجع قبل مزامنة الفاتورة بيتسجل ويستنى المزامنة', () async {
     final repo = ProductRepository(db: db);
     final id = await repo.saveProduct(Product(name: 'x', priceStrip: 10));
-    await repo.saveBatch(Batch(productId: id, batchNo: 'B', expiryDate: '2027-01-01', qtyStrips: 5));
+    await repo.saveBatch(Batch(productId: id, batchNo: 'B', expiryDate: '2031-01-01', qtyStrips: 5));
     final cart = const Cart().add(CartLine(productId: 1, name: 'x', unitPrice: 10, qty: 1));
     final sale = await SaleRepository(db: db).createSale(cart, paymentMethod: 'cash', paid: 10);
 

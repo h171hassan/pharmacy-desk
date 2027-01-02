@@ -232,13 +232,15 @@ class AppSidebar extends StatelessWidget {
                   // (بند ٥ v1.4.1) عنوان السيرفر من جوه التطبيق على ويندوز
                   // وأندرويد — كان في إعدادات التطبيق بس، والدرج مكانش فيه
                   // مسار واضح (و«الانتقال للموقع» مالوش معنى في النسخة المحلية).
-                  _tile(
-                    context,
-                    icon: Icons.dns_rounded,
-                    label: tr('عنوان السيرفر'),
-                    subtitle: settings.serverUrl.isEmpty ? null : settings.serverUrl,
-                    onTap: () => _push(context, const ServerAddressScreen()),
-                  ),
+                  // المالك العام مالوش علاقة بسيرفر صيدلية، فمالوش العنصر ده.
+                  if (!isSuper)
+                    _tile(
+                      context,
+                      icon: Icons.dns_rounded,
+                      label: tr('عنوان السيرفر'),
+                      subtitle: settings.serverUrl.isEmpty ? null : settings.serverUrl,
+                      onTap: () => _push(context, const ServerAddressScreen()),
+                    ),
                   const Divider(height: 18),
                   _sectionTitle(context, tr('الحساب')),
                   // الإعدادات العامة للمدير والمالك بس (بند ٩).

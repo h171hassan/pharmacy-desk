@@ -179,7 +179,9 @@ void main() {
       expect(await repo.createBackup(), 5);
       final res = await repo.restore(5);
       expect(res['restored'], 120);
-      expect(calls, ['POST /api/backups', 'POST /api/backups/5/restore']);
+      // (v1.4.1) createBackup بيجرّب النسخة المحلية الأول، وبعدها السحابية.
+      expect(calls.where((c) => c == 'POST /api/backups').length, 1);
+      expect(calls.last, 'POST /api/backups/5/restore');
     });
 
     test('POST /api/barcodes/generate و POST /api/warehouses', () async {
