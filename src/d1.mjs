@@ -89,4 +89,14 @@ export class D1 {
   close() {
     this.db.close();
   }
+  /// (بند ٦ v1.4.1) إعادة فتح القاعدة على ملف تاني — لازم للاسترجاع من الواجهة:
+  /// بنقفل، بنستبدل الملف بالنسخة، وبعدين بنفتح من جديد على نفس الكائن عشان
+  /// كل المسارات اللي شايلة `env.DB` تفضل شغالة.
+  reopen(file) {
+    try { this.db.close(); } catch {}
+    this.db = new DatabaseSync(file);
+    this.db.exec('PRAGMA journal_mode = WAL');
+    this.db.exec('PRAGMA foreign_keys = ON');
+    this.db.exec('PRAGMA busy_timeout = 5000');
+  }
 }

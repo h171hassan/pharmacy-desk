@@ -2111,11 +2111,18 @@ async function dashboard(env, branchId = null) {
   const r = await one(env, `SELECT
   (SELECT COUNT(*) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) n,
   -- (بند ٥ v1.3.8) الإجمالي صافي المرتجعات الجزئية: مبيعات اليوم − مرتجعات اليوم.
-  (SELECT ROUND(COALESCE((SELECT SUM(total) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')),0)-COALESCE((SELECT SUM(r.total) FROM returns r WHERE date(r.created_at)=date('now')),0),2)) total,
-  (SELECT ROUND(COALESCE(SUM(paid_cash),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) cash,
-  (SELECT ROUND(COALESCE(SUM(paid_card),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) card,
-  (SELECT ROUND(COALESCE(SUM(paid_wallet),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) wallet,
-  (SELECT ROUND(COALESCE(SUM(paid_credit),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) credit,
+  -- (بند ١ v1.4.1) المرتجع الكامل بيحوّل حالة الفاتورة لـ'returned' فبتخرج من
+  -- مجموع المبيعات أصلاً؛ خصم مرتجعه تاني كان بيخصمه مرتين (34.80 → 22.80).
+  -- بنخصم مرتجعات الفواتير اللي لسه محسوبة (partial_return) بس.
+  (SELECT ROUND(COALESCE((SELECT SUM(total) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')),0)-COALESCE((SELECT SUM(r.total) FROM returns r JOIN sales s2 ON s2.id=r.sale_id WHERE date(r.created_at)=date('now') AND s2.status='partial_return'),0),2)) total,
+  -- (بند ٣ v1.4.1) التحصيل صافي مرتجعات نفس الوسيلة (الفاتورة المرتجعة بالكامل خارجة أصلاً).
+  (SELECT ROUND(COALESCE((SELECT SUM(paid_cash) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')),0)-COALESCE((SELECT SUM(r.total) FROM returns r JOIN sales s2 ON s2.id=r.sale_id WHERE date(r.created_at)=date('now') AND s2.status='partial_return' AND COALESCE(NULLIF(r.refund_method,''),'cash')='cash'),0),2)) cash,
+  -- (بند ٣ v1.4.1) التحصيل صافي مرتجعات نفس الوسيلة (الفاتورة المرتجعة بالكامل خارجة أصلاً).
+  (SELECT ROUND(COALESCE((SELECT SUM(paid_card) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')),0)-COALESCE((SELECT SUM(r.total) FROM returns r JOIN sales s2 ON s2.id=r.sale_id WHERE date(r.created_at)=date('now') AND s2.status='partial_return' AND COALESCE(NULLIF(r.refund_method,''),'cash')='card'),0),2)) card,
+  -- (بند ٣ v1.4.1) التحصيل صافي مرتجعات نفس الوسيلة (الفاتورة المرتجعة بالكامل خارجة أصلاً).
+  (SELECT ROUND(COALESCE((SELECT SUM(paid_wallet) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')),0)-COALESCE((SELECT SUM(r.total) FROM returns r JOIN sales s2 ON s2.id=r.sale_id WHERE date(r.created_at)=date('now') AND s2.status='partial_return' AND COALESCE(NULLIF(r.refund_method,''),'cash')='wallet'),0),2)) wallet,
+  -- (بند ٣ v1.4.1) التحصيل صافي مرتجعات نفس الوسيلة (الفاتورة المرتجعة بالكامل خارجة أصلاً).
+  (SELECT ROUND(COALESCE((SELECT SUM(paid_credit) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')),0)-COALESCE((SELECT SUM(r.total) FROM returns r JOIN sales s2 ON s2.id=r.sale_id WHERE date(r.created_at)=date('now') AND s2.status='partial_return' AND COALESCE(NULLIF(r.refund_method,''),'cash')='credit'),0),2)) credit,
   (SELECT ROUND(COALESCE(SUM(paid_insurance),0),2) FROM sales WHERE status IN('completed','partial_return') AND date(created_at)=date('now')) insurance,
   (SELECT ROUND(COALESCE(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),0),2) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at)=date('now') AND s.status IN('completed','partial_return')) p,
   (SELECT COUNT(*) FROM batches WHERE qty_strips>0) batches,
@@ -2136,11 +2143,23 @@ async function dashboard(env, branchId = null) {
     return { today: { n: 0, total: 0, cash: 0, card: 0, wallet: 0, credit: 0, insurance: 0 }, profit: 0, stock: { batches: 0, value: 0 }, alerts: { expiry: 0, low: 0, chronic: 0, claims: 0 }, week: [], degraded: true, error: String(dashErr && dashErr.message || 'dashboard_query_failed') };
   }
   // (بند ٥ v1.3.8) كل يوم في السلسلة صافي المرتجعات كمان.
-  const week = await all(env, `SELECT d,ROUND(SUM(t),2) total,SUM(n) n FROM (SELECT date(created_at) d,total t,1 n FROM sales WHERE status IN('completed','partial_return') AND created_at>=date('now','-6 days') UNION ALL SELECT date(created_at) d,-r.total t,0 n FROM returns r WHERE r.created_at>=date('now','-6 days')) GROUP BY date(created_at) ORDER BY d`).catch(() => []);
+  // (بند ٢ v1.4.1) السلسلة كانت بترجع فاضية دايمًا: الاستعلام كان بيعمل
+  // GROUP BY date(created_at) والعمود ده مش موجود في الـsubquery (الاسم `d`)،
+  // فـSQLite كان بيرمي خطأ والـcatch بيحوّله لـ[] من غير لوج ولا degraded.
+  // (بند ١ v1.4.1) والمرتجعات بتتخصم للفواتير اللي لسه محسوبة بس.
+  let weekErr = null;
+  const week = await all(env, `SELECT d,ROUND(SUM(t),2) total,SUM(n) n FROM (SELECT date(created_at) d,total t,1 n FROM sales WHERE status IN('completed','partial_return') AND created_at>=date('now','-6 days') UNION ALL SELECT date(r.created_at) d,-r.total t,0 n FROM returns r JOIN sales s2 ON s2.id=r.sale_id WHERE r.created_at>=date('now','-6 days') AND s2.status='partial_return') GROUP BY d ORDER BY d`).catch((e) => { weekErr = e; return []; });
   // (بند ١١) تعريف الربح الواحد: ربح البيع = (سعر البند بعد خصم السطر − التكلفة)
   // × الكمية الصافية بعد المرتجعات، للفواتير المكتملة/المرتجع الجزئي. نفس
   // التعبير بالحرف مستخدم في تقرير الأرباح وفي تفاصيل الأصناف، فالأرقام بتتطابق.
   const out = { today: { n: r.n, total: r.total, cash: r.cash, card: r.card, wallet: r.wallet, credit: r.credit, insurance: r.insurance }, profit: r.p, profit_basis: "sales_after_line_discounts", profit_note: PROFIT_NOTE, stock: { batches: r.batches, value: r.stock_value }, alerts: { expiry: r.expiry, low: r.low, chronic: r.chronic, claims: r.claims }, week };
+  // (بند ٢ v1.4.1) خطأ الأسبوع يظهر زي خطأ اللوحة: degraded + لوج + سبب.
+  if (weekErr) {
+    out.degraded = true;
+    out.week_error = String(weekErr && weekErr.message || 'week_query_failed');
+    try { console.error('dashboard week query failed: ' + out.week_error); } catch (e) {}
+    await audit(env, { id: 0, role: 'system', name: 'dashboard' }, 'dashboard_week_failed', 'sales', 0, out.week_error).catch(() => {});
+  }
   await cachePut(env, key, out, 45);
   return out;
 }
@@ -2862,7 +2881,12 @@ var index_default = {
     const appCodeNum = /^\d+$/.test(appCodeRaw) ? +appCodeRaw : 0;
     // (بند ١ v1.3.9) 1031/2031/4031 = كود 31 لمعماريات مختلفة (Flutter
     // بيضرب versionCode في رقم الـABI). بناخد الباقي على 1000.
-    const appCode = appCodeNum >= 1000 ? appCodeNum % 1000 : appCodeNum;
+    // (بند ١٠ v1.4.1) البوابة كانت بتاخد أي رقم >= 1000 باقيه على 1000، فـ9999
+    // (999) و10033 (33) كانوا بيعدّوا. أكواد الـABI الحقيقية بس هي 1x/2x/4x/8x
+    // (1033/2033/4033/8033). أي رقم كبير تاني = كود غير صالح → مرفوض.
+    const ABI_MULT = [1, 2, 4, 8];
+    const isAbiCode = appCodeNum >= 1000 && ABI_MULT.includes(Math.floor(appCodeNum / 1000)) && appCodeNum % 1000 > 0;
+    const appCode = appCodeNum >= 1000 ? (isAbiCode ? appCodeNum % 1000 : 0) : appCodeNum;
     // (v1.3.6) البوابة بقت على كل مسارات الـAPI (قراءة وكتابة) — العميل الأقدم
     // من الحد الأدنى مابيشتغلش خالص. المستثنى: مسارات التحديث نفسها عشان
     // العميل يعرف النسخة المطلوبة ويحمّل الملف.
@@ -4877,7 +4901,8 @@ async function _handlerFetch(req, env) {
       const ex = await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(amount),2),0),2) t FROM expenses WHERE shift_id=? AND method='cash'`, sh.id);
       const cp = await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(amount),2),0),2) t FROM customer_payments WHERE method='cash' AND created_at>=?`, sh.opened_at);
       const expected = sh.opening_cash + s.cash - ret.t - ex.t + cp.t, counted = r2c(numIn(b.counted_cash, "\u0627\u0644\u0646\u0642\u062F\u064A\u0629 \u0627\u0644\u0645\u0639\u062F\u0648\u062F\u0629", { min: 0, def: 0 }));
-      await run(env, `UPDATE shifts SET closed_at=CURRENT_TIMESTAMP,expected_cash=?,counted_cash=?,difference=?,status='closed' WHERE id=?`, expected, counted, counted - expected, sh.id);
+      // (بند ٩ v1.4.1) الفرق بيتخزن مقرّب لقرشين — كان بيتخزن 22.69999999999999.
+      await run(env, `UPDATE shifts SET closed_at=CURRENT_TIMESTAMP,expected_cash=?,counted_cash=?,difference=?,status='closed' WHERE id=?`, r2c(expected), r2c(counted), r2c(counted - expected), sh.id);
       await journalShift(env, user, { id: sh.id, difference: r2c(counted - expected), branch_id: sh.branch_id });
       await audit(env, user, "shift_close", "shifts", sh.id, "expected " + expected + " counted " + counted + " diff " + (counted - expected));
       return json2({ ok: true, expected_cash: r2c(expected), counted_cash: r2c(counted), difference: r2c(counted - expected), cash_sales: r2c(s.cash), returns: r2c(ret.t), expenses: r2c(ex.t) });
@@ -4902,7 +4927,18 @@ async function _handlerFetch(req, env) {
         // في حقل لوحده وبنخصمها من الإجمالي، عشان الرقم يطابق اللوحة والكشف.
         summary: await (async () => {
           const sm = await one(env, `SELECT COUNT(*) n,ROUND(COALESCE(ROUND(SUM(total),2),0),2) total,ROUND(COALESCE(SUM(subtotal),0),2) subtotal,ROUND(COALESCE(SUM(discount),0),2) discount,ROUND(COALESCE(SUM(tax_amount),0),2) tax,ROUND(COALESCE(SUM(rounding_amount),0),2) rounding,ROUND(COALESCE(SUM(offer_discount),0),2) offers,ROUND(COALESCE(SUM(paid_cash),0),2) cash,ROUND(COALESCE(SUM(paid_card),0),2) card,ROUND(COALESCE(SUM(paid_wallet),0),2) wallet,ROUND(COALESCE(SUM(paid_credit),0),2) credit,ROUND(COALESCE(SUM(paid_insurance),0),2) insurance FROM sales s WHERE s.status IN('completed','partial_return') AND date(s.created_at) BETWEEN ? AND ?${sb}`, from, to, ...sbp);
-          const rt = await one(env, `SELECT ROUND(COALESCE(SUM(r.total),0),2) t FROM returns r JOIN sales s ON s.id=r.sale_id WHERE date(r.created_at) BETWEEN ? AND ?${sb}`, from, to, ...sbp).catch(() => ({ t: 0 }));
+          // (بند ٣ v1.4.1) التحصيل بكل وسيلة صافي مرتجعات نفس الوسيلة، عشان
+          // مجموع الوسائل يساوي إجمالي المبيعات الصافي.
+          const refundsByMethod = await all(env, `SELECT COALESCE(NULLIF(r.refund_method,''),'cash') m,ROUND(COALESCE(SUM(r.total),0),2) t FROM returns r JOIN sales s ON s.id=r.sale_id WHERE date(r.created_at) BETWEEN ? AND ? AND s.status='partial_return'${sb} GROUP BY m`, from, to, ...sbp).catch(() => []);
+          const _ref = Object.fromEntries((refundsByMethod || []).map((x) => [String(x.m), num(x.t)]));
+          if (sm) {
+            for (const m of ['cash', 'card', 'wallet', 'credit']) {
+              if (sm[m] !== undefined) sm[m] = r2c(num(sm[m]) - (_ref[m] || 0));
+            }
+          }
+          // (بند ١ v1.4.1) نفس قاعدة اللوحة: المرتجع الكامل خرج من مجموع
+          // المبيعات أصلاً (status='returned')، فبنخصم مرتجعات partial_return بس.
+          const rt = await one(env, `SELECT ROUND(COALESCE(SUM(r.total),0),2) t FROM returns r JOIN sales s ON s.id=r.sale_id WHERE date(r.created_at) BETWEEN ? AND ? AND s.status='partial_return'${sb}`, from, to, ...sbp).catch(() => ({ t: 0 }));
           if (sm) {
             sm.returns = r2c(num(rt && rt.t));
             sm.total = r2c(num(sm.total) - num(rt && rt.t));
@@ -4932,7 +4968,7 @@ async function _handlerFetch(req, env) {
         expenses: __hideProfit ? null : await one(env, `SELECT ROUND(COALESCE(ROUND(SUM(amount),2),0),2) t FROM expenses WHERE date(created_at) BETWEEN ? AND ?${eb}`, from, to, ...sbp),
         // (بند ٨ v1.4.0) كسور عشرية طويلة في تقرير الأصناف — بنقرّب كل رقم.
         top: (await all(env, `SELECT p.name,ROUND(SUM(si.qty_strips-si.returned_qty),2) qty,ROUND(SUM(COALESCE(NULLIF(si.price_after,0),si.unit_price)*(si.qty_strips-si.returned_qty)),2) revenue,ROUND(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),2) profit FROM sale_items si JOIN products p ON p.id=si.product_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY p.id ORDER BY revenue DESC LIMIT 50`, from, to, ...sbp)).map((r) => __hideProfit ? Object.assign({}, r, { profit: null }) : r),
-        byBatch: (await all(env, `SELECT p.name,b.batch_no,b.expiry_date,SUM(si.qty_strips-si.returned_qty) qty,SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)) profit FROM sale_items si JOIN products p ON p.id=si.product_id LEFT JOIN batches b ON b.id=si.batch_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY si.batch_id ORDER BY profit DESC LIMIT 50`, from, to, ...sbp)).map((r) => __hideProfit ? Object.assign({}, r, { profit: null }) : r),
+        byBatch: (await all(env, `SELECT p.name,b.batch_no,b.expiry_date,ROUND(SUM(si.qty_strips-si.returned_qty),2) qty,ROUND(SUM((COALESCE(NULLIF(si.price_after,0),si.unit_price)-si.cost_strip)*(si.qty_strips-si.returned_qty)),2) profit FROM sale_items si JOIN products p ON p.id=si.product_id LEFT JOIN batches b ON b.id=si.batch_id JOIN sales s ON s.id=si.sale_id WHERE date(s.created_at) BETWEEN ? AND ? AND s.status IN('completed','partial_return')${sb} GROUP BY si.batch_id ORDER BY profit DESC LIMIT 50`, from, to, ...sbp)).map((r) => __hideProfit ? Object.assign({}, r, { profit: null }) : r),
         dead: await all(env, `SELECT p.name,COALESCE((SELECT SUM(qty_strips) FROM batches WHERE product_id=p.id${brId ? " AND COALESCE(branch_id,1)=?" : ""}),0) stock,(SELECT MAX(s.created_at) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE si.product_id=p.id${sb}) last_sale FROM products p WHERE p.active=1 AND stock>0 AND (last_sale IS NULL OR last_sale<date('now','-90 days')) ORDER BY stock DESC`, ...sbp, ...sbp),
         expiry: await all(env, `SELECT b.*,p.name product_name FROM batches b JOIN products p ON p.id=b.product_id WHERE b.qty_strips>0${bb} ORDER BY b.expiry_date LIMIT 100`, ...sbp),
         movements: await all(env, `SELECT m.*,p.name product_name FROM stock_movements m JOIN products p ON p.id=m.product_id WHERE 1=1${mb} ORDER BY m.id DESC LIMIT 100`, ...sbp)
@@ -5571,7 +5607,8 @@ async function _handlerFetch(req, env) {
     if (path === "/api/accounts" || path === "/api/accounting/accounts") {
       if (!can(user, "manager")) return err("\u0644\u0627 \u062A\u0648\u062C\u062F \u0635\u0644\u0627\u062D\u064A\u0629", 403);
       if (req.method === "GET") {
-        const rows = await all(env, `SELECT a.*,COALESCE(SUM(l.debit),0) debit,COALESCE(SUM(l.credit),0) credit,COALESCE(SUM(l.debit-l.credit),0) balance_raw,CASE WHEN a.type IN('asset','expense') THEN COALESCE(SUM(l.debit-l.credit),0) ELSE COALESCE(SUM(l.credit-l.debit),0) END balance FROM accounts a LEFT JOIN journal_lines l ON l.account_code=a.code GROUP BY a.code ORDER BY a.code`);
+        // (بند ٩ v1.4.1) تقريب قرشين: كان بيرجع 122.71000000000001.
+        const rows = await all(env, `SELECT a.*,ROUND(COALESCE(SUM(l.debit),0),2) debit,ROUND(COALESCE(SUM(l.credit),0),2) credit,ROUND(COALESCE(SUM(l.debit-l.credit),0),2) balance_raw,ROUND(CASE WHEN a.type IN('asset','expense') THEN COALESCE(SUM(l.debit-l.credit),0) ELSE COALESCE(SUM(l.credit-l.debit),0) END,2) balance FROM accounts a LEFT JOIN journal_lines l ON l.account_code=a.code GROUP BY a.code ORDER BY a.code`);
         return json2({ ok: true, rows, accounts: rows });
       }
       if (req.method === "POST") {
@@ -6887,6 +6924,15 @@ async function _handlerFetch(req, env) {
       await run(env, `UPDATE users SET password_hash='' WHERE password_hash IS NULL`).catch(() => {});
       await run(env, `UPDATE users SET pin_hash='' WHERE pin_hash IS NULL`).catch(() => {});
       try { await run(env, 'PRAGMA foreign_keys=ON'); } catch {}
+      // (بند ١٠ v1.4.1) بعد الاسترجاع: صفوف sync_changes اللي بعد النسخة كانت
+      // بتفضل، فالأجهزة بتسحب تغييرات مش موجودة. بنمسحها ونرفع الـepoch عشان
+      // كل الأجهزة تعمل سحب كامل مرة واحدة بدل تفاضلي مبني على تغييرات قديمة.
+      try {
+        await run(env, `DELETE FROM sync_changes`);
+        await run(env, `INSERT OR REPLACE INTO sync_meta(key,value) VALUES('epoch',?)`, new Date().toISOString());
+      } catch (e) {
+        console.error('restore sync reset failed: ' + String(e && e.message || e));
+      }
       await audit(env, user, "backup_restore", "backup", bk.id, bk.period + " rows=" + restored);
       return json2({ ok: true, restored, note: "\u062A\u0645 \u0627\u0644\u0627\u0633\u062A\u0631\u062C\u0627\u0639. \u0643\u0644\u0645\u0627\u062A \u0627\u0644\u0645\u0631\u0648\u0631 \u0648\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0633\u0631\u064A \u0644\u0627 \u062A\u064F\u0633\u062A\u0639\u0627\u062F \u0645\u0646 \u0627\u0644\u0646\u0633\u062E\u0629 (\u0645\u062D\u0630\u0648\u0641\u0629 \u0645\u0646\u0647\u0627 \u0623\u0635\u0644\u064B\u0627) \u2014 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u0628\u0643\u0644\u0645\u0627\u062A\u0647\u0627 \u0643\u0645\u0627 \u0647\u064A \u0625\u0646 \u0648\u064F\u062C\u062F\u062A" });
     }
@@ -6900,7 +6946,9 @@ async function _handlerFetch(req, env) {
     if (path === "/api/export/backup.json") {
       // (بند ٣ v1.3.4) نسخة JSON الكاملة للمالك والمدير.
       if (!["owner", "manager"].includes(user.role)) return err("\u0627\u0644\u0646\u0633\u062e \u0627\u0644\u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0644\u0644\u0645\u0627\u0644\u0643 \u0648\u0627\u0644\u0645\u062f\u064a\u0631 \u0641\u0642\u0637", 403);
-      const tables = ["branches", "users", "products", "batches", "customers", "suppliers", "insurance_companies", "sales", "sale_items", "purchase_orders", "po_items", "expenses", "online_orders", "offers", "coupons", "accounts", "journal_entries", "journal_lines", "payrolls", "attendance", "audit_log", "settings"];
+      // (بند ١٠ v1.4.1) كان ٢٢ جدول مقابل ٤٨ في تنزيل النسخة — بقى نفس المجموعة
+      // بالحرف عشان التصدير والنسخة ما يختلفوش.
+      const tables = Array.from(new Set([...BACKUP_TABLES, "settings"]));
       const out = { exported_at: (/* @__PURE__ */ new Date()).toISOString(), tables: {} };
       for (const t of tables) {
         try {

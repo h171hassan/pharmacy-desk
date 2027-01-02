@@ -38,11 +38,15 @@ export function makeBackup({ db, filesDb, dataDir, cfg = {}, targets = [], keep 
   // (الأحدث الأول) ما بيتغيرش.
   const suffix = kind === 'manual' ? '_manual' : '';
   const file = join(dir, `${PREFIX}${stamp(at)}${suffix}.db`);
+  try { rmSync(file, { force: true }); } catch {}
   const main = copyDatabase(db, file);
   // مرفقات وملفات الفواتير في قاعدة تانية — من غيرها النسخة ناقصة.
   let files = null;
   if (filesDb) {
-    const filesFile = join(dir, `${PREFIX}${stamp(at)}.files.db`);
+    // (بند ٦ v1.4.1) VACUUM INTO بيرفض لو الملف موجود: نسختين في نفس الثانية
+    // (تلقائية + يدوية) كانوا بيخلّوا نسخة المرفقات تفشل وترجّع 500.
+    const filesFile = join(dir, `${PREFIX}${stamp(at)}${suffix}.files.db`);
+    try { rmSync(filesFile, { force: true }); } catch {}
     try {
       files = copyDatabase(filesDb, filesFile);
     } catch (e) {

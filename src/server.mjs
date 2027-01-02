@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs';
 import { loadConfig, makeEnv } from './env.mjs';
 import { LicenseStore, deviceFingerprint, deviceCodeFromFingerprint } from './license.mjs';
 import { setupState, runSetup } from './setup.mjs';
-import { makeBackup, listBackups } from './backup.mjs';
+import { makeBackup, listBackups, restoreBackup } from './backup.mjs';
 import { startDiscovery, DISCOVERY_PORT } from './discovery.mjs';
 import { latestUpdate, listUpdates, localVersionInfo, updatesDir } from './updates.mjs';
 import { acquireLock } from './lock.mjs';
@@ -433,13 +433,34 @@ export async function start(cfg = loadConfig()) {
         // (1031/2031/4031 لكود 31) لأن Flutter بيحسب versionCode لكل ABI.
         // فبناخد باقي القسمة على 1000 بدل ما نرفضه كأنه عميل قديم.
         // 1029/2029/4029 → 29 = أقدم من الحد الأدنى، فتفضل مرفوضة.
-        const appCode = codeNum >= 1000 ? codeNum % 1000 : codeNum;
+        // (بند ١٠ v1.4.1) نفس تشديد الوركر: أكواد الـABI الحقيقية 1x/2x/4x/8x بس؛
+        // أي رقم كبير تاني (9999/10033) كود غير صالح ومرفوض.
+        const ABI_MULT = [1, 2, 4, 8];
+        const isAbiCode = codeNum >= 1000 && ABI_MULT.includes(Math.floor(codeNum / 1000)) && codeNum % 1000 > 0;
+        const appCode = codeNum >= 1000 ? (isAbiCode ? codeNum % 1000 : 0) : codeNum;
         if (appCode < MIN_APP_CODE) {
-          res.writeHead(426, { 'content-type': 'application/json; charset=utf-8' });
+          // (بند ١٠ v1.4.1) الرد 426 كان من غير latest_code/اسم ولا هيدر حد أدنى،
+          // فالتطبيق مايعرفش هو محتاج يحدّث لإيه. بقى زي رد الوركر بالحرف.
+          let latestVersion = VERSION;
+          let latestName = VERSION;
+          try {
+            const info = await localVersionInfo({ dataDir: cfg.dataDir, cfg, current: VERSION, settingsVersionDb: 0 });
+            latestVersion = String(info.latest_version || VERSION);
+            latestName = latestVersion;
+          } catch {}
+          res.writeHead(426, {
+            'content-type': 'application/json; charset=utf-8',
+            'x-app-min-code': String(MIN_APP_CODE),
+            'x-app-latest-code': String(MIN_APP_CODE),
+            'x-app-latest-name': latestName,
+          });
           return res.end(JSON.stringify({
             ok: false,
             code: 'update_required',
             error: `لازم تحديث التطبيق — النسخة الحالية ${appCode || 'غير معروفة'} والمطلوب ${MIN_APP_CODE}`,
+            latest_code: MIN_APP_CODE,
+            latest_name: latestName,
+            latest_version: latestVersion,
             min_code: MIN_APP_CODE,
           }));
         }
@@ -621,6 +642,60 @@ export async function start(cfg = loadConfig()) {
           count: list.length,
           failed: lastBackup ? lastBackup.ok === false : false,
         });
+      }
+      // (بند ٦ v1.4.1) تنزيل نسخة معيّنة من الواجهة (المالك والمدير).
+      const lbDl = url.pathname.match(/^\/api\/local\/backups\/([^/]+)\/download$/);
+      if (lbDl && req.method === 'GET') {
+        if (!(await requireManager(req, res))) return;
+        const name = decodeURIComponent(lbDl[1]);
+        const entry = listBackups({ dataDir: cfg.dataDir, cfg }).find((b) => b.name === name);
+        if (!entry || !existsSync(entry.file)) return json({ ok: false, error: 'النسخة مش موجودة' }, 404);
+        res.writeHead(200, {
+          'content-type': 'application/octet-stream',
+          'content-disposition': `attachment; filename="${entry.name}"`,
+          'content-length': String(statSync(entry.file).size),
+        });
+        return createReadStream(entry.file).pipe(res);
+      }
+      // (بند ٦ v1.4.1) استرجاع نسخة من الواجهة: نسخة أمان الأول، بعدين استبدال
+      // الملف وإعادة فتح القاعدة — من غير ما السيرفر يقف.
+      const lbRs = url.pathname.match(/^\/api\/local\/backups\/([^/]+)\/restore$/);
+      if (lbRs && req.method === 'POST') {
+        if (!(await requireManager(req, res))) return;
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        let body = {};
+        try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch {}
+        if (String(body.confirm || '').toUpperCase() !== 'RESTORE') {
+          return json({ ok: false, error: 'اكتب RESTORE للتأكيد — الاسترجاع يستبدل بيانات الصيدلية الحالية' }, 400);
+        }
+        const name = decodeURIComponent(lbRs[1]);
+        const entry = listBackups({ dataDir: cfg.dataDir, cfg }).find((b) => b.name === name);
+        if (!entry || !existsSync(entry.file)) return json({ ok: false, error: 'النسخة مش موجودة' }, 404);
+        // نسخة أمان من الحالة الحالية قبل الاستبدال.
+        try {
+          makeBackup({ db: env.DB, filesDb: env.FILES, dataDir: cfg.dataDir, cfg, targets: cfg.backupTargets || [], kind: 'manual' });
+        } catch {}
+        // (بند ٦ v1.4.1) الترتيب مهم: نقفل القاعدتين **قبل** استبدال الملفات.
+        // لو استبدلنا والاتصال لسه مفتوح، الـWAL القديم بيتكتب فوق الملف الجديد
+        // وبيطلع «database disk image is malformed».
+        try { env.DB.close(); } catch {}
+        try { env.FILES.close(); } catch {}
+        let out;
+        try {
+          out = restoreBackup({
+            dataDir: cfg.dataDir, cfg,
+            file: entry.file,
+            filesFile: entry.files?.file || '',
+            dbFile: cfg.dbFile,
+            filesDbFile: cfg.filesDbFile,
+          });
+        } finally {
+          try { env.DB.reopen(cfg.dbFile); } catch {}
+          try { env.FILES.reopen(cfg.filesDbFile); } catch {}
+        }
+        await logAction(env.DB, 'backup_restore', { ok: Boolean(out.ok), ip: clientIp(), note: name });
+        return json({ ok: out.ok !== false, ...out }, out.ok === false ? 500 : 200);
       }
       if (url.pathname === '/api/local/backups' && req.method === 'POST') {
         if (!(await requireManager(req, res))) return;
