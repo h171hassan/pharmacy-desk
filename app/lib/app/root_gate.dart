@@ -450,6 +450,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           } else {
             await ActiveBranch.save(restoredUser.branchId);
             if (_settings.tenantSlug.isNotEmpty) unawaited(_captureContext());
+            // (بند ٧ v1.4.1) المزامنة التلقائية ماكانتش بتشتغل خالص لما
+            // التطبيق يفتح بجلسة محفوظة (المسار ده مش بيعدي على _login) —
+            // فالمعلّق كان بيستنى تدخّل المستخدم والواجهتين كانوا صفر طلبات.
+            _startAutoSync();
           }
           _bootstrapKeys = boot.keys.where((k) => k != 'ok').toList();
           setState(() => _stage = _Stage.home);
@@ -527,6 +531,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           return;
         }
         _license = cached != null ? LicenseStatus.fromJson(cached) : null;
+        // (بند ٧ v1.4.1) تشغيل بارد أوفلاين: المزامنة التلقائية كانت بتتقفل
+        // تمامًا، فبيع ومرتجع أوفلاين ماكانوش بيتزامنوا لما الشبكة ترجع.
+        // بنشغّلها هنا كمان عشان فحص رجوع الشبكة يشتغل من أول لحظة.
+        if (decision == StartupScreen.home) _startAutoSync();
         setState(() {
           _offlineNote = tr(
             'مفيش اتصال بالخادم دلوقتي. الدخول هيتحقق أول ما الشبكة ترجع.',
@@ -689,9 +697,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
         if (_settings.tenantSlug.isNotEmpty) unawaited(_captureContext());
         await _pullCatalog();
         await ActiveBranch.save(user.branchId);
-        AutoSync.instance.start(_api);
-        unawaited(_cacheLicenseState());
-        _autoBackup();
+        _startAutoSync();
       }
       if (mounted) setState(() {});
       if (!mounted) return;
@@ -711,6 +717,15 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       }
       rethrow;
     }
+  }
+
+  /// (بند ٧ v1.4.1) تشغيل المزامنة التلقائية مرة واحدة من أي مسار بيوصل
+  /// للرئيسية — مش من مسار الدخول بس.
+  void _startAutoSync() {
+    if (_user == null || _user!.isSuper) return;
+    AutoSync.instance.start(_api);
+    unawaited(_cacheLicenseState());
+    _autoBackup();
   }
 
   /// بيحفظ حالة الترخيص وآخر تحقق على الجهاز (مهلة ٧ أيام بدون سيرفر).

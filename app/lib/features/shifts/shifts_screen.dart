@@ -380,6 +380,16 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
                           ),
                           Text(trf('{amount} ج.م', {'amount': bidiLtr(e.amount.toStringAsFixed(2))}),
                               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                          // (بند ٨ v1.4.1) تعديل المصروف من الواجهة (ويندوز
+                          // وأندرويد) — ماكانش فيه تعديل خالص.
+                          if (e.id != null)
+                            IconButton(
+                              key: ValueKey('edit-expense-${e.id}'),
+                              tooltip: tr('تعديل المصروف'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _editExpense(e),
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                            ),
                         ],
                       ),
                     );
@@ -474,6 +484,102 @@ class _ShiftsScreenState extends State<ShiftsScreen> with SingleTickerProviderSt
 
   /// تقريب لقرشين نص-لأعلى (نفس منطق السيرفر).
   static double _round2(double v) => ((v + 1e-9) * 100).roundToDouble() / 100;
+
+  /// (بند ٨ v1.4.1) تعديل مصروف موجود: نفس شيت الإضافة بس مليان بالقيم.
+  Future<void> _editExpense(Expense e) async {
+    final category = TextEditingController(text: e.category);
+    final amount = TextEditingController(text: e.amount.toStringAsFixed(2));
+    final note = TextEditingController(text: e.note);
+    String method = e.method.isEmpty ? 'cash' : e.method;
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(tr('تعديل المصروف'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 14),
+                FieldLabel(tr('البند')),
+                TextField(controller: category, decoration: InputDecoration(hintText: tr('كهربا / إيجار / نظافة'))),
+                const SizedBox(height: 12),
+                FieldLabel(tr('المبلغ')),
+                TextField(
+                  controller: amount,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                ),
+                const SizedBox(height: 12),
+                FieldLabel(tr('ملاحظة')),
+                TextField(controller: note),
+                const SizedBox(height: 12),
+                FieldLabel(tr('طريقة الدفع')),
+                Row(
+                  children: [
+                    for (final m in [('cash', tr('كاش')), ('card', tr('كارت')), ('wallet', tr('محفظة'))])
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: ChoiceChip(
+                          label: Text(m.$2),
+                          selected: method == m.$1,
+                          onSelected: (_) => setSheetState(() => method = m.$1),
+                          selectedColor: PharmColors.primaryOf(context),
+                          labelStyle: TextStyle(
+                              color: method == m.$1 ? Colors.white : PharmColors.mutedOf(context), fontSize: 12.5),
+                          showCheckmark: false,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                PrimaryButton(
+                  label: tr('حفظ التعديل'),
+                  icon: Icons.save_outlined,
+                  onPressed: () async {
+                    final value = double.tryParse(amount.text.trim()) ?? 0;
+                    if (category.text.trim().isEmpty || value <= 0) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        SnackBar(content: Text(tr('اكتب البند والمبلغ'))),
+                      );
+                      return;
+                    }
+                    try {
+                      await widget.repository.updateExpense(
+                        e.id!,
+                        Expense(
+                          category: category.text.trim(),
+                          amount: value,
+                          method: method,
+                          note: note.text.trim(),
+                          createdAt: e.createdAt,
+                        ),
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx, true);
+                    } catch (err) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        SnackBar(content: Text('$err')),
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (result == true) _load();
+  }
 
   Future<void> _addExpense() async {
     final category = TextEditingController();

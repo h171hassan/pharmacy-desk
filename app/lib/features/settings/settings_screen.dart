@@ -436,17 +436,21 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   Future<List<String>> _versionLines() async {
     await UpdateService.ensureCurrentCode(force: true);
     final current = await UpdateService.currentLabel();
-    // (بند ١٠ v1.4.0) لو مفيش إعلان من الهيدرز، بنسأل مسار النسخة المحلية
-    // قبل ما نقول «مفيش إعلان تحديث».
+    // (بند ٨ v1.4.1) الكارت كان بيقول «مفيش إعلان تحديث» والسيرفر 1.4.0.
+    // بنقرا نسخة السيرفر من `/api/local/update` ونعرضها دايمًا (مش بس لما
+    // يكون فيه إعلان)، وبنسيب «مفيش إعلان» للحالة اللي المسار نفسه مش راد.
+    final local = await UpdateService.localServerVersion();
     var latest = UpdateService.latest.value;
     latest ??= await UpdateService.refreshLocal();
-    final latestLabel = latest == null
-        ? tr('مفيش إعلان تحديث من السيرفر')
-        : '${latest.label} (${latest.build ?? 0})';
+    final serverLabel = local.isNotEmpty
+        ? local
+        : (latest == null ? tr('مفيش إعلان تحديث من السيرفر') : latest.label);
     return [
       trf('النسخة الحالية: {version}', {'version': current}),
-      trf('آخر نسخة على السيرفر: {version}', {'version': latestLabel}),
-      trf('رقم النسخة المستخدم في المقارنة: {code}', {'code': '${UpdateService.currentCode}'}),
+      trf('آخر نسخة على السيرفر: {version}', {'version': serverLabel}),
+      // (بند ٨ v1.4.1) على أندرويد كان بيعرض 4033 (كود البناء مضروب في
+      // المعمارية) — المقارنة بتحصل بالكود النضيف 33.
+      trf('رقم النسخة المستخدم في المقارنة: {code}', {'code': '${UpdateService.headerCode}'}),
     ];
   }
 

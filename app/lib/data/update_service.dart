@@ -164,6 +164,22 @@ class UpdateService {
     }
   }
 
+  /// (بند ٨ v1.4.1) نسخة السيرفر المحلي كنص للعرض: «1.4.0 (33)».
+  /// بترجع فاضي لو المسار مش موجود (نسخة سحابية) أو السيرفر مش راد.
+  static Future<String> localServerVersion({ApiClient? client}) async {
+    try {
+      final api = client ?? await ApiClient.fromSettings();
+      final res = await api.raw('GET', '/api/local/update');
+      final latest = (res['latest_version'] ?? '').toString().trim();
+      final current = (res['current'] ?? '').toString().trim();
+      final v = latest.isNotEmpty ? latest : current;
+      if (v.isEmpty) return '';
+      return latest.isNotEmpty && current.isNotEmpty && latest != current ? '$latest (السيرفر) — عندك $current' : v;
+    } catch (_) {
+      return '';
+    }
+  }
+
   /// نفس الحاجة من جسم bootstrap: `app: {latest_code, latest_name, min_code}`.
   static void captureBootstrap(Map<String, dynamic> res) {
     final app = res['app'];

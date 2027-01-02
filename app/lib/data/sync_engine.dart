@@ -374,7 +374,19 @@ class SyncEngine {
       case 'shift_close':
         return OutboxRequest('POST', '/api/shift/close', payload);
       case 'expense':
-        return OutboxRequest('POST', '/api/expenses', payload);
+        // (بند ٨ v1.4.1) تعديل مصروف من الواجهة: PUT على معرّف السيرفر.
+        // الحقول المساعدة (_op/server_id) بتتشال قبل الإرسال عشان ما تتكتبش
+        // كأعمدة في الصف.
+        {
+          final body = Map<String, dynamic>.from(payload)
+            ..remove('_op')
+            ..remove('server_id');
+          final sid = payload['server_id'] ?? payload['id'];
+          if (op == 'update' && sid != null) {
+            return OutboxRequest('PUT', '/api/expenses/$sid', body);
+          }
+          return OutboxRequest('POST', '/api/expenses', body);
+        }
       case 'claim_settle':
         return OutboxRequest('POST', '/api/claims/settle', payload);
       case 'chronic_dispense':

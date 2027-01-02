@@ -404,6 +404,53 @@ class ShiftRepository {
 
   }
 
+  /// (بند ٨ v1.4.1) تعديل مصروف من الواجهة (كان مفيش تعديل خالص).
+  /// بيحدّث الصف المحلي ويسجّل عملية update في الطابور — لو المصروف اتزامن
+  /// قبل كده، السيرفر بيحدّث نفس الصف (PUT) مش بيعمل واحد جديد.
+  Future<void> updateExpense(int localId, Expense expense) async {
+    final db = await _db;
+    if (db == null) throw StateError(tr('قاعدة البيانات مش متاحة'));
+    final error = CashMath.validateExpense(expense.amount);
+    if (error != null) throw StateError(error);
+    final amount = ((expense.amount + 1e-9) * 100).roundToDouble() / 100;
+    final now = DateTime.now().toIso8601String();
+    final rows = await db.query('expenses', where: 'id = ?', whereArgs: [localId], limit: 1);
+    if (rows.isEmpty) throw StateError(tr('المصروف مش موجود'));
+    final serverId = (rows.first['server_id'] as num?)?.toInt();
+    await db.transaction((txn) async {
+      await txn.update(
+        'expenses',
+        {
+          'category': expense.category,
+          'amount': amount,
+          'method': expense.method,
+          'note': expense.note,
+        },
+        where: 'id = ?',
+        whereArgs: [localId],
+      );
+      // مفيش معرّف سيرفر: التعديل بيتحول لإنشاء عادي في الطابور.
+      await txn.insert('outbox', {
+        'entity': 'expense',
+        'op': serverId == null ? 'create' : 'update',
+        'local_id': localId,
+        'payload': jsonEncode({
+          if (serverId != null) 'server_id': serverId,
+          '_op': serverId == null ? 'create' : 'update',
+          'client_uuid': 'exp-${DateTime.now().microsecondsSinceEpoch}',
+          'category': expense.category,
+          'amount': amount,
+          'method': expense.method,
+          'note': expense.note,
+        }),
+        'status': 'pending',
+        'attempts': 0,
+        'created_at': now,
+      });
+    });
+    AutoSync.instance.kick();
+  }
+
   Future<List<Expense>> expenses({int limit = 100}) async {
     final db = await _db;
     if (db == null) return const [];

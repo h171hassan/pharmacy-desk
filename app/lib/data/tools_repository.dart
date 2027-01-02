@@ -1,3 +1,4 @@
+import '../app/i18n.dart';
 import 'api_client.dart';
 
 /// أدوات: بحث شامل، نسخ احتياطي، توليد باركود، المخازن.
@@ -71,12 +72,47 @@ class ToolsRepository {
   }
 
   /// `POST /api/backups` — إنشاء نسخة يدوية، بيرجّع معرّفها.
+  ///
+  /// (بند ٦ v1.4.1) في النسخة المحلية بنعمل نسخة **سيرفر** حقيقية
+  /// (`/api/local/backups`) الأول — زر «إنشاء نسخة» كان بينزّل JSON على
+  /// الجهاز بس ومش بيعمل نسخة على السيرفر، فالمدير مايلاقيهاش في القايمة.
   Future<int?> createBackup() async {
     final client = await _client();
+    final local = await createLocalBackup(client);
+    if (local != null) return null; // النسخة المحلية بتظهر في القايمة باسمها
     final res = await client.raw('POST', '/api/backups', body: const {});
     final id = res['id'];
     return id is num ? id.toInt() : int.tryParse('${id ?? ''}'.trim());
   }
+
+  /// نسخة سيرفر يدوية في النسخة المحلية. بترجّع اسم الملف، أو null لو
+  /// السيرفر مش نسخة محلية.
+  Future<String?> createLocalBackup([ApiClient? client]) async {
+    final c = client ?? await _client();
+    Map<String, dynamic> res;
+    try {
+      res = await c.raw('POST', '/api/local/backups', body: const {});
+    } catch (_) {
+      return null;
+    }
+    if (res['ok'] == false) {
+      throw ApiException((res['error'] ?? tr('تعذر إنشاء النسخة')).toString());
+    }
+    final file = (res['file'] ?? '').toString();
+    return file.isEmpty ? null : file.split(RegExp(r'[/\\]')).last;
+  }
+
+  /// `POST /api/local/backups/:name/restore` — استرجاع نسخة محلية.
+  Future<Map<String, dynamic>> restoreLocal(String name) async {
+    final client = await _client();
+    return client.raw('POST',
+        '/api/local/backups/${Uri.encodeComponent(name)}/restore',
+        body: const {'confirm': 'RESTORE'});
+  }
+
+  /// مسار تنزيل نسخة محلية معيّنة (بيستخدمه ExportService).
+  String localDownloadPath(String name) =>
+      '/api/local/backups/${Uri.encodeComponent(name)}/download';
 
   /// `POST /api/backups/:id/restore` — تأكيد صريح بكلمة RESTORE.
   Future<Map<String, dynamic>> restore(int id) async {

@@ -472,16 +472,18 @@ class _ToolsScreenState extends State<ToolsScreen> {
                             ],
                           ),
                         ),
-                        // (بند ٦ v1.4.0) نسخ النسخة المحلية ملفات على جهاز
-                        // السيرفر — التنزيل والاسترجاع بيتمّوا هناك (نفس
-                        // اللي في لوحة الصيانة)، مش من مسار السحابة.
-                        if (b['local'] == true)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(start: 6),
-                            child: Text(tr('على جهاز السيرفر'),
-                                style: TextStyle(fontSize: 11, color: PharmColors.mutedOf(context))),
-                          )
-                        else ...[
+                        // (بند ٦ v1.4.1) نسخ النسخة المحلية ليها تنزيل واسترجاع
+                        // من نفس الشاشة (المالك والمدير) — مش ملاحظة ثابتة.
+                        if (b['local'] == true) ...[
+                          TextButton(
+                            onPressed: _busy ? null : () => _downloadLocal((b['name'] ?? '').toString()),
+                            child: Text(tr('تنزيل')),
+                          ),
+                          TextButton(
+                            onPressed: _busy ? null : () => _restoreLocal((b['name'] ?? '').toString()),
+                            child: Text(tr('استرجاع')),
+                          ),
+                        ] else ...[
                           TextButton(
                             onPressed: () => _download((b['id'] as num?)?.toInt() ?? 0),
                             child: Text(tr('تنزيل')),
@@ -499,6 +501,75 @@ class _ToolsScreenState extends State<ToolsScreen> {
         ],
       ),
     );
+  }
+
+  /// (بند ٦ v1.4.1) تنزيل نسخة محلية معيّنة بنفس جلسة التطبيق.
+  Future<void> _downloadLocal(String name) async {
+    if (name.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      final runner = widget.exportFile ??
+          (String path) => ExportService(api: widget.api).download(path);
+      final saved = await runner(_repo.localDownloadPath(name));
+      if (!mounted) return;
+      setState(() {
+        _lastExport = saved.path;
+        _lastExportName = saved.name;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('${tr('تم حفظ النسخة')} — ${saved.name}'),
+        duration: const Duration(seconds: 6),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(trf('تعذر تنزيل النسخة: {error}',
+            {'error': ToolsRepository.errorText(e)})),
+        duration: const Duration(seconds: 8),
+      ));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// (بند ٦ v1.4.1) استرجاع نسخة محلية من الواجهة (بتأكيد RESTORE).
+  Future<void> _restoreLocal(String name) async {
+    if (name.isEmpty) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text(tr('استرجاع النسخة')),
+          content: Text(tr('الاسترجاع بيرجّع بيانات النسخة دي فوق الحالية، والسيرفر بيعمل نسخة أمان الأول. متأكد؟')),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr('إلغاء'))),
+            FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(tr('استرجاع'))),
+          ],
+        ),
+      ),
+    );
+    if (confirm != true) return;
+    setState(() => _busy = true);
+    try {
+      final res = await _repo.restoreLocal(name);
+      await _loadBackups();
+      if (!mounted) return;
+      final restored = (res['restored'] ?? res['rows'] ?? '').toString();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(restored.isEmpty
+            ? tr('تم الاسترجاع ✅')
+            : trf('تم الاسترجاع ✅ {count} سجل', {'count': restored})),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(trf('تعذر الاسترجاع: {error}',
+            {'error': ToolsRepository.errorText(e)})),
+      ));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   String _kindLabel(String kind) => switch (kind) {

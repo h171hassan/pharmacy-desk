@@ -18,6 +18,7 @@ import '../features/platform/platform_owner_dashboard_screen.dart';
 import '../features/platform/platform_owner_management_screens.dart';
 import '../features/settings/my_account_screen.dart';
 import '../features/settings/general_settings_screen.dart';
+import '../features/settings/server_address_screen.dart';
 import '../data/settings_repository.dart';
 import 'user_avatar.dart';
 
@@ -227,6 +228,16 @@ class AppSidebar extends StatelessWidget {
                     label: tr('الانتقال للموقع'),
                     subtitle: settings.serverUrl.isEmpty ? null : settings.serverUrl,
                     onTap: () => _openSite(context),
+                  ),
+                  // (بند ٥ v1.4.1) عنوان السيرفر من جوه التطبيق على ويندوز
+                  // وأندرويد — كان في إعدادات التطبيق بس، والدرج مكانش فيه
+                  // مسار واضح (و«الانتقال للموقع» مالوش معنى في النسخة المحلية).
+                  _tile(
+                    context,
+                    icon: Icons.dns_rounded,
+                    label: tr('عنوان السيرفر'),
+                    subtitle: settings.serverUrl.isEmpty ? null : settings.serverUrl,
+                    onTap: () => _push(context, const ServerAddressScreen()),
                   ),
                   const Divider(height: 18),
                   _sectionTitle(context, tr('الحساب')),
