@@ -2603,6 +2603,7 @@ const Map<String, String> kEnglishStrings = {
   'الأمر لسه ما اتزامنش مع السيرفر — استنى المزامنة وجرّب تاني.': 'This order has not synced to the server yet - wait for sync and try again.',
   'الطباعة بالبلوتوث مش متاحة على ويندوز — اختار طابعة ويندوز من القايمة أو طابعة شبكة.': 'Bluetooth printing is not available on Windows - pick a Windows printer from the list or a network printer.',
 
+  'باقي {days} يوم': '{days} days left',
   // ===== (v1.4.1) أسماء إجراءات سجل العمليات =====
   'إلغاء فاتورة': 'Invoice cancelled',
   'تحصيل آجل': 'Credit collection',

@@ -2128,7 +2128,10 @@ async function dashboard(env, branchId = null) {
   (SELECT COUNT(*) FROM batches WHERE qty_strips>0) batches,
   (SELECT COALESCE(SUM(qty_strips*cost_strip),0) FROM batches WHERE qty_strips>0) stock_value,
   (SELECT COUNT(*) FROM batches WHERE qty_strips>0 AND expiry_date<=date('now','+'||?||' days')) expiry,
-  (SELECT COUNT(*) FROM products pp WHERE pp.active=1 AND COALESCE(NULLIF(pp.min_stock,''),0)>0 AND (COALESCE((SELECT SUM(b.qty_strips) FROM batches b WHERE b.product_id=pp.id),0)/MAX(1,COALESCE(NULLIF(pp.strips_per_box,0),1)))<=COALESCE(NULLIF(pp.min_stock,''),0)) low,
+  -- (بند ٤ v1.4.2) النواقص كانت بتعد التشغيلات المنتهية كأنها مخزون، فالصنف
+  -- يطلع «مش ناقص» في اللوحة وناقص في التبويب أو العكس. بقت زي حساب التطبيق:
+  -- التشغيلات السارية بس (تاريخ الانتهاء النهاردة أو بعده).
+  (SELECT COUNT(*) FROM products pp WHERE pp.active=1 AND COALESCE(NULLIF(pp.min_stock,''),0)>0 AND (COALESCE((SELECT SUM(b.qty_strips) FROM batches b WHERE b.product_id=pp.id AND b.expiry_date>=date('now')),0)/MAX(1,COALESCE(NULLIF(pp.strips_per_box,0),1)))<=COALESCE(NULLIF(pp.min_stock,''),0)) low,
   (SELECT COUNT(*) FROM chronic_meds WHERE active=1 AND next_refill<=date('now','+7 days')) chronic,
   (SELECT COUNT(*) FROM claims WHERE status='pending') claims`, _ed).catch((e) => {
     dashErr = e;
@@ -2852,6 +2855,14 @@ async function appMeta(env) {
   // فالعميل الأقدم من كده بيتقفل من السيرفر نفسه — مش من التطبيق بس.
   const envMin = +(env && env.MIN_APP_CODE || 0) || 0;
   const min_code = Math.max(MIN_APP_CODE || 0, envMin);
+  // (بند ٨ v1.4.2) في النسخة المحلية مفيش جدول `app_releases`، فـbootstrap كان
+  // بيرجّع latest_code=0 وlatest_name فاضية، وهيدر الدخول x-app-latest-code فاضي
+  // رغم إن حمولة 426 صح. بناخد نسخة السيرفر نفسه (env.APP_VERSION/APP_CODE)
+  // كمرجع، فيبقى الرقم موجود في كل مكان.
+  if (!latest_code) {
+    latest_code = +(env && env.APP_CODE || 0) || 0;
+    if (!latest_name) latest_name = String(env && env.APP_VERSION || "");
+  }
   const val = { latest_code, latest_name, min_code, notes, android_url, windows_url };
   if (latest_code) _appMetaCache = { at: now, val };
   return val;
@@ -4471,6 +4482,29 @@ async function _handlerFetch(req, env) {
         for (const r of rows) r.items = bySale[r.id] || [];
       }
       const cashiers = user.role === "cashier" ? [{ id: user.id, name: user.name }] : await all(env, `SELECT DISTINCT u.id,u.name,u.role FROM users u JOIN sales s ON s.cashier_id=u.id ORDER BY u.name`);
+      // (بند ٨ v1.4.2) `summary.total` و`summary.cash` كانوا إجمالي **قبل**
+      // مرتجعات الفواتير الجزئية (118 مقابل صافي 88)، والناس بتقرا `total`
+      // كأنه الصافي. بقى فيه صافي صريح لكل وسيلة + `gross_*` للإجمالي القديم،
+      // و`summary.total` نفسه بقى الصافي زي اللوحة والتقارير.
+      if (summary) {
+        const refBy = await all(env, `SELECT COALESCE(NULLIF(r.refund_method,''),'cash') m,ROUND(COALESCE(SUM(r.total),0),2) t FROM returns r JOIN sales s2 ON s2.id=r.sale_id LEFT JOIN customers c ON c.id=s2.customer_id LEFT JOIN users u ON u.id=s2.cashier_id WHERE ${f.where.replaceAll("s.", "s2.")} AND s2.status='partial_return' GROUP BY m`, ...f.params).catch(() => []);
+        const refMap = Object.fromEntries((refBy || []).map((x) => [String(x.m), num(x.t)]));
+        summary.gross_total = r2c(summary.total);
+        summary.gross_cash = r2c(summary.cash);
+        summary.gross_card = r2c(summary.card);
+        summary.gross_wallet = r2c(summary.wallet);
+        summary.gross_credit = r2c(summary.credit);
+        summary.net_total = r2c(num(summary.net_total));
+        for (const m of ['cash', 'card', 'wallet', 'credit']) {
+          summary['net_' + m] = r2c(num(summary[m]) - (refMap[m] || 0));
+        }
+        summary.total = summary.net_total;
+        summary.cash = summary.net_cash;
+        summary.card = summary.net_card;
+        summary.wallet = summary.net_wallet;
+        summary.credit = summary.net_credit;
+        summary.note = "total/cash/card/wallet/credit صافي بعد مرتجعات الفواتير الجزئية؛ gross_* إجمالي قبلها";
+      }
       return json2({ ok: true, rows, summary, filters: { ...f, limit, offset }, branches: await all(env, `SELECT id,name FROM branches WHERE active=1 ORDER BY id`), cashiers });
     }
     if (path === "/api/export/sales.csv") {
@@ -4911,7 +4945,7 @@ async function _handlerFetch(req, env) {
       // (بند ٩ v1.4.1) الفرق بيتخزن مقرّب لقرشين — كان بيتخزن 22.69999999999999.
       await run(env, `UPDATE shifts SET closed_at=CURRENT_TIMESTAMP,expected_cash=?,counted_cash=?,difference=?,status='closed' WHERE id=?`, r2c(expected), r2c(counted), r2c(counted - expected), sh.id);
       await journalShift(env, user, { id: sh.id, difference: r2c(counted - expected), branch_id: sh.branch_id });
-      await audit(env, user, "shift_close", "shifts", sh.id, "expected " + expected + " counted " + counted + " diff " + (counted - expected));
+      await audit(env, user, "shift_close", "shifts", sh.id, "expected " + r2c(expected) + " counted " + r2c(counted) + " diff " + r2c(counted - expected));
       return json2({ ok: true, expected_cash: r2c(expected), counted_cash: r2c(counted), difference: r2c(counted - expected), cash_sales: r2c(s.cash), returns: r2c(ret.t), expenses: r2c(ex.t) });
     }
     if (path === "/api/shifts") return json2({ ok: true, rows: await all(env, `SELECT sh.*,u.name user_name FROM shifts sh JOIN users u ON u.id=sh.user_id ${user.role === "cashier" ? "WHERE sh.user_id=?" : ""} ORDER BY sh.id DESC LIMIT 100`, ...user.role === "cashier" ? [user.id] : []) });
@@ -5679,8 +5713,11 @@ async function _handlerFetch(req, env) {
       const from = url.searchParams.get("from") || "2000-01-01", to = url.searchParams.get("to") || "2999-12-31";
       return json2({
         ok: true,
-        accounts: await all(env, `SELECT a.*,COALESCE(SUM(l.debit),0) debit,COALESCE(SUM(l.credit),0) credit,COALESCE(SUM(l.debit-l.credit),0) balance_raw,CASE WHEN a.type IN('asset','expense') THEN COALESCE(SUM(l.debit-l.credit),0) ELSE COALESCE(SUM(l.credit-l.debit),0) END balance FROM accounts a LEFT JOIN journal_lines l ON l.account_code=a.code WHERE a.active=1 GROUP BY a.code ORDER BY a.code`),
-        trial: await all(env, `SELECT a.code,a.name,a.type,COALESCE(SUM(l.debit),0) debit,COALESCE(SUM(l.credit),0) credit,COALESCE(SUM(l.debit-l.credit),0) balance_raw,CASE WHEN a.type IN('asset','expense') THEN COALESCE(SUM(l.debit-l.credit),0) ELSE COALESCE(SUM(l.credit-l.debit),0) END balance FROM accounts a LEFT JOIN journal_lines l ON l.account_code=a.code AND l.entry_id IN (SELECT e2.id FROM journal_entries e2 WHERE e2.entry_date BETWEEN ? AND ?) GROUP BY a.code ORDER BY a.code`, from, to),
+        // (بند ٨ v1.4.2) الأرقام كانت بترجع بكسور عشرية طويلة
+        // (122.71000000000001) لأن SUM على أرقام عشرية في SQLite. كل رقم بيتقرّب
+        // لقرشين في السيرفر نفسه، مش في الشاشة.
+        accounts: await all(env, `SELECT a.*,ROUND(COALESCE(SUM(l.debit),0),2) debit,ROUND(COALESCE(SUM(l.credit),0),2) credit,ROUND(COALESCE(SUM(l.debit-l.credit),0),2) balance_raw,ROUND(CASE WHEN a.type IN('asset','expense') THEN COALESCE(SUM(l.debit-l.credit),0) ELSE COALESCE(SUM(l.credit-l.debit),0) END,2) balance FROM accounts a LEFT JOIN journal_lines l ON l.account_code=a.code WHERE a.active=1 GROUP BY a.code ORDER BY a.code`),
+        trial: await all(env, `SELECT a.code,a.name,a.type,ROUND(COALESCE(SUM(l.debit),0),2) debit,ROUND(COALESCE(SUM(l.credit),0),2) credit,ROUND(COALESCE(SUM(l.debit-l.credit),0),2) balance_raw,ROUND(CASE WHEN a.type IN('asset','expense') THEN COALESCE(SUM(l.debit-l.credit),0) ELSE COALESCE(SUM(l.credit-l.debit),0) END,2) balance FROM accounts a LEFT JOIN journal_lines l ON l.account_code=a.code AND l.entry_id IN (SELECT e2.id FROM journal_entries e2 WHERE e2.entry_date BETWEEN ? AND ?) GROUP BY a.code ORDER BY a.code`, from, to),
         entries: await (async () => {
           const es = await all(env, `SELECT e.*,u.name user_name,br.name branch_name,(SELECT SUM(debit) FROM journal_lines WHERE entry_id=e.id) total FROM journal_entries e LEFT JOIN users u ON u.id=e.created_by LEFT JOIN branches br ON br.id=e.branch_id WHERE e.entry_date BETWEEN ? AND ? ORDER BY e.id DESC LIMIT 200`, from, to);
           if (es.length) {

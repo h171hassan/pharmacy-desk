@@ -91,11 +91,11 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.4.1';
+export const VERSION = '1.4.2';
 
 // كود بناء التطبيق المطلوب (versionCode في app/pubspec.yaml). لازم يفضل متساوي
 // معه — scripts/test-v136.mjs بيتأكد.
-export const MIN_APP_CODE = 34;
+export const MIN_APP_CODE = 35;
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
@@ -243,6 +243,9 @@ export async function start(cfg = loadConfig()) {
   // (v1.3.6) الوضع الإجباري: أقل كود تطبيق مسموح = كود بناء التطبيق المرفق
   // بالمستودع (1.3.6+29). أي عميل أقدم بيترفض من السيرفر برسالة عربية.
   env.MIN_APP_CODE = String(MIN_APP_CODE);
+  // (بند ٨ v1.4.2) نسخة السيرفر نفسه — مرجع appMeta لما مفيش جدول إصدارات.
+  env.APP_CODE = String(MIN_APP_CODE);
+  env.APP_VERSION = VERSION;
   // دليل الحسابات: من غيره الأرباح والخسائر بتطلع صفر رغم إن القيود موجودة.
   try {
     const accounts = await ensureAccounts(env.DB);
@@ -1076,6 +1079,11 @@ export async function start(cfg = loadConfig()) {
       const out = Buffer.from(await response.arrayBuffer());
       const h = {};
       response.headers.forEach((v, k) => { h[k] = v; });
+      // (بند ٨ v1.4.2) هيدرز النسخة كانت فاضية على ردود الدخول العادية (كانت
+      // بتتحط على 426 بس)، والتطبيق كان بيقراها فاضية. بقت على كل رد /api.
+      if (!h['x-app-latest-code']) h['x-app-latest-code'] = String(MIN_APP_CODE);
+      if (!h['x-app-latest-name']) h['x-app-latest-name'] = VERSION;
+      if (!h['x-app-min-code']) h['x-app-min-code'] = String(MIN_APP_CODE);
       res.writeHead(response.status, h);
       res.end(out);
     } catch (e) {

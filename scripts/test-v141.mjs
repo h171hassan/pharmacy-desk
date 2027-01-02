@@ -97,16 +97,16 @@ const lastShift = (shifts.body?.rows || [])[0] || {};
 ok('الفرق المخزّن بقرشين', r2(lastShift.difference), String(lastShift.difference));
 
 // ---------- بند ١٠: البوابة ----------
-for (const code of ['1034', '2034', '4034', '8034']) {
+for (const code of ['1035', '2035', '4035', '8035']) {
   const r = await call(owner.cookie, 'GET', '/api/me', null, code);
   ok(`كود ABI ${code} مقبول`, r.status === 200, String(r.status));
 }
-for (const code of ['9999', '10034', '1033', '4033']) {
+for (const code of ['9999', '10035', '1034', '4034']) {
   const r = await call(owner.cookie, 'GET', '/api/me', null, code);
   ok(`كود غير صالح ${code} مرفوض 426`, r.status === 426, String(r.status));
 }
 const r426 = await call(owner.cookie, 'GET', '/api/me', null, '1029');
-ok('كود 34 النضيف مقبول', (await call(owner.cookie, 'GET', '/api/me', null, '34')).status === 200, '');
+ok('كود 35 النضيف مقبول', (await call(owner.cookie, 'GET', '/api/me', null, '35')).status === 200, '');
 ok('رد 426 فيه latest_code/min_code', r426.body?.latest_code !== undefined && r426.body?.min_code !== undefined, JSON.stringify(r426.body).slice(0, 160));
 ok('رد 426 فيه هيدر x-app-min-code', (r426.headers.get('x-app-min-code') || '') !== '', String(r426.headers.get('x-app-min-code')));
 

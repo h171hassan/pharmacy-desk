@@ -144,7 +144,11 @@ class _ToolsScreenState extends State<ToolsScreen> {
     setState(() => _busy = true);
     try {
       final id = await _repo.createBackup();
+      // (بند ٥ v1.4.2) القايمة كانت بتفضل قديمة بعد أول إنشاء يدوي لحد تحديث
+      // يدوي — بنعيد القراءة مرة تانية بعد لحظة عشان الملف يكون اتكتب خلاص.
       await _loadBackups();
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (mounted) await _loadBackups();
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(tr('تم إنشاء النسخة ✅'))));

@@ -436,6 +436,50 @@ class ProductRepository {
     }
   }
 
+  /// (بند ١ v1.4.2) باركود الصنف من أي مصدر موثوق:
+  /// ١) الصف نفسه، ٢) صف تاني في نفس الجهاز لنفس الصنف (نفس server_id أو نفس
+  /// الاسم) — ده اللي بيحصل لما صنف يتعمل أوفلاين وبعدين ينزل من السيرفر فيبقى
+  /// في صفين، والقايمة بتعرض اللي فيه الباركود والتفاصيل بتفتح على التاني،
+  /// ٣) السيرفر بالمعرّف وبعدها بالاسم. وأي نتيجة بتتكتب على الصف المطلوب.
+  Future<({String barcode, String error})> resolveBarcode(Product local) async {
+    final own = local.barcode.trim();
+    if (own.isNotEmpty) return (barcode: own, error: '');
+    String? found;
+    try {
+      final db = await _db;
+      if (db != null) {
+        final name = local.name.trim();
+        final rows = await db.query(
+          'products',
+          columns: ['id', 'barcode'],
+          where: "(server_id = ? OR lower(trim(name)) = lower(trim(?))) AND trim(COALESCE(barcode,'')) <> ''",
+          whereArgs: [local.serverId ?? -1, name],
+          limit: 1,
+        );
+        if (rows.isNotEmpty) found = (rows.first['barcode'] ?? '').toString().trim();
+        if ((found ?? '').isEmpty && local.id != null) {
+          // نفس الصف ممكن يكون اتحدّث من السحب من غير ما نقراه هنا.
+          final again = await db.query('products',
+              columns: ['barcode'], where: 'id = ?', whereArgs: [local.id], limit: 1);
+          if (again.isNotEmpty) found = (again.first['barcode'] ?? '').toString().trim();
+        }
+      }
+    } catch (_) {}
+    if ((found ?? '').isEmpty) {
+      final res = await serverBarcode(local);
+      found = res.barcode;
+      if (found.trim().isEmpty) return (barcode: '', error: res.error);
+    }
+    try {
+      final db = await _db;
+      if (db != null && local.id != null) {
+        await db.update('products', {'barcode': found},
+            where: 'id = ? AND trim(COALESCE(barcode,\'\')) = \'\'', whereArgs: [local.id]);
+      }
+    } catch (_) {}
+    return (barcode: found.trim(), error: '');
+  }
+
   Future<Product?> byBarcode(String barcode) async {
     final db = await _db;
     if (db == null) return null;

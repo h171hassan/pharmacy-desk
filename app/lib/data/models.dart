@@ -162,6 +162,13 @@ class LicenseStatus {
   }
 
   String get expiryLabel {
+    // (بند ٣ v1.4.2) «دائم» كانت بتظهر في التجربة أوفلاين لأن مفيش تاريخ محفوظ.
+    // لو الخطة تجريبية وفيه أيام متبقية، بنقول الأيام بدل «دائم».
+    if (expiresAt.isEmpty && daysLeft != null && plan == 'trial') {
+      return daysLeft! < 0
+          ? trf('منتهي من {days} يوم', {'days': '${(-daysLeft!).round()}'})
+          : trf('باقي {days} يوم', {'days': '${daysLeft!.round()}'});
+    }
     if (expiresAt.isEmpty) return tr('دائم');
     if (daysLeft != null) {
       if (daysLeft! < 0)

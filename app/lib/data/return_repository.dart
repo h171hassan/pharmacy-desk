@@ -424,6 +424,15 @@ class ReturnRepository {
         'created_at': DateTime.now().toIso8601String(),
       });
 
+      // (بند ٥ v1.4.2) حالة الفاتورة محليًا كانت بتفضل «مكتملة» بعد المرتجع
+      // لحد ما السحب يجيبها من السيرفر، فالقايمة تعرض حالة قديمة. بنحدّثها هنا
+      // بنفس قاعدة السيرفر: مجموع المرتجعات = إجمالي الفاتورة → مرتجعة، وإلا جزئي.
+      final sumRow = await txn.rawQuery(
+          'SELECT COALESCE(SUM(total),0) t FROM returns WHERE sale_id = ?', [invoice.id]);
+      final returned = ((sumRow.first['t'] as num?) ?? 0).toDouble();
+      final status = returned + 0.005 >= invoice.total ? 'returned' : 'partial_return';
+      await txn.update('sales', {'status': status},
+          where: 'id = ? AND status = ?', whereArgs: [invoice.id, 'completed']);
       return newId;
     });
 

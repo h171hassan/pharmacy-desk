@@ -83,7 +83,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     // على الجهاز: بدل «-» الصامت، المستخدم يشوف السبب وزرار «حاول تاني».
     String? barcodeNote;
     if (withBarcode.barcode.trim().isEmpty) {
-      final res = await widget.repository.serverBarcode(product);
+      // (بند ١ v1.4.2) البحث بقى يشمل صف محلي تاني لنفس الصنف قبل السيرفر —
+      // ده اللي كان بيخلي ويندوز يعرض «-» والقايمة تعرض الباركود.
+      final res = await widget.repository.resolveBarcode(withBarcode);
       if (res.barcode.isNotEmpty) {
         withBarcode = withBarcode.copyWith(barcode: res.barcode);
         try {

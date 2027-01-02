@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -55,6 +56,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   double _total = 0;
   bool _todayOnly = true;
   bool _loading = true;
+  StreamSubscription<AutoSyncResult>? _syncSub;
 
   @override
   void initState() {
@@ -65,10 +67,16 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     AutoSync.instance.pullSoon().then((_) {
       if (mounted) _load();
     });
+    // (بند ٥ v1.4.2) القايمة كانت بتفضل بحالتها القديمة بعد المزامنة (فاتورة
+    // معلّقة تفضل PH-000001 وأيقونة الانتظار). بنعيد القراءة مع كل دورة مزامنة.
+    _syncSub = AutoSync.instance.results.listen((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
   void dispose() {
+    _syncSub?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -686,7 +694,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ReturnSheet(lines: lines, invoiceTotal: row.total),
+      // (بند ٢ v1.4.2) طريقة رد المرتجع بتبدأ من طريقة دفع الفاتورة الأصلية
+      // (كانت «كاش» دايمًا، فبيع بطاقة يتأكد على طول يطلع تحصيله غلط).
+      builder: (_) => _ReturnSheet(
+          lines: lines, invoiceTotal: row.total, originalMethod: row.paymentMethod),
     );
     if (result == null) return;
 
@@ -759,9 +770,13 @@ class _ReturnInput {
 }
 
 class _ReturnSheet extends StatefulWidget {
-  const _ReturnSheet({required this.lines, required this.invoiceTotal});
+  const _ReturnSheet(
+      {required this.lines, required this.invoiceTotal, this.originalMethod = 'cash'});
 
   final List<ReturnableLine> lines;
+
+  /// طريقة دفع الفاتورة الأصلية (كاش/بطاقة/محفظة/آجل) — الافتراضي في الشيت.
+  final String originalMethod;
 
   /// إجمالي الفاتورة الأصلي زي ما هو مسجّل (بعد أي خصم على الفاتورة) — مش
   /// (المباع × سعر الشريط)، لأن الاتنين بيختلفوا لو فيه خصم.
@@ -779,7 +794,14 @@ class _ReturnSheetState extends State<_ReturnSheet> {
 
   /// طريقة استرداد المبلغ — الكاش بس هو اللي بيتخصم من الدرج،
   /// والآجل هو الوحيد اللي بيخصم من رصيد العميل (زي السيرفر).
-  String _refund = 'cash';
+  /// (بند ٢ v1.4.2) الافتراضي بيتبني من طريقة دفع الفاتورة الأصلية.
+  late String _refund = _initialRefund(widget.originalMethod);
+
+  /// «كاش/بطاقة/محفظة/آجل» — أي حاجة تانية بترجع كاش.
+  static String _initialRefund(String method) {
+    final m = method.trim().toLowerCase();
+    return const ['cash', 'card', 'wallet', 'credit'].contains(m) ? m : 'cash';
+  }
 
   @override
   void dispose() {

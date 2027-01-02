@@ -303,7 +303,13 @@ class InvoiceSync {
         limit: 1);
     if (saleRows.isEmpty) return false; // الفاتورة لسه ما وصلتش — تتحل في السحب الجاي
     final localSaleId = (saleRows.first['id'] as num).toInt();
-    final invoiceNo = (r['sale_code'] ?? saleRows.first['invoice_no'] ?? '').toString();
+    // (بند ٦ v1.4.2) رقم المرتجع الرسمي (RT-000004) مش رقم الفاتورة: العمود
+    // `invoice_no` في جدول المرتجعات هو رقم المرتجع، وكان بياخد sale_code
+    // فالصف يفضل «مؤقت #4» بعد المزامنة.
+    final returnNo = (r['return_no'] ?? r['code'] ?? '').toString().trim();
+    final invoiceNo = returnNo.isNotEmpty
+        ? returnNo
+        : (r['sale_code'] ?? saleRows.first['invoice_no'] ?? '').toString();
     final values = <String, Object?>{
       'server_id': serverId,
       'sale_id': localSaleId,

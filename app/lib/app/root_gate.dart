@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../data/update_service.dart';
+
 import '../data/account_repository.dart';
 import '../data/active_branch.dart';
 import '../data/api_client.dart';
@@ -124,8 +126,13 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   Future<void> _start() async {
     try {
       final info = await PackageInfo.fromPlatform();
+      // (بند ٧ v1.4.2) أندرويد بيرجّع buildNumber مضروب في معمارية الجهاز
+      // (4034 لكود 34)، فالعنوان كان بيعرض «1.4.1 (4034)». بنعرض الكود النضيف.
+      await UpdateService.ensureCurrentCode();
+      final code = UpdateService.headerCode;
+      final label = code > 0 ? '${info.version} ($code)' : info.version;
       // عزل اتجاهي: «1.0.6 (6)» كان بيطلع مقلوب في واجهة عربي.
-      _versionLabel = bidiLtr('${info.version} (${info.buildNumber})');
+      _versionLabel = bidiLtr(label);
     } catch (_) {
       _versionLabel = '—';
     }
@@ -405,6 +412,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     try {
       final lic = await _api.licenseStatus();
       _license = lic;
+      // (بند ٣ v1.4.2) حالة الترخيص كانت بتتحفظ على الجهاز وقت التفعيل بس،
+      // فالكارت أوفلاين كان بيفضل فاضي (اسم عام وشرطات و«دائم»). بنحفظ آخر
+      // حالة ناجحة من السيرفر — الاسم والخطة وتاريخ الانتهاء — عشان تتعرض أوفلاين.
+      unawaited(_settings.saveLicense(lic).catchError((_) {}));
       final decision = StartupRouter.decide(
         hasLocalActivation: hasLocalActivation,
         hasSession: _settings.sessionCookie?.isNotEmpty == true,
@@ -726,12 +737,20 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   LicenseStatus? _licenseFromCache(LocalLicenseState? state, Map<String, dynamic>? cached) {
     if (state == null) return cached != null ? LicenseStatus.fromJson(cached) : null;
     final trial = !state.licensed;
+    // (بند ٣ v1.4.2) الكارت أوفلاين كان بيعرض اسم عام وشرطات و«دائم» لأن
+    // الخطة والتاريخ والاسم مكانوا محفوظين. بقوا بيتاخدوا من آخر حالة محفوظة
+    // من السيرفر، وبنرجع للحالة المحلية بس لو مفيش كاش.
+    final cachedPlan = (cached?['plan'] ?? '').toString().trim();
+    final plan = cachedPlan.isNotEmpty
+        ? cachedPlan
+        : (trial ? 'trial' : (state.licensed ? 'local' : 'trial'));
     return LicenseStatus.fromJson({
+      ...?cached,
       'activated': state.licensed,
       'valid': state.licensed || state.trialDaysLeft > 0,
       'trial_ended': trial && state.trialDaysLeft <= 0,
       'expired': false,
-      'plan': trial ? 'trial' : 'local',
+      'plan': plan,
       'days_left': state.trialDaysLeft,
       'expires_at': (cached?['expires_at'] ?? '').toString(),
       'client_name': (cached?['client_name'] ?? '').toString(),

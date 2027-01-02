@@ -499,7 +499,16 @@ class ShiftRepository {
         if (existing.isEmpty) {
           await db.insert('expenses', values);
         } else {
-          await db.update('expenses', values, where: 'id = ?', whereArgs: [existing.first['id']]);
+          // (بند ٥ v1.4.2) تعديل مصروف لسه في الطابور كان بيتمسح بأول سحب
+          // (السيرفر لسه بالرقم القديم) فالقايمة ترجع 1.01 بعد ما اتحفظ 2.01.
+          final pending = await db.query('outbox',
+              columns: ['id'],
+              where: "entity = 'expense' AND status = 'pending' AND local_id = ?",
+              whereArgs: [existing.first['id']],
+              limit: 1);
+          if (pending.isEmpty) {
+            await db.update('expenses', values, where: 'id = ?', whereArgs: [existing.first['id']]);
+          }
         }
       }
     } catch (_) {

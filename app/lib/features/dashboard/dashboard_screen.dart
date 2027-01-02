@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/i18n.dart';
 import '../../app/theme.dart';
 import '../../data/dashboard_repository.dart';
+import '../../data/inventory_repository.dart';
 import '../../widgets/common.dart';
 import '../../app/bidi.dart';
 
@@ -28,6 +29,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _load();
   }
 
+  /// (بند ٤ v1.4.2) عدد النواقص كان بييجي من السيرفر بقاعدة مختلفة عن تبويب
+  /// النواقص (اللي بيحسب محليًا من نفس مخزون الجهاز) فكانوا بيتناقضوا: اللوحة
+  /// تقول ١ والتبويب صفر. بقى الرقم بيتحسب من نفس مصدر التبويب بالحرف.
+  int _lowCount = -1;
+
+  Future<int> _localShortages() async {
+    try {
+      final lines = await InventoryRepository().stock();
+      return lines.where((l) => l.isShortage).length;
+    } catch (_) {
+      return -1;
+    }
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -35,6 +50,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
     try {
       final data = await _repo.fetch();
+      _lowCount = await _localShortages();
       if (!mounted) return;
       setState(() {
         _data = data;
@@ -133,7 +149,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             d.profitNote.trim().isEmpty ? tr('من بنود الفواتير، مش من دفتر الأستاذ') : d.profitNote),
       if (d.profit != null) _stat(tr('قيمة المخزون'), _money(d.stockValue), trf('{count} تشغيلة', {'count': d.stockBatches})),
       _stat(tr('تنبيهات صلاحية'), '${d.expiryAlerts}', tr('قربت تنتهي')),
-      _stat(tr('نواقص'), '${d.lowStockAlerts}', tr('صنف عند حد الطلب')),
+      _stat(tr('نواقص'), '${_lowCount >= 0 ? _lowCount : d.lowStockAlerts}',
+          tr('صنف عند حد الطلب')),
       _stat(tr('صرف مزمن قريب'), '${d.chronicAlerts}', tr('خلال 7 أيام')),
       _stat(tr('مطالبات تأمين'), '${d.pendingClaims}', tr('معلقة')),
       _stat(
