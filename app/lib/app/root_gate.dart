@@ -530,7 +530,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
           });
           return;
         }
-        _license = cached != null ? LicenseStatus.fromJson(cached) : null;
+        // (بند ٨ v1.4.1) أوفلاين: الحالة بتتبني من الكاش المحلي (مرخّص/أيام
+        // التجربة) مش من JSON قديم كان بيطلّع «مقفل» وشرطات للتجربة.
+        _license = _licenseFromCache(offlineLicense, cached);
         // (بند ٧ v1.4.1) تشغيل بارد أوفلاين: المزامنة التلقائية كانت بتتقفل
         // تمامًا، فبيع ومرتجع أوفلاين ماكانوش بيتزامنوا لما الشبكة ترجع.
         // بنشغّلها هنا كمان عشان فحص رجوع الشبكة يشتغل من أول لحظة.
@@ -717,6 +719,24 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
       }
       rethrow;
     }
+  }
+
+  /// (بند ٨ v1.4.1) حالة ترخيص للعرض أوفلاين من الكاش المحلي.
+  /// الكاش عنده «مرخّص؟» و«أيام التجربة»، والـJSON القديم عنده الاسم والانتهاء.
+  LicenseStatus? _licenseFromCache(LocalLicenseState? state, Map<String, dynamic>? cached) {
+    if (state == null) return cached != null ? LicenseStatus.fromJson(cached) : null;
+    final trial = !state.licensed;
+    return LicenseStatus.fromJson({
+      'activated': state.licensed,
+      'valid': state.licensed || state.trialDaysLeft > 0,
+      'trial_ended': trial && state.trialDaysLeft <= 0,
+      'expired': false,
+      'plan': trial ? 'trial' : 'local',
+      'days_left': state.trialDaysLeft,
+      'expires_at': (cached?['expires_at'] ?? '').toString(),
+      'client_name': (cached?['client_name'] ?? '').toString(),
+      'message': '',
+    });
   }
 
   /// (بند ٧ v1.4.1) تشغيل المزامنة التلقائية مرة واحدة من أي مسار بيوصل

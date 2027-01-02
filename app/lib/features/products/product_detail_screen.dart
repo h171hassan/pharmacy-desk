@@ -8,6 +8,7 @@ import '../../data/label_print.dart';
 import '../../data/storage.dart';
 import 'label_print_sheet.dart';
 import '../../data/product_models.dart';
+import '../../data/local_db.dart';
 import '../../data/product_repository.dart';
 import '../../data/settings_repository.dart';
 import '../../data/stock_math.dart';
@@ -42,6 +43,8 @@ class ProductDetailScreen extends StatefulWidget {
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Product? _product;
+  /// (بند ٤ v1.4.1) سبب إن الباركود مش ظاهر — بيتعرض تحت صف الباركود.
+  String? _barcodeNote;
   List<Batch> _batches = const [];
   List<ProductRow> _substitutes = const [];
   bool _loading = true;
@@ -72,10 +75,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
     if (subs.isEmpty) subs = await widget.repository.substitutesFor(product);
     if (!mounted) return;
-    final withBarcode = product.barcode.trim().isEmpty && widget.knownBarcode.trim().isNotEmpty
+    var withBarcode = product.barcode.trim().isEmpty && widget.knownBarcode.trim().isNotEmpty
         ? product.copyWith(barcode: widget.knownBarcode.trim())
         : product;
+    // (بند ٤ v1.4.1) لو لسه فاضي: محاولة أخيرة من السيرفر + سبب ظاهر لو فشلت.
+    // v1.4.0 صلّحت مسار القراءة، وده بيغطي الحالة اللي الطلب نفسه بيفشل فيها
+    // على الجهاز: بدل «-» الصامت، المستخدم يشوف السبب وزرار «حاول تاني».
+    String? barcodeNote;
+    if (withBarcode.barcode.trim().isEmpty) {
+      final res = await widget.repository.serverBarcode(product);
+      if (res.barcode.isNotEmpty) {
+        withBarcode = withBarcode.copyWith(barcode: res.barcode);
+        try {
+          final db = await LocalDb.instance();
+          await db?.update('products', {'barcode': res.barcode},
+              where: 'id = ?', whereArgs: [product.id]);
+        } catch (_) {}
+      } else if (res.error.isNotEmpty) {
+        barcodeNote = res.error;
+      }
+    }
     setState(() {
+      _barcodeNote = barcodeNote;
       _product = withBarcode;
       _batches = batches;
       _substitutes = subs;
@@ -203,6 +224,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ),
           const Divider(),
           _row(tr('الباركود'), p.barcode.trim().isEmpty ? '-' : p.barcode.trim(), mono: true),
+          if (p.barcode.trim().isEmpty && _barcodeNote != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      trf('مش قادر أجيب الباركود من السيرفر: {error}', {'error': _barcodeNote!}),
+                      style: TextStyle(fontSize: 11.5, color: PharmColors.dangerOf(context)),
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey('barcode-retry'),
+                    onPressed: _load,
+                    child: Text(tr('حاول تاني')),
+                  ),
+                ],
+              ),
+            ),
           if (p.activeIngredient.trim().isNotEmpty) _row(tr('المادة الفعالة'), p.activeIngredient),
           _row(tr('الشركة'), p.company.isEmpty ? '—' : p.company),
           _row(tr('سعر العلبة'), p.boxPrice > 0

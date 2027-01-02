@@ -399,6 +399,42 @@ class ProductRepository {
     }
   }
 
+  /// (بند ٤ v1.4.1) جلب الباركود من السيرفر لصنف معيّن مع سبب الفشل.
+  /// بيرجّع `(barcode, error)`: الباركود فاضي و`error` فيه السبب لو مقدرناش.
+  /// التفاصيل بتعرض السبب بدل «-» عشان المشكلة تبان بدل ما تتخفي.
+  Future<({String barcode, String error})> serverBarcode(Product local) async {
+    try {
+      final client = api ?? await ApiClient.fromSettings();
+      Map<String, dynamic> pick(Map<String, dynamic> res) {
+        final one = (res['product'] as Map?)?.cast<String, dynamic>() ?? const {};
+        if (one.isNotEmpty) return one;
+        for (final raw in ((res['rows'] as List?) ?? const []).whereType<Map>()) {
+          final sameId = local.serverId != null && (raw['id'] as num?)?.toInt() == local.serverId;
+          final sameName = (raw['name'] ?? '').toString().trim() == local.name.trim();
+          if (sameId || sameName) return Map<String, dynamic>.from(raw);
+        }
+        return const {};
+      }
+
+      if (local.serverId != null) {
+        final byId = pick(await client.raw('GET', '/api/products/${local.serverId}'));
+        final bc = (byId['barcode'] ?? '').toString().trim();
+        if (bc.isNotEmpty) return (barcode: bc, error: '');
+      }
+      if (local.name.trim().isNotEmpty) {
+        final byName = pick(
+            await client.raw('GET',
+                '/api/products?q=${Uri.encodeQueryComponent(local.name.trim())}&all=1'));
+        final bc = (byName['barcode'] ?? '').toString().trim();
+        if (bc.isNotEmpty) return (barcode: bc, error: '');
+        if (byName.isNotEmpty) return (barcode: '', error: tr('الصنف على السيرفر من غير باركود'));
+      }
+      return (barcode: '', error: tr('الصنف مش لاقيه على السيرفر'));
+    } catch (e) {
+      return (barcode: '', error: e is Exception ? e.toString().replaceFirst('Exception: ', '') : '$e');
+    }
+  }
+
   Future<Product?> byBarcode(String barcode) async {
     final db = await _db;
     if (db == null) return null;
