@@ -91,11 +91,11 @@ const BLOCKED = [
 /// مسارات بتتنفذ بالقراءة بس في النسخة المحلية (الكتابة عليها مقفولة).
 const READ_ONLY = [/^\/api\/branches(\/|\d+)?$/];
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.4.1';
 
 // كود بناء التطبيق المطلوب (versionCode في app/pubspec.yaml). لازم يفضل متساوي
 // معه — scripts/test-v136.mjs بيتأكد.
-export const MIN_APP_CODE = 33;
+export const MIN_APP_CODE = 34;
 
 /// بينشئ قاعدة البيانات لو مش موجودة (التثبيت الجديد).
 export function ensureDatabase(cfg) {
