@@ -62,7 +62,7 @@ void main() {
     test('طلب شراء بالعلب', () {
       final payload = InventoryRepository.purchaseOrderPayload(
         supplierId: 7,
-        items: const [PurchaseOrderItem(productId: 2001, qtyBoxes: 5, costBox: 120, batchNo: 'B1', expiryDate: '2027-01-01')],
+        items: const [PurchaseOrderItem(productId: 2001, qtyBoxes: 5, costBox: 120, batchNo: 'B1', expiryDate: '2031-01-01')],
       );
       expect(payload['supplier_id'], 7);
       final item = (payload['items'] as List).first as Map;

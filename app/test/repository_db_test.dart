@@ -103,7 +103,7 @@ void main() {
   test('الفاتورة سطر واحد للصنف الواحد لو اتقسم على تشغيلتين', () async {
     final repo = ProductRepository(db: db);
     final id = await repo.saveProduct(Product(name: 'أموكسيسيل', priceStrip: 78, unitsPerBox: 12));
-    await repo.saveBatch(Batch(productId: id, batchNo: 'A', expiryDate: '2031-01-01', qtyStrips: 8));
+    await repo.saveBatch(Batch(productId: id, batchNo: 'A', expiryDate: '2027-06-01', qtyStrips: 8));
     await repo.saveBatch(Batch(productId: id, batchNo: 'B', expiryDate: '2028-01-01', qtyStrips: 10));
 
     final cart = const Cart().add(CartLine(productId: 1, name: 'أموكسيسيل', unitPrice: 78, qty: 12));

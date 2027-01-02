@@ -76,7 +76,7 @@ void main() {
 
       final repo = ProductRepository(db: db);
       await repo.saveProduct(const Product(name: 'ترومومتر رقمى', priceStrip: 144, unitsPerBox: 1, category: 'أجهزة'));
-      await repo.saveBatch(const Batch(productId: 1, batchNo: 'B', expiryDate: '2027-01-01', qtyStrips: 5));
+      await repo.saveBatch(const Batch(productId: 1, batchNo: 'B', expiryDate: '2031-01-01', qtyStrips: 5));
       final sale = await SaleRepository(db: db).createSale(
         const Cart().add(CartLine(productId: 1, name: 'ترومومتر رقمى', unitPrice: 144, qty: 1)),
         paymentMethod: 'cash',
@@ -143,7 +143,7 @@ void main() {
     test('١.٥ شريط من ٤ بسعر ١٠٠ = ١٥٠، والباقي ٢.٥', () async {
       final repo = ProductRepository(db: db);
       final id = await repo.saveProduct(const Product(name: 'صنف', priceStrip: 100));
-      await repo.saveBatch(const Batch(productId: 1, batchNo: 'B', expiryDate: '2027-01-01', qtyStrips: 10));
+      await repo.saveBatch(const Batch(productId: 1, batchNo: 'B', expiryDate: '2031-01-01', qtyStrips: 10));
       final sale = await SaleRepository(db: db).createSale(
         const Cart().add(CartLine(productId: 1, name: 'صنف', unitPrice: 100, qty: 4)),
         paymentMethod: 'cash',
@@ -177,7 +177,7 @@ void main() {
     test('فاتورة كارت مش بتزود الدرج، والمقسّمة بتزود الجزء الكاش بس', () async {
       final repo = ProductRepository(db: db);
       await repo.saveProduct(const Product(name: 'صنف', priceStrip: 100));
-      await repo.saveBatch(const Batch(productId: 1, batchNo: 'B', expiryDate: '2027-01-01', qtyStrips: 50));
+      await repo.saveBatch(const Batch(productId: 1, batchNo: 'B', expiryDate: '2031-01-01', qtyStrips: 50));
       final sales = SaleRepository(db: db);
       await sales.createSale(const Cart().add(CartLine(productId: 1, name: 'x', unitPrice: 100, qty: 1)),
           paymentMethod: 'card', paid: 100);
@@ -237,7 +237,7 @@ void main() {
     test('مرتجع شريط من فاتورة علبة = ١٥.٩٢ (سعر الشريط بعد البيع)', () async {
       final repo = ProductRepository(db: db);
       await repo.saveProduct(const Product(name: 'صنف أ', priceBox: 47.75, unitsPerBox: 3, priceStrip: 16.5));
-      await repo.saveBatch(const Batch(productId: 1, batchNo: 'B', expiryDate: '2027-01-01', qtyStrips: 30));
+      await repo.saveBatch(const Batch(productId: 1, batchNo: 'B', expiryDate: '2031-01-01', qtyStrips: 30));
       final sale = await SaleRepository(db: db).createSale(
         const Cart().add(CartLine(
             productId: 1, name: 'صنف أ', unitPrice: 47.75, qty: 1, unit: SellUnit.box, unitsPerBox: 3)),
@@ -284,7 +284,7 @@ void main() {
     test('أجزاء الدفع = الإجمالي، والمتبقي صفر', () async {
       final repo = ProductRepository(db: db);
       await repo.saveProduct(const Product(name: 'ترومومتر', priceStrip: 144, unitsPerBox: 1));
-      await repo.saveBatch(const Batch(productId: 1, batchNo: 'B', expiryDate: '2027-01-01', qtyStrips: 5));
+      await repo.saveBatch(const Batch(productId: 1, batchNo: 'B', expiryDate: '2031-01-01', qtyStrips: 5));
       final sale = await SaleRepository(db: db).createSale(
         const Cart().add(CartLine(productId: 1, name: 'ترومومتر', unitPrice: 144, qty: 1)),
         paymentMethod: 'cash',
