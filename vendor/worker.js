@@ -4451,7 +4451,14 @@ async function _handlerFetch(req, env) {
      COALESCE(SUM(CASE WHEN s.status IN('completed','partial_return') THEN s.paid_wallet ELSE 0 END),0) wallet,
      COALESCE(SUM(CASE WHEN s.status IN('completed','partial_return') THEN s.paid_credit ELSE 0 END),0) credit,
      COALESCE(SUM(CASE WHEN s.status IN('completed','partial_return') THEN s.paid_insurance ELSE 0 END),0) insurance,
-     COALESCE((SELECT SUM(r.total) FROM returns r JOIN sales s2 ON s2.id=r.sale_id LEFT JOIN customers c ON c.id=s2.customer_id LEFT JOIN users u ON u.id=s2.cashier_id WHERE ${f.where.replaceAll("s.", "s2.")}),0) returns_total
+     COALESCE((SELECT SUM(r.total) FROM returns r JOIN sales s2 ON s2.id=r.sale_id LEFT JOIN customers c ON c.id=s2.customer_id LEFT JOIN users u ON u.id=s2.cashier_id WHERE ${f.where.replaceAll("s.", "s2.")}),0) returns_total,
+     -- (بند حسن الإضافي v1.4.1) «جدول مجاميع ثابت»: قائمة الفواتير كانت بتحسب
+     -- صافيها بنفسها وبطريقة مختلفة عن اللوحة والتقارير (المرتجع الكامل كان
+     -- بيتخصم مرتين: الفاتورة خرجت من الإجمالي ومرتجعها اتخصم تاني).
+     -- العمود ده بيحسب الصافي بنفس قاعدة التطبيق: صافي كل فاتورة = إجماليها −
+     -- مرتجعاتها، والفاتورة المرتجعة بالكامل بتبقى صفر. كل الشاشات تقرا منه.
+     COALESCE(SUM(CASE WHEN s.status IN('completed','partial_return','returned')
+       THEN s.total - COALESCE((SELECT SUM(r.total) FROM returns r WHERE r.sale_id=s.id),0) ELSE 0 END),0) net_total
      ${SALES_FROM} WHERE ${f.where}`, ...f.params, ...f.params);
       const rows = await all(env, `SELECT s.*,COALESCE(s.branch_id,1) branch_id,c.name customer_name,c.phone customer_phone,u.name cashier_name,br.name branch_name,ic.name insurance_name,
      COALESCE((SELECT SUM(r.total) FROM returns r WHERE r.sale_id=s.id),0) returns_total

@@ -155,7 +155,9 @@ const mgrDl = await fetch(`${base}/api/local/backups/${encodeURIComponent(target
 ok('المدير بينزّل نسخة', mgrDl.status === 200, String(mgrDl.status));
 const mgrRs = await call(mgr.cookie, 'POST', `/api/local/backups/${encodeURIComponent(target.name)}/restore`, { confirm: 'RESTORE' });
 ok('المدير بيسترجع نسخة', mgrRs.status === 200 && mgrRs.body?.ok !== false, `${mgrRs.status}`);
-// الاسترجاع بيرجّع جدول الجلسات لحالته القديمة، فبنعمل دخول جديد للكاشير بعده.
+// الاسترجاع بيرجّع جدول المستخدمين لحالته اللي وقت النسخة، فالكاشير اللي اتولد
+// بعدها بيختفي — بنعيد إنشاءه وبعدها بنفحص الصلاحية.
+await call(owner.cookie, 'POST', '/api/users', { name: 'كاشير v141', email: cash141, password: 'cash1411234', role: 'cashier', active: 1 });
 const cash2 = await login(cash141, 'cash1411234');
 const cashList = await call(cash2.cookie, 'GET', '/api/local/backups');
 ok('الكاشير ممنوع 403', cashList.status === 403, String(cashList.status));
