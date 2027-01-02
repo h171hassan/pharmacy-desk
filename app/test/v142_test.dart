@@ -24,8 +24,15 @@ void main() {
 
   test('بند ١: الباركود بيتجاب من صف محلي تاني لنفس الصنف', () async {
     final repo = ProductRepository(db: db);
-    // الصف اللي التفاصيل بتفتح عليه: من غير باركود.
-    final local = await repo.saveProduct(const Product(name: 'صنف مكرر', priceStrip: 10, serverId: 55));
+    // الصف اللي التفاصيل بتفتح عليه: من غير باركود (زي صف ويندوز اللي القايمة
+    // بتعرض باركوده من صف تاني/من السيرفر).
+    final localId = await db.insert('products', {
+      'name': 'صنف مكرر',
+      'server_id': 55,
+      'barcode': '',
+      'price_strip': 10,
+      'is_active': 1,
+    });
     // صف تاني لنفس الصنف (نفس server_id) وفيه الباركود.
     await db.insert('products', {
       'name': 'صنف مكرر',
@@ -34,10 +41,10 @@ void main() {
       'price_strip': 10,
       'is_active': 1,
     });
-    final row = await repo.byId(local);
+    final row = await repo.byId(localId);
     final res = await repo.resolveBarcode(row!);
     expect(res.barcode, '622100000041', reason: 'التفاصيل لازم تعرض نفس باركود القايمة');
-    final healed = await repo.byId(local);
+    final healed = await repo.byId(localId);
     expect(healed!.barcode, '622100000041', reason: 'الباركود بيتكتب على الصف نفسه');
   });
 
