@@ -36,6 +36,18 @@ class _FakeShifts extends ShiftRepository {
   final List<Expense> items;
   final List<int> updated = [];
 
+  // الشاشة بتقرأ الوردية والسجل من الريبو في initState — لو سيبناها على
+  // التنفيذ الحقيقي بتحاول تفتح قاعدة البيانات (مش موجودة في اختبار الواجهة)
+  // ويفضل اللودينج شغال للأبد.
+  @override
+  Future<Shift?> currentShift() async => null;
+
+  @override
+  Future<List<Shift>> history({int limit = 30}) async => const [];
+
+  @override
+  Future<List<Shift>> remoteHistory({int limit = 50}) async => const [];
+
   @override
   Future<List<Expense>> expenses({int limit = 100}) async => items;
 
