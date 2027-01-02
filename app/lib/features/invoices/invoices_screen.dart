@@ -795,13 +795,7 @@ class _ReturnSheetState extends State<_ReturnSheet> {
   /// طريقة استرداد المبلغ — الكاش بس هو اللي بيتخصم من الدرج،
   /// والآجل هو الوحيد اللي بيخصم من رصيد العميل (زي السيرفر).
   /// (بند ٢ v1.4.2) الافتراضي بيتبني من طريقة دفع الفاتورة الأصلية.
-  late String _refund = _initialRefund(widget.originalMethod);
-
-  /// «كاش/بطاقة/محفظة/آجل» — أي حاجة تانية بترجع كاش.
-  static String _initialRefund(String method) {
-    final m = method.trim().toLowerCase();
-    return const ['cash', 'card', 'wallet', 'credit'].contains(m) ? m : 'cash';
-  }
+  late String _refund = initialRefundMethod(widget.originalMethod);
 
   @override
   void dispose() {

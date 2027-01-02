@@ -200,3 +200,10 @@ class ReturnMath {
 
   static double _round2(double v) => (v * 100).roundToDouble() / 100;
 }
+
+/// (بند ٢ v1.4.2) طريقة رد المرتجع الافتراضية = طريقة دفع الفاتورة الأصلية.
+/// أي حاجة مش معروفة بترجع كاش (زي السيرفر).
+String initialRefundMethod(String invoiceMethod) {
+  final m = invoiceMethod.trim().toLowerCase();
+  return const ['cash', 'card', 'wallet', 'credit'].contains(m) ? m : 'cash';
+}
