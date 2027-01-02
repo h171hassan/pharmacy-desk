@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_native/data/shift_repository.dart';
 import 'package:pharmacy_native/data/tools_repository.dart';
 import 'package:pharmacy_native/features/shifts/shifts_screen.dart';
+import 'package:pharmacy_native/features/tools/tools_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// (v1.4.1) اختبارات الواجهة للبنود اللي اتصلحت:
